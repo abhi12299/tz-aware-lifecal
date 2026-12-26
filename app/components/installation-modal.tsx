@@ -1,26 +1,32 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { X, Copy, Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Copy, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { PHONE_MODELS } from "@/lib/calendar/constants";
+import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
 
 const BASE_URL =
   typeof window !== "undefined"
     ? window.location.origin
-    : "https://lifecal-virid.vercel.app";
+    : "https://tz-aware-lifecal.vercel.app";
 
 export function InstallationModal({
   open,
+  design,
+  onDesignChange,
   onClose,
 }: {
   open: boolean;
+  design: DesignId;
+  onDesignChange: (design: DesignId) => void;
   onClose: () => void;
 }) {
   const [selectedModel, setSelectedModel] = useState("iphone_15");
   const [copied, setCopied] = useState(false);
 
-  const model = PHONE_MODELS.find((m) => m.value === selectedModel)!;
-  const wallpaperUrl = `${BASE_URL}/api/days?height=${model.height}&width=${model.width}`;
+  const model =
+    PHONE_MODELS.find((m) => m.value === selectedModel) ?? PHONE_MODELS[0];
+  const wallpaperUrl = `${BASE_URL}/api/days?design=${design}&height=${model.height}&width=${model.width}`;
 
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(wallpaperUrl);
@@ -45,7 +51,10 @@ export function InstallationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
         className="absolute inset-0 bg-black/70 modal-backdrop"
         onClick={onClose}
       />
@@ -57,6 +66,8 @@ export function InstallationModal({
             Installation Steps
           </h2>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             className="w-8 h-8 flex items-center justify-center rounded-lg text-white/40 hover:text-white hover:bg-white/6 transition-colors"
           >
@@ -65,8 +76,9 @@ export function InstallationModal({
         </div>
 
         <p className="px-6 pb-5 text-sm text-[#777] leading-relaxed">
-          First, define your wallpaper settings. Then create an automation to run
-          daily. Finally, add the shortcut actions to update your lock screen.
+          First, define your wallpaper settings. Then create an automation to
+          run daily. Finally, add the shortcut actions to update your lock
+          screen.
         </p>
 
         {/* Content */}
@@ -83,11 +95,38 @@ export function InstallationModal({
             </div>
             <div className="ml-11 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2">
+                <label
+                  htmlFor="wallpaper-design"
+                  className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2"
+                >
+                  Design
+                </label>
+                <div className="relative">
+                  <select
+                    id="wallpaper-design"
+                    value={design}
+                    onChange={(e) => onDesignChange(e.target.value as DesignId)}
+                    className="w-full bg-[#111114] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/20 cursor-pointer pr-10"
+                  >
+                    {DESIGN_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {DESIGNS[id].name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
+                </div>
+              </div>
+              <div>
+                <label
+                  htmlFor="iphone-model"
+                  className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2"
+                >
                   iPhone Model
                 </label>
                 <div className="relative">
                   <select
+                    id="iphone-model"
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
                     className="w-full bg-[#111114] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/20 cursor-pointer pr-10"
@@ -116,9 +155,8 @@ export function InstallationModal({
             </div>
             <div className="ml-11 bg-[#111114] border border-white/10 rounded-lg p-4 space-y-2">
               <p className="text-sm text-white leading-relaxed">
-                Open{" "}
-                <span className="font-medium text-white">Shortcuts</span> app{" "}
-                <span className="text-[#888]">&rarr;</span> Go to{" "}
+                Open <span className="font-medium text-white">Shortcuts</span>{" "}
+                app <span className="text-[#888]">&rarr;</span> Go to{" "}
                 <span className="font-medium text-white">Automation</span> tab{" "}
                 <span className="text-[#888]">&rarr;</span>{" "}
                 <span className="font-medium text-white">New Automation</span>
@@ -129,7 +167,9 @@ export function InstallationModal({
                 <span className="text-[#888]">&rarr;</span>{" "}
                 <span className="font-medium text-white">12:01 AM</span>{" "}
                 <span className="text-[#888]">&rarr;</span> Repeat{" "}
-                <span className="font-medium text-white">&quot;Daily&quot;</span>
+                <span className="font-medium text-white">
+                  &quot;Daily&quot;
+                </span>
               </p>
               <p className="text-sm text-white leading-relaxed">
                 <span className="text-[#888]">&rarr;</span> Select{" "}
@@ -180,6 +220,8 @@ export function InstallationModal({
                         {wallpaperUrl}
                       </div>
                       <button
+                        type="button"
+                        aria-label="Copy link"
                         onClick={handleCopy}
                         className="shrink-0 h-[34px] w-[34px] flex items-center justify-center border border-white/10 rounded bg-transparent hover:bg-white hover:text-black text-white/60 transition-all"
                       >
@@ -213,9 +255,9 @@ export function InstallationModal({
               {/* Important note */}
               <div className="bg-[#1A1508] border border-[#3D3000] rounded p-3 -mx-4 -mb-4 rounded-t-none">
                 <p className="text-sm text-[#C4A000]">
-                  <strong>Important:</strong> In &quot;Set Wallpaper Photo&quot;,
-                  tap the arrow (&rarr;) to show options &rarr; disable both{" "}
-                  <strong>&quot;Crop to Subject&quot;</strong> and{" "}
+                  <strong>Important:</strong> In &quot;Set Wallpaper
+                  Photo&quot;, tap the arrow (&rarr;) to show options &rarr;
+                  disable both <strong>&quot;Crop to Subject&quot;</strong> and{" "}
                   <strong>&quot;Show Preview&quot;</strong>
                 </p>
                 <p className="text-xs text-[#8B7500] mt-1">

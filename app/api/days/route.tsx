@@ -1,149 +1,85 @@
 import { ImageResponse } from "next/og";
-import { COLORS, COLUMNS } from "@/lib/calendar/constants";
+import { dateInTimezone, parseCalendarDate } from "@/lib/calendar/date";
+import { resolveLatitude } from "@/lib/calendar/location";
 import { resolveTimezone } from "@/lib/calendar/timezone";
+import {
+  DEFAULT_DESIGN,
+  DESIGN_IDS,
+  isDesignId,
+  renderDesign,
+} from "@/lib/designs";
 
-function getDayOfYear(dateStr: string): number {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  const start = new Date(year, 0, 1);
-  return Math.floor((date.getTime() - start.getTime()) / 86400000) + 1;
-}
+const MAX_SIZE = 3000;
 
-function getDaysInYear(year: number): number {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 366 : 365;
-}
+/**
+ * The image depends on the date, timezone and location of whoever asks, none of
+ * which are in the link. A shared cache would hand one person's day to another.
+ */
+const HEADERS = { "Cache-Control": "private, no-store" };
 
-function colorForDay(day: number, dayOfYear: number): string {
-  if (day < dayOfYear) return COLORS.past;
-  if (day === dayOfYear) return COLORS.today;
-  return COLORS.future;
+function badRequest(error: string) {
+  return Response.json({ error }, { status: 400 });
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
-  const widthStr = searchParams.get("width");
-  const heightStr = searchParams.get("height");
-  const tzParam = searchParams.get("tz");
+  const widthParam = searchParams.get("width");
+  const heightParam = searchParams.get("height");
+  if (!widthParam || !heightParam) {
+    return badRequest("width and height query parameters are required");
+  }
 
-  if (!widthStr || !heightStr) {
-    return Response.json(
-      { error: "width and height query parameters are required" },
-      { status: 400 },
+  const width = Number.parseInt(widthParam, 10);
+  const height = Number.parseInt(heightParam, 10);
+  const isValidSize = (size: number) => size > 0 && size <= MAX_SIZE;
+  if (!isValidSize(width) || !isValidSize(height)) {
+    return badRequest(
+      `width and height must be positive integers up to ${MAX_SIZE}`,
     );
   }
 
-  const width = Number.parseInt(widthStr, 10);
-  const height = Number.parseInt(heightStr, 10);
-
-  if (
-    !Number.isFinite(width) ||
-    !Number.isFinite(height) ||
-    width <= 0 ||
-    height <= 0 ||
-    width > 3000 ||
-    height > 3000
-  ) {
-    return Response.json(
-      { error: "width and height must be positive integers up to 3000" },
-      { status: 400 },
-    );
+  const design = searchParams.get("design") ?? DEFAULT_DESIGN;
+  if (!isDesignId(design)) {
+    return badRequest(`design must be one of: ${DESIGN_IDS.join(", ")}`);
   }
 
-  const timezone = resolveTimezone(request, tzParam);
+  const timezone = resolveTimezone(request, searchParams.get("tz"));
+  const dateParam = searchParams.get("date");
+  const date = dateParam
+    ? parseCalendarDate(dateParam)
+    : dateInTimezone(timezone);
+  if (!date) {
+    return badRequest("date must be a real date written as YYYY-MM-DD");
+  }
 
-  console.log(`[days] tz=${timezone} tzParam=${tzParam} width=${width} height=${height}`);
+  const animated = searchParams.get("format") === "svg";
+  console.log(
+    `[days] design=${design} tz=${timezone} width=${width} height=${height} svg=${animated}`,
+  );
 
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
+  const svg = renderDesign(design, {
+    width,
+    height,
+    date,
+    latitude: resolveLatitude(request, searchParams.get("lat"), timezone),
+    motion: animated,
   });
-  const localDateStr = formatter.format(new Date());
-  const year = Number.parseInt(localDateStr.split("-")[0], 10);
-  const dayOfYear = getDayOfYear(localDateStr);
-  const daysInYear = getDaysInYear(year);
-  const remainingDays = daysInYear - dayOfYear;
-  const percent = Math.round((dayOfYear / daysInYear) * 100);
 
-  const rows = Math.ceil(daysInYear / COLUMNS);
-  const padX = Math.round(width * 0.06);
-  const padTop = Math.round(height * 0.30);
-  const padBottom = Math.round(height * 0.14);
-  const gridW = width - 2 * padX;
-  const gridH = height - padTop - padBottom;
-  const cellW = gridW / COLUMNS;
-  const cellH = gridH / rows;
-  const cellSize = Math.min(cellW, cellH);
-  const diameter = Math.round(cellSize * 0.78);
-  const vGap = Math.round(cellSize - diameter);
-  const hGap = Math.round(vGap * 1.5);
-  const totalGridW = COLUMNS * diameter + (COLUMNS - 1) * hGap;
-  const totalGridH = rows * diameter + (rows - 1) * vGap;
-  const offsetX = padX + Math.round((gridW - totalGridW) / 2);
-  const offsetY = padTop + Math.round((gridH - totalGridH) / 2);
-  const fontSize = Math.round(width * 0.03);
-
-  const days = Array.from({ length: daysInYear }, (_, i) => i + 1);
+  if (animated) {
+    return new Response(svg, {
+      headers: { ...HEADERS, "Content-Type": "image/svg+xml" },
+    });
+  }
 
   return new ImageResponse(
-    <div
-      style={{
-        display: "flex",
-        width: "100%",
-        height: "100%",
-        backgroundColor: COLORS.background,
-        position: "relative",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          position: "absolute",
-          left: offsetX,
-          top: offsetY,
-          width: totalGridW,
-          columnGap: hGap,
-          rowGap: vGap,
-        }}
-      >
-        {days.map((day) => (
-          <div
-            key={day}
-            style={{
-              width: diameter,
-              height: diameter,
-              borderRadius: "50%",
-              backgroundColor: colorForDay(day, dayOfYear),
-            }}
-          />
-        ))}
-      </div>
-      <div
-        style={{
-          display: "flex",
-          position: "absolute",
-          bottom: Math.round(padBottom * 0.45),
-          left: 0,
-          width: "100%",
-          justifyContent: "center",
-          color: COLORS.text,
-          fontSize: fontSize,
-          fontFamily: "sans-serif",
-        }}
-      >
-        <span style={{ color: COLORS.today }}>{remainingDays}d left&nbsp;</span>
-        <span style={{ color: COLORS.text }}>&nbsp;&middot; {percent}%</span>
-      </div>
-    </div>,
-    {
-      width,
-      height,
-      headers: {
-        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=1800",
-      },
-    },
+    // biome-ignore lint/performance/noImgElement: this is drawn into a PNG, not a page
+    <img
+      alt=""
+      width={width}
+      height={height}
+      src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`}
+    />,
+    { width, height, headers: HEADERS },
   );
 }

@@ -1,0 +1,83 @@
+import { GLYPHS, UNITS_PER_EM } from "./glyphs";
+
+/** Every design draws on a canvas this wide, whatever the phone. */
+export const WIDTH = 1000;
+
+/** Trims coordinates so the markup stays small. */
+export function n(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function channels(hex: string): number[] {
+  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+}
+
+export function mix(from: string, to: string, amount: number): string {
+  const a = channels(from);
+  const b = channels(to);
+  return `#${a
+    .map((c, i) =>
+      Math.round(c + (b[i] - c) * amount)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/** Colour at `position` on a scale given as [position, colour] stops. */
+export function colorAt(stops: [number, string][], position: number): string {
+  const next = stops.findIndex(([at]) => at >= position);
+  if (next === 0) return stops[0][1];
+  if (next === -1) return stops[stops.length - 1][1];
+  const [fromAt, from] = stops[next - 1];
+  const [toAt, to] = stops[next];
+  return mix(from, to, (position - fromAt) / (toAt - fromAt));
+}
+
+/** Repeatable random numbers, so a drawing never changes between renders. */
+export function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function textWidth(value: string, size: number): number {
+  const units = [...value].reduce((sum, c) => sum + (GLYPHS[c]?.[0] ?? 0), 0);
+  return (units * size) / UNITS_PER_EM;
+}
+
+/** One line of text as outlines, centred on x. Runs can differ in colour. */
+export function text(
+  runs: { value: string; fill: string }[],
+  { x, y, size }: { x: number; y: number; size: number },
+): string {
+  const scale = size / UNITS_PER_EM;
+  const total = runs.reduce((sum, r) => sum + textWidth(r.value, size), 0);
+  let cursor = x - total / 2;
+  return runs
+    .map(({ value, fill }) => {
+      const paths = [...value].map((char) => {
+        const [advance, d] = GLYPHS[char] ?? [0, ""];
+        const at = cursor;
+        cursor += advance * scale;
+        return d
+          ? `<path transform="translate(${n(at)} ${n(y)}) scale(${scale} ${-scale})" d="${d}"/>`
+          : "";
+      });
+      return `<g fill="${fill}">${paths.join("")}</g>`;
+    })
+    .join("");
+}
+
+export function daysLeftLabel(daysLeft: number): string {
+  if (daysLeft === 0) return "Last day of the year";
+  return daysLeft === 1 ? "1 day left" : `${daysLeft} days left`;
+}
