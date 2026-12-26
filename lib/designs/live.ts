@@ -33,7 +33,6 @@ import { litShape, maria } from "./moon-face";
 import {
   clamp,
   colorAt,
-  daysLeftLabel,
   mix,
   n,
   seededRandom,
@@ -160,7 +159,7 @@ export const live: Design = {
   description:
     "The real sky above you, right now. Sun, Moon, planets, stars and meteors where they actually are, with what to look out for tonight.",
   draw(context) {
-    const { height, month, year, day, dayOfYear, daysLeft } = context;
+    const { height, month, year, day, dayOfYear } = context;
     const { latitude, longitude, now, timezone, sky, motion, uid } = context;
     const place = { latitude, longitude };
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
@@ -626,7 +625,6 @@ ${cometLayer}
 ${labels.drawn.join("")}
 ${land.ridges}
 <rect y="${n(height * 0.7)}" width="${WIDTH}" height="${n(height * 0.3)}" fill="url(#${uid}scrim)"/>
-${details}
-${text([{ value: daysLeftLabel(daysLeft), fill: "#ffffff" }], { x: 500, y: height * 0.925, size: 34 })}`;
+${details}`;
   },
 };
