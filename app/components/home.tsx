@@ -288,8 +288,8 @@ export function Home({ sky }: { sky: SkyData }) {
                 Watch the year move
               </h3>
               <p className="text-sm text-[#888] leading-relaxed">
-                Your wallpaper is drawn again every morning, or every hour with
-                Live sky.
+                Your wallpaper is drawn again every morning, or at each hour you
+                choose with Live sky.
               </p>
             </div>
           </div>

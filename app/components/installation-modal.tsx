@@ -137,7 +137,7 @@ export function InstallationModal({
           </div>
           <div>
             <a
-              href={`/shortcuts/${design}.shortcut`}
+              href={`/shortcuts/${encodeURIComponent(DESIGNS[design].name)}.shortcut`}
               download={`${DESIGNS[design].name}.shortcut`}
               className="flex h-12 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-black transition-transform duration-150 ease-out active:scale-[0.98]"
             >
@@ -189,10 +189,11 @@ export function InstallationModal({
                 Now switch on the schedule, which iOS always adds switched off.
                 Touch and hold the shortcut and tap <Name>Edit</Name>. If{" "}
                 <Name>Describe a change</Name> opens, tap <Name>Edit</Name>{" "}
-                again at the top right. Tap the arrow beside the time at the
-                top, then switch on <Name>Automation</Name>.
-                {isLive &&
-                  " Leave Repeat as it is: every hour is not in its menu, so you could not set it back."}
+                again at the top right.{" "}
+                {isLive
+                  ? "Every hour of the day is listed at the top. Tap the arrow beside each one you want"
+                  : "Tap the arrow beside the time at the top"}
+                , then switch on <Name>Automation</Name>.
               </li>
               <li>
                 Still in the editor, tap the info button, then{" "}
@@ -205,7 +206,7 @@ export function InstallationModal({
           <Section title="Check that it works">
             <p>
               {isLive
-                ? "Lock your phone and look again after the next full hour. It runs at one minute past, and the Sun, Moon or stars will have moved."
+                ? "Beside one of the times you switched on, switch on Notify as well. Your phone then tells you when it runs, at one minute past the hour."
                 : "Look at your lock screen tomorrow morning. It runs one minute after midnight, so it should show the new day."}
             </p>
           </Section>
@@ -229,12 +230,12 @@ export function InstallationModal({
               </Problem>
               {isLive && (
                 <>
-                  <Problem title="It does not run every hour">
-                    The Shortcuts app does not offer an hourly repeat itself, so
-                    some phones may ignore it. Instead, edit the shortcut, tap{" "}
-                    <Name>Automation</Name>, then <Name>App</Name>. Choose an
-                    app you use a lot and <Name>Is Closed</Name>. The sky then
-                    updates each time you leave that app.
+                  <Problem title="I do not want to switch on so many times">
+                    iOS has no hourly repeat, so each hour is its own time.
+                    Instead, edit the shortcut, tap <Name>Automation</Name>,
+                    then <Name>App</Name>. Choose an app you use a lot and{" "}
+                    <Name>Is Closed</Name>. The sky then updates each time you
+                    leave that app.
                   </Problem>
                   <Problem title="It stops at the location step">
                     Edit the shortcut and delete{" "}

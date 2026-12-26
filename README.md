@@ -18,11 +18,11 @@ Each design is one function in `lib/designs` that returns an SVG. The website pl
 
 1. Pick a design and tap **Add to iPhone** to download its shortcut
 2. Add it, choose the wallpaper it should update, and switch on its automation
-3. The shortcut fetches a fresh image from the API and sets it as your lock screen: every hour for Live sky, just after midnight for the rest
+3. The shortcut fetches a fresh image from the API and sets it as your lock screen: at each hour you switch on for Live sky, just after midnight for the rest
 
 The shortcut files are in `public/shortcuts` and need iOS 27.2 or later. Run `pnpm build-shortcuts` on a Mac to make them again after adding or renaming a design. The setup dialog also has steps for doing it by hand on older versions.
 
-iOS adds every automation switched off, and only the owner of the phone can turn it on. The hourly repeat is not offered in the Shortcuts app, so it is written straight into the file.
+iOS adds every automation switched off, and only the owner of the phone can turn it on. It has no hourly repeat and resets one to daily (seen on iOS 27.2.1), so Live sky comes with 24 daily times instead.
 
 ## API
 

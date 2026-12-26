@@ -15,18 +15,26 @@ import { join } from "node:path";
 const SITE = "https://tz-aware-lifecal.vercel.app";
 const OUTPUT = join(import.meta.dirname, "../public/shortcuts");
 
-/** Live sky follows the hour. The others only change with the date. */
+/**
+ * iOS names a shortcut after its file, so the files carry the design's name.
+ * Live sky follows the hour. The others only change with the date.
+ */
 const DESIGNS = [
-  { id: "live", hourly: true },
-  { id: "countdown", hourly: false },
-  { id: "horizon", hourly: false },
-  { id: "moon", hourly: false },
-  { id: "classic", hourly: false },
+  { id: "live", name: "Live sky", hourly: true },
+  { id: "countdown", name: "Countdown", hourly: false },
+  { id: "horizon", name: "Long day", hourly: false },
+  { id: "moon", name: "Moonlight", hourly: false },
+  { id: "classic", name: "Dots", hourly: false },
 ];
 
-/** Values of `Calendar.RecurrenceRule.Frequency`, which Shortcuts stores. */
-const HOURLY = 2;
-const DAILY = 3;
+/** How Shortcuts stores "every day". An hourly rule is reset to this by iOS. */
+const EVERY_DAY = { frequency: 3, interval: 1 };
+
+/**
+ * One daily time for each hour, from 6 am so that the waking hours are at the
+ * top of the list and the night can be left switched off.
+ */
+const HOURS = Array.from({ length: 24 }, (_, index) => (index + 6) % 24);
 
 /** The character that marks where a variable goes in a piece of text. */
 const SLOT = "\uFFFC";
@@ -175,17 +183,15 @@ function shortcut({ id, hourly }: (typeof DESIGNS)[number]) {
       },
     ],
     // iOS adds these switched off. Only the owner of the phone can turn one on.
-    WFWorkflowTriggers: [
-      {
-        WFTriggerIdentifier: "WFTimeOfDayTrigger",
-        WFTriggerUUID: uuid(`${id} trigger`),
-        WFTriggerSerializedParameters: {
-          WFTimeEvent: "time",
-          WFTimeComponents: { hour: 0, minute: 1 },
-          WFRecurrence: { frequency: hourly ? HOURLY : DAILY, interval: 1 },
-        },
+    WFWorkflowTriggers: (hourly ? HOURS : [0]).map((hour) => ({
+      WFTriggerIdentifier: "WFTimeOfDayTrigger",
+      WFTriggerUUID: uuid(`${id} trigger ${hour}`),
+      WFTriggerSerializedParameters: {
+        WFTimeEvent: "time",
+        WFTimeComponents: { hour, minute: 1 },
+        WFRecurrence: EVERY_DAY,
       },
-    ],
+    })),
     WFWorkflowActions: actions,
   };
 }
@@ -204,9 +210,11 @@ try {
       "--input",
       plain,
       "--output",
-      join(OUTPUT, `${design.id}.shortcut`),
+      join(OUTPUT, `${design.name}.shortcut`),
     ]);
-    console.log(`${design.id}: ${design.hourly ? "every hour" : "every day"}`);
+    console.log(
+      `${design.name}: ${design.hourly ? HOURS.length : 1} times a day`,
+    );
   }
 } finally {
   rmSync(work, { recursive: true });
