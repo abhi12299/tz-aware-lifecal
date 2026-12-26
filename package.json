@@ -9,7 +9,8 @@
     "lint": "biome check",
     "format": "biome format --write",
     "refresh-sky": "node scripts/refresh-sky-snapshot.mts",
-    "build-shortcuts": "node scripts/build-shortcuts.mts"
+    "build-shortcuts": "node scripts/build-shortcuts.mts",
+    "build-sky-maps": "node scripts/build-sky-maps.mts"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",

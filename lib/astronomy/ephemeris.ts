@@ -361,6 +361,8 @@ export interface Planet extends Equatorial {
   name: PlanetName;
   /** Lower is brighter: Venus is about -4, the faintest visible stars 6. */
   magnitude: number;
+  /** Angle at the planet between the Sun and us: 0 is full, 180 is new. */
+  phase: number;
 }
 
 export const PLANETS = Object.keys(BRIGHTNESS) as PlanetName[];
@@ -386,7 +388,33 @@ export function planet(name: PlanetName, date: Date): Planet {
   return {
     name,
     magnitude: base + 5 * Math.log10(sunDistance * distance) + fade * phase,
+    phase,
     ...seenAmongStars(seen, distance, date),
+  };
+}
+
+/** Where each planet's north pole points among the stars, from the IAU. */
+const POLES: Record<PlanetName, Equatorial> = {
+  Mercury: { ra: 281.01, dec: 61.41 },
+  Venus: { ra: 272.76, dec: 67.16 },
+  Mars: { ra: 317.68, dec: 52.89 },
+  Jupiter: { ra: 268.06, dec: 64.5 },
+  Saturn: { ra: 40.59, dec: 83.54 },
+};
+
+/** How a planet is turned as seen from here, in degrees. */
+export function planetTilt(
+  name: PlanetName,
+  seen: Horizontal,
+  place: Place,
+  date: Date,
+): { north: number; lean: number } {
+  const pole = toHorizontal(POLES[name], place, date);
+  return {
+    /** Which way its north pole points on screen: 0 is up, 90 is right. */
+    north: bearing(seen, pole),
+    /** How far the north pole leans toward us. Below 0 we see the south. */
+    lean: separation(seen, pole) - 90,
   };
 }
 
@@ -534,13 +562,18 @@ export function shadowRadius(date: Date): number {
   return 1.02 * (parallax + 0.0024 - sunRadius(date));
 }
 
-/** The middle of Earth's shadow is straight opposite the Sun. */
-export function shadowPosition(place: Place, date: Date): Horizontal {
+/**
+ * Which way the middle of Earth's shadow lies from the Moon: 0 is up, 90 is
+ * right. Both are taken as seen from the centre of the Earth. Standing on the
+ * ground moves them together, by more than the shadow is wide.
+ */
+export function shadowBearing(place: Place, date: Date): number {
+  const seen = (spot: Ecliptic) =>
+    toHorizontal(toEquatorial(spot, date), place, date);
   const { longitude } = sunEcliptic(date);
-  return toHorizontal(
-    toEquatorial({ longitude: longitude + 180, latitude: 0 }, date),
-    place,
-    date,
+  return bearing(
+    seen(moonEcliptic(date)),
+    seen({ longitude: longitude + 180, latitude: 0 }),
   );
 }
 

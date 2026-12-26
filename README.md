@@ -55,6 +55,17 @@ Lists that come from outside are refreshed by the site itself:
 
 Each list is checked before it is used. If a source is down or sends something odd, the last good copy stays, and `lib/astronomy/snapshot.json` is the final fallback. Run `pnpm refresh-sky` now and then to update that file.
 
+## Where the Moon and planets come from
+
+The Moon in Live sky is lit pixel by pixel from real maps of its colour and height, with the phase, tilt and eclipse shadow worked out for your place and hour. Jupiter is a real map too. The other planets are drawings, with their true phase and tilt, except that Saturn's rings never close up and Venus never quite thins to nothing. All of them are far bigger than life so you can tell what they are.
+
+| Map | Source |
+|-----|--------|
+| Moon colour and height | NASA's Scientific Visualization Studio, from Lunar Reconnaissance Orbiter's camera and laser altimeter ([CGI Moon Kit](https://svs.gsfc.nasa.gov/4720)) |
+| Jupiter | NASA/JPL/Space Science Institute, from Cassini (PIA07782) |
+
+The cut-down copies in `lib/designs/moon-map.ts` and `lib/designs/jupiter-map.ts` are made by `pnpm build-sky-maps <folder>`. The links to the originals are at the top of `scripts/build-sky-maps.mts`.
+
 ## Getting started
 
 ```bash

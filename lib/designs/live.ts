@@ -15,11 +15,11 @@ import {
   moonPosition,
   moonRadius,
   PLANETS,
-  type PlanetName,
   planet,
+  planetTilt,
   separation,
+  shadowBearing,
   shadowOffset,
-  shadowPosition,
   shadowRadius,
   sunPosition,
   sunRadius,
@@ -29,7 +29,8 @@ import {
 import { formatTime, momentInTimezone } from "@/lib/calendar/date";
 import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
 import { landscape, lightAt } from "./landscape";
-import { litShape, maria } from "./moon-face";
+import { moonPicture } from "./moon-disc";
+import { drawPlanet, planetReach } from "./planets";
 import {
   clamp,
   colorAt,
@@ -50,17 +51,11 @@ const ZENITH = 0.3;
 const HORIZON = 0.665;
 
 const SUN = 46;
-const MOON = 46;
+const MOON = 90;
+/** How gently the Moon's path turns in at the sides of the screen. */
+const MOON_BEND = 60;
 const LABEL = 23;
 const DETAIL = 27;
-
-const PLANET_COLORS: Record<PlanetName, string> = {
-  Mercury: "#d9d2c8",
-  Venus: "#fffbe8",
-  Mars: "#ff9a6b",
-  Jupiter: "#ffe9c4",
-  Saturn: "#f3d99a",
-};
 
 /** Sun height to a place in the day's light, before and after noon. */
 const MORNING = [
@@ -159,7 +154,7 @@ export const live: Design = {
   description:
     "The real sky above you, right now. Sun, Moon, planets, stars and meteors where they actually are, with what to look out for tonight.",
   draw(context) {
-    const { height, month, year, day, dayOfYear } = context;
+    const { height, scale, month, year, day, dayOfYear } = context;
     const { latitude, longitude, now, timezone, sky, motion, uid } = context;
     const place = { latitude, longitude };
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
@@ -173,6 +168,15 @@ export const live: Design = {
       x: across(h),
       y: horizon - h.altitude * perDegree,
     });
+    /** The Moon is big enough to run off the sides, so there it eases off. */
+    const projectMoon = (h: Horizontal): Point => {
+      const { x, y } = project(h);
+      const room = 500 - MOON - 14 - MOON_BEND;
+      const past = Math.abs(x - 500) - room;
+      if (past <= 0) return { x, y };
+      const eased = room + MOON_BEND * Math.tanh(past / MOON_BEND);
+      return { x: 500 + Math.sign(x - 500) * eased, y };
+    };
     /** Unlike the Sun and Moon, stars behind you carry on past straight up. */
     const projectStar = (h: Horizontal, softness = 0.12) => {
       const ahead = Math.cos((h.azimuth - facing) * RAD);
@@ -242,20 +246,57 @@ export const live: Design = {
     const labels = new Labels();
     const defs: string[] = [];
     const sunAt = project(sun);
-    const moonAt = project(moon);
+    const moonAt = projectMoon(moon);
 
-    // The drawn discs hide about five degrees of sky, so step things aside.
-    const isMoonDrawn = isMoonUp && (gap > 8 || isLunarEclipse);
-    const besideDisc = <P extends Point>(point: P, room: number): P => {
-      const disc = isTotality ? sunAt : moonAt;
-      const dx = point.x - disc.x;
-      const dy = point.y - disc.y;
-      const distance = Math.hypot(dx, dy) || 1;
-      if (!(isMoonDrawn || isTotality) || distance > MOON + room) return point;
-      const scale = (MOON + room) / distance;
-      return { ...point, x: disc.x + dx * scale, y: disc.y + dy * scale };
+    // Next to a Sun that is up, a new Moon cannot be seen, and would cover it.
+    const isMoonDrawn =
+      isMoonUp && (gap > (sun.altitude > 0 ? 16 : 8) || isLunarEclipse);
+    // The drawn discs hide some of the sky, so step things aside.
+    const discs: (Point & { radius: number })[] = [];
+    if (isMoonDrawn) discs.push({ ...moonAt, radius: MOON });
+    else if (isTotality) discs.push({ ...sunAt, radius: SUN });
+    const besideDiscs = (point: Point, room: number): Point => {
+      let { x, y } = point;
+      for (const disc of discs) {
+        const dx = x - disc.x;
+        const dy = y - disc.y;
+        const push = (disc.radius + room) / (Math.hypot(dx, dy) || 1);
+        if (push <= 1) continue;
+        x = disc.x + dx * push;
+        y = disc.y + dy * push;
+      }
+      return { x, y };
     };
     if (isMoonDrawn) labels.block(moonAt, MOON + 4);
+    const isBehindMoon = ({ x, y }: Point) =>
+      isMoonDrawn && Math.hypot(x - moonAt.x, y - moonAt.y) < MOON;
+    /** A straight line, less the part that the Moon covers. */
+    const lineAround = (from: Point, to: Point): string => {
+      const at = (share: number): Point => ({
+        x: from.x + (to.x - from.x) * share,
+        y: from.y + (to.y - from.y) * share,
+      });
+      const line = (a: number, b: number) => {
+        const [start, end] = [at(a), at(b)];
+        return b > a
+          ? `M${n(start.x)} ${n(start.y)}L${n(end.x)} ${n(end.y)}`
+          : "";
+      };
+      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+      // Where the line comes closest to the Moon, and how much it loses there.
+      const closest =
+        ((moonAt.x - from.x) * (to.x - from.x) +
+          (moonAt.y - from.y) * (to.y - from.y)) /
+        length ** 2;
+      if (!isBehindMoon(at(closest))) return line(0, 1);
+      const middle = at(closest);
+      const miss = Math.hypot(middle.x - moonAt.x, middle.y - moonAt.y);
+      const half = Math.sqrt(MOON ** 2 - miss ** 2) / length;
+      return (
+        line(0, Math.min(1, closest - half)) +
+        line(Math.max(0, closest + half), 1)
+      );
+    };
 
     const starLayer = () => {
       const points = sky.starList.stars.map(([ra, dec]) => {
@@ -265,8 +306,7 @@ export const live: Design = {
       const dots = sky.starList.stars.map(([, , magnitude, bv], i) => {
         const p = points[i];
         if (p.altitude < 0 || p.y < -10 || p.fade < 0.05) return "";
-        if (isMoonDrawn && Math.hypot(p.x - moonAt.x, p.y - moonAt.y) < MOON)
-          return "";
+        if (isBehindMoon(p)) return "";
         const r = clamp(4.3 - 0.82 * magnitude, 1.1, 5.4);
         const opacity = p.fade * clamp(1.15 - magnitude * 0.13, 0.5, 1);
         const twinkle =
@@ -281,9 +321,8 @@ export const live: Design = {
       );
       const lines = figures
         .flatMap((figure) => figure.lines)
-        .map(
-          (line) =>
-            `M${line.map((i) => `${n(points[i].x)} ${n(points[i].y)}`).join("L")}`,
+        .flatMap((line) =>
+          line.slice(1).map((i, k) => lineAround(points[line[k]], points[i])),
         )
         .join("");
       return { dots: dots.join(""), lines, figures, points };
@@ -317,19 +356,27 @@ export const live: Design = {
       positionAt: (date: Date) => Horizontal,
       from: Date,
       strength: number,
+      toPoint = project,
     ) => {
       const done: string[] = [];
       const ahead: string[] = [];
+      let isBroken = true;
       for (let i = 0; i <= 288; i++) {
         const moment = new Date(from.getTime() + i * 5 * MINUTE);
         const h = positionAt(moment);
         if (h.altitude < 0) continue;
-        const p = project(h);
-        (moment <= now ? done : ahead).push(`${n(p.x)} ${n(p.y)}`);
+        const p = toPoint(h);
+        const isHidden = isBehindMoon(p);
+        const part = moment <= now ? done : ahead;
+        if (!isHidden)
+          part.push(
+            `${isBroken || part.length === 0 ? "M" : "L"}${n(p.x)} ${n(p.y)}`,
+          );
+        isBroken = isHidden;
       }
       const line = (points: string[], opacity: number) =>
         points.length > 1
-          ? `<path d="M${points.join("L")}" stroke-opacity="${n(opacity)}"/>`
+          ? `<path d="${points.join("")}" stroke-opacity="${n(opacity)}"/>`
           : "";
       return `<g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 15">${line(done, strength)}${line(ahead, strength * 0.55)}</g>`;
     };
@@ -339,11 +386,12 @@ export const live: Design = {
       name: string,
       positionAt: (date: Date) => Horizontal,
       end: Point,
+      toPoint = project,
     ) =>
       `.${uid}${name}{animation:${uid}${name} 3s cubic-bezier(.3,.1,.2,1) both}@keyframes ${uid}${name}{${Array.from(
         { length: 10 },
         (_, i) => {
-          const p = project(positionAt(at((i / 9 - 1) * 180)));
+          const p = toPoint(positionAt(at((i / 9 - 1) * 180)));
           return `${n((i / 9) * 100)}%{transform:translate(${n(p.x - end.x)}px,${n(p.y - end.y)}px)}`;
         },
       ).join("")}}`;
@@ -373,24 +421,45 @@ export const live: Design = {
         light.middle,
         (1 - darkness) * 0.22,
       );
-      const folded = Math.acos(Math.cos(phase * 2 * Math.PI)) / (2 * Math.PI);
-      defs.push(
-        `<mask id="${uid}lit" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120"><g transform="rotate(${n(bearing(moon, sun) - 90)})"><path d="${litShape(Math.max(folded, 0.012), MOON)}" fill="#fff"/></g></mask>`,
-        `<clipPath id="${uid}face"><circle r="${MOON}"/></clipPath>`,
-        `<filter id="${uid}soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6"/></filter>`,
-        `<radialGradient id="${uid}moonglow"><stop offset=".2" stop-color="${lit}" stop-opacity=".62"/><stop offset=".45" stop-color="${lit}" stop-opacity=".16"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></radialGradient>`,
+      const toSun = bearing(moon, sun);
+      const toShadow = shadowBearing(place, now) * RAD;
+      const reach = shadow.offset / moonSize;
+      // One dot of the picture for each pixel of the phone, to keep it sharp.
+      const { size, link } = moonPicture({
+        radius: MOON * scale,
+        north: moonNorth(place, now),
+        sunward: toSun,
+        elongation: gap,
+        color: lit,
+        sky: skyAt(moonAt.y),
+        night: darkness,
+        shadow: isLunarEclipse
+          ? {
+              x: Math.sin(toShadow) * reach,
+              y: Math.cos(toShadow) * reach,
+              radius: shadow.radius / moonSize,
+            }
+          : undefined,
+      });
+      const [left, top] = [moonAt.x, moonAt.y].map(
+        (middle) => Math.round(middle * scale - size / 2) / scale,
       );
-      const shade = () => {
-        if (!isLunarEclipse) return "";
-        const turn = bearing(moon, shadowPosition(place, now)) * RAD;
-        const reach = (shadow.offset / moonSize) * MOON;
-        return `<g clip-path="url(#${uid}face)"><circle cx="${n(Math.sin(turn) * reach)}" cy="${n(-Math.cos(turn) * reach)}" r="${n((shadow.radius / moonSize) * MOON)}" fill="#8c2f1b" opacity=".86"/></g>`;
-      };
+      const box = `x="${left}" y="${top}" width="${size / scale}" height="${size / scale}"`;
+      // The PNG renderer drops a picture that stands on its own in the drawing,
+      // but not one in a pattern. If the Moon or Jupiter ever goes missing from
+      // the PNG after a Next.js upgrade, look here first.
+      defs.push(
+        `<pattern id="${uid}face" patternUnits="userSpaceOnUse" ${box}><image href="${link}" width="${size / scale}" height="${size / scale}"/></pattern>`,
+        `<radialGradient id="${uid}moonglow"><stop offset="0" stop-color="${lit}" stop-opacity=".7"/><stop offset=".33" stop-color="${lit}" stop-opacity=".46"/><stop offset=".52" stop-color="${lit}" stop-opacity=".15"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></radialGradient>`,
+      );
       const glow = moonlight(phase) * darkness * (1 - shaded * 0.85);
-      return `<g class="${uid}moon"><g transform="translate(${n(moonAt.x)} ${n(moonAt.y)})">
-<circle r="250" fill="url(#${uid}moonglow)" fill-opacity="${n(glow)}"/>
-<circle r="${MOON}" fill="${mix(skyAt(moonAt.y), "#8ea6d4", 0.2)}" opacity="${n(darkness * 0.75)}"/>
-<g mask="url(#${uid}lit)"><circle r="${MOON}" fill="${lit}"/><g transform="rotate(${n(moonNorth(place, now))})" clip-path="url(#${uid}face)" fill="${mix("#a59b88", light.middle, (1 - darkness) * 0.5)}" opacity=".6" filter="url(#${uid}soft)">${maria(MOON)}</g></g>${shade()}</g></g>`;
+      // It shines from the lit side, so a half Moon has no halo at its back.
+      const aside = MOON * 0.8 * (1 - moonlight(phase));
+      const glowAt = {
+        x: moonAt.x + Math.sin(toSun * RAD) * aside,
+        y: moonAt.y - Math.cos(toSun * RAD) * aside,
+      };
+      return `<g class="${uid}moon"><circle cx="${n(glowAt.x)}" cy="${n(glowAt.y)}" r="${MOON * 3}" fill="url(#${uid}moonglow)" fill-opacity="${n(glow)}"/><rect ${box} fill="url(#${uid}face)"/></g>`;
     };
 
     const drawPlanets = () =>
@@ -404,20 +473,22 @@ export const live: Design = {
             ? Number(p.magnitude < 0)
             : clamp((limit - sun.altitude) / 3, 0, 1);
           if (h.altitude < 0 || p.magnitude > 2 || show < 0.1) return "";
-          const spot = besideDisc(project(h), 22);
+          const reach = planetReach(p.name);
+          const spot = besideDiscs(project(h), reach + 10);
           if (spot.y > land.skyline(spot.x) - 8) return "";
-          const r = clamp(6.6 - p.magnitude * 1.1, 4.5, 11);
-          const color = PLANET_COLORS[p.name];
-          labels.block(spot, r + 2);
-          labels.add(p.name, spot, r + 12, "#ffffff");
-          defs.push(
-            `<radialGradient id="${uid}${p.name}"><stop offset="0" stop-color="${color}" stop-opacity=".6"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`,
-          );
-          const rings =
-            p.name === "Saturn"
-              ? `<ellipse cx="${n(spot.x)}" cy="${n(spot.y)}" rx="${n(r * 2)}" ry="${n(r * 0.6)}" fill="none" stroke="${color}" stroke-width="1.8" transform="rotate(-18 ${n(spot.x)} ${n(spot.y)})"/>`
-              : "";
-          return `<g opacity="${n(show)}"><circle cx="${n(spot.x)}" cy="${n(spot.y)}" r="${n(r * 3.6)}" fill="url(#${uid}${p.name})"/><circle cx="${n(spot.x)}" cy="${n(spot.y)}" r="${n(r)}" fill="${color}"/>${rings}</g>`;
+          discs.push({ ...spot, radius: reach });
+          labels.block(spot, reach + 2);
+          labels.add(p.name, spot, reach + 12, "#ffffff");
+          const { defs: own, body } = drawPlanet({
+            ...p,
+            ...spot,
+            ...planetTilt(p.name, h, place, now),
+            sunward: bearing(h, sun),
+            night: skyAt(spot.y),
+            id: `${uid}${p.name}`,
+          });
+          defs.push(own);
+          return `<g opacity="${n(show)}">${body}</g>`;
         })
         .join("");
 
@@ -428,7 +499,7 @@ export const live: Design = {
         .map((c, i) => {
           const h = toHorizontal(c, place, now);
           if (h.altitude < 0 || starlight < 0.2) return "";
-          const head = besideDisc(project(h), 20);
+          const head = besideDiscs(project(h), 20);
           if (head.y > land.skyline(head.x) - 8) return "";
           // Sunlight pushes the tail straight away from the Sun.
           const away = (bearing(h, sun) + 180) * RAD;
@@ -593,7 +664,7 @@ export const live: Design = {
       ? `<style>
 ${land.style}
 ${isDay && !isSolarEclipse ? arrive("sun", (d) => sunPosition(place, d), sunAt) : ""}
-${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt) : ""}
+${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt, projectMoon) : ""}
 .${uid}halo{animation:${uid}breathe 6s ease-in-out infinite;transform-origin:${n(sunAt.x)}px ${n(sunAt.y)}px}
 .${uid}star{animation:${uid}twinkle 3.4s ease-in-out infinite}
 .${uid}meteor{animation:${uid}meteor 9s linear infinite both}
@@ -616,7 +687,7 @@ ${glowStrength > 0 ? `<ellipse cx="${n(sunAt.x)}" cy="${n(horizon - 40)}" rx="62
 ${milkLayer}
 ${stars ? `<g opacity="${n(starlight)}"><path d="${stars.lines}" fill="none" stroke="#a9bdf0" stroke-opacity=".34" stroke-width="1.8"/>${stars.dots}</g>` : ""}
 ${isDay ? trail((d) => sunPosition(place, d), midnight, 0.75) : ""}
-${isMoonDrawn && !isDay ? trail((d) => moonPosition(place, d), at(-720), 0.4) : ""}
+${isMoonDrawn && !isDay ? trail((d) => moonPosition(place, d), at(-720), 0.4, projectMoon) : ""}
 ${meteorLayer}
 ${sunLayer}
 ${moonLayer}
