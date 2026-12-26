@@ -393,8 +393,9 @@ export function planet(name: PlanetName, date: Date): Planet {
   };
 }
 
-/** Where each planet's north pole points among the stars, from the IAU. */
-const POLES: Record<PlanetName, Equatorial> = {
+/** Where each north pole points among the stars, from the IAU. */
+const POLES: Record<PlanetName | "Sun", Equatorial> = {
+  Sun: { ra: 286.13, dec: 63.87 },
   Mercury: { ra: 281.01, dec: 61.41 },
   Venus: { ra: 272.76, dec: 67.16 },
   Mars: { ra: 317.68, dec: 52.89 },
@@ -402,9 +403,9 @@ const POLES: Record<PlanetName, Equatorial> = {
   Saturn: { ra: 40.59, dec: 83.54 },
 };
 
-/** How a planet is turned as seen from here, in degrees. */
+/** How a planet or the Sun is turned as seen from here, in degrees. */
 export function planetTilt(
-  name: PlanetName,
+  name: PlanetName | "Sun",
   seen: Horizontal,
   place: Place,
   date: Date,

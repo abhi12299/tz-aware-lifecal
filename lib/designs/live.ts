@@ -31,6 +31,7 @@ import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
 import { landscape, lightAt } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { drawPlanet, planetReach } from "./planets";
+import { sunPicture } from "./sun-disc";
 import {
   clamp,
   colorAt,
@@ -50,10 +51,13 @@ const RAD = Math.PI / 180;
 const ZENITH = 0.3;
 const HORIZON = 0.665;
 
-const SUN = 46;
-const MOON = 90;
-/** How gently the Moon's path turns in at the sides of the screen. */
-const MOON_BEND = 60;
+/**
+ * How big one degree of Sun or Moon is drawn: about 25 times life size.
+ * Both use it, so they match each other, and grow and shrink with distance.
+ */
+const DISC = 228;
+/** How gently their paths turn in at the sides of the screen. */
+const BEND = 60;
 const LABEL = 23;
 const DETAIL = 27;
 
@@ -168,15 +172,17 @@ export const live: Design = {
       x: across(h),
       y: horizon - h.altitude * perDegree,
     });
-    /** The Moon is big enough to run off the sides, so there it eases off. */
-    const projectMoon = (h: Horizontal): Point => {
-      const { x, y } = project(h);
-      const room = 500 - MOON - 14 - MOON_BEND;
-      const past = Math.abs(x - 500) - room;
-      if (past <= 0) return { x, y };
-      const eased = room + MOON_BEND * Math.tanh(past / MOON_BEND);
-      return { x: 500 + Math.sign(x - 500) * eased, y };
-    };
+    /** The Sun and Moon are big enough to run off the sides, so they ease off. */
+    const projectDisc =
+      (radius: number) =>
+      (h: Horizontal): Point => {
+        const { x, y } = project(h);
+        const room = 500 - radius - 14 - BEND;
+        const past = Math.abs(x - 500) - room;
+        if (past <= 0) return { x, y };
+        const eased = room + BEND * Math.tanh(past / BEND);
+        return { x: 500 + Math.sign(x - 500) * eased, y };
+      };
     /** Unlike the Sun and Moon, stars behind you carry on past straight up. */
     const projectStar = (h: Horizontal, softness = 0.12) => {
       const ahead = Math.cos((h.azimuth - facing) * RAD);
@@ -203,11 +209,13 @@ export const live: Design = {
     const phase = moonPhaseAt(now);
     const isRising = sunPosition(place, at(10)).altitude > sun.altitude;
 
-    // The Sun and Moon are drawn ten times their real size, so an eclipse has
-    // to be measured from the real ones.
+    // The Sun and Moon are drawn far bigger than life, so an eclipse has to be
+    // measured from the real ones.
     const gap = separation(sun, moon);
     const sunSize = sunRadius(now);
     const moonSize = moonRadius(moon.distance);
+    const sunDisc = sunSize * DISC;
+    const moonDisc = moonSize * DISC;
     const isSolarEclipse = gap < sunSize + moonSize;
     const isTotality = gap < moonSize - sunSize && sun.altitude > 0;
     const shadow = { offset: shadowOffset(now), radius: shadowRadius(now) };
@@ -245,16 +253,23 @@ export const live: Design = {
       );
     const labels = new Labels();
     const defs: string[] = [];
-    const sunAt = project(sun);
+    const projectSun = projectDisc(sunDisc);
+    const projectMoon = projectDisc(moonDisc);
+    const sunAt = projectSun(sun);
     const moonAt = projectMoon(moon);
+    const isSunDrawn = sun.altitude > -6;
 
     // Next to a Sun that is up, a new Moon cannot be seen, and would cover it.
-    const isMoonDrawn =
-      isMoonUp && (gap > (sun.altitude > 0 ? 16 : 8) || isLunarEclipse);
+    const isClearOfSun =
+      sun.altitude > 0
+        ? Math.hypot(moonAt.x - sunAt.x, moonAt.y - sunAt.y) >
+          sunDisc + moonDisc + 8
+        : gap > 8;
+    const isMoonDrawn = isMoonUp && (isClearOfSun || isLunarEclipse);
     // The drawn discs hide some of the sky, so step things aside.
     const discs: (Point & { radius: number })[] = [];
-    if (isMoonDrawn) discs.push({ ...moonAt, radius: MOON });
-    else if (isTotality) discs.push({ ...sunAt, radius: SUN });
+    if (isMoonDrawn) discs.push({ ...moonAt, radius: moonDisc });
+    if (isSunDrawn) discs.push({ ...sunAt, radius: sunDisc });
     const besideDiscs = (point: Point, room: number): Point => {
       let { x, y } = point;
       for (const disc of discs) {
@@ -267,9 +282,9 @@ export const live: Design = {
       }
       return { x, y };
     };
-    if (isMoonDrawn) labels.block(moonAt, MOON + 4);
+    if (isMoonDrawn) labels.block(moonAt, moonDisc + 4);
     const isBehindMoon = ({ x, y }: Point) =>
-      isMoonDrawn && Math.hypot(x - moonAt.x, y - moonAt.y) < MOON;
+      isMoonDrawn && Math.hypot(x - moonAt.x, y - moonAt.y) < moonDisc;
     /** A straight line, less the part that the Moon covers. */
     const lineAround = (from: Point, to: Point): string => {
       const at = (share: number): Point => ({
@@ -291,7 +306,7 @@ export const live: Design = {
       if (!isBehindMoon(at(closest))) return line(0, 1);
       const middle = at(closest);
       const miss = Math.hypot(middle.x - moonAt.x, middle.y - moonAt.y);
-      const half = Math.sqrt(MOON ** 2 - miss ** 2) / length;
+      const half = Math.sqrt(moonDisc ** 2 - miss ** 2) / length;
       return (
         line(0, Math.min(1, closest - half)) +
         line(Math.max(0, closest + half), 1)
@@ -396,21 +411,54 @@ export const live: Design = {
         },
       ).join("")}}`;
 
+    /** Puts a picture made of the phone's own pixels in the drawing. */
+    const drawPicture = (
+      name: string,
+      middle: Point,
+      { size, link }: { size: number; link: string },
+    ): string => {
+      const [left, top] = [middle.x, middle.y].map(
+        (value) => Math.round(value * scale - size / 2) / scale,
+      );
+      const box = `x="${left}" y="${top}" width="${size / scale}" height="${size / scale}"`;
+      // The PNG renderer drops a picture that stands on its own in the drawing,
+      // but not one in a pattern. If the Sun, Moon or Jupiter ever goes missing
+      // from the PNG after a Next.js upgrade, look here first.
+      defs.push(
+        `<pattern id="${uid}${name}" patternUnits="userSpaceOnUse" ${box}><image href="${link}" width="${size / scale}" height="${size / scale}"/></pattern>`,
+      );
+      return `<rect ${box} fill="url(#${uid}${name})"/>`;
+    };
+
     const drawSun = () => {
-      if (sun.altitude < -6) return "";
-      labels.block(sunAt, SUN + 4);
-      if (!isSolarEclipse)
-        return `<g class="${uid}sun"><circle class="${uid}halo" cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="280" fill="url(#${uid}sunglow)"/><circle cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="${SUN}" fill="${light.sun}"/></g>`;
+      if (!isSunDrawn) return "";
+      labels.block(sunAt, sunDisc + 4);
+      const [x, y] = [n(sunAt.x), n(sunAt.y)];
       const turn = bearing(sun, moon) * RAD;
-      const reach = (gap / sunSize) * SUN;
-      const moonDisc = `<circle cx="${n(sunAt.x + Math.sin(turn) * reach)}" cy="${n(sunAt.y - Math.cos(turn) * reach)}" r="${n((moonSize / sunSize) * SUN)}" fill="${isTotality ? "#05060f" : skyAt(sunAt.y)}"/>`;
+      const reach = gap * DISC;
+      const cover = `<circle cx="${n(sunAt.x + Math.sin(turn) * reach)}" cy="${n(sunAt.y - Math.cos(turn) * reach)}" r="${n(moonDisc)}" fill="${isTotality ? "#05060f" : skyAt(sunAt.y)}"/>`;
       if (isTotality) {
         defs.push(
           `<radialGradient id="${uid}corona"><stop offset=".22" stop-color="#fff"/><stop offset=".34" stop-color="#e9edff" stop-opacity=".55"/><stop offset="1" stop-color="#c9d3ff" stop-opacity="0"/></radialGradient>`,
         );
-        return `<circle class="${uid}halo" cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="205" fill="url(#${uid}corona)"/>${moonDisc}`;
+        return `<circle class="${uid}halo" cx="${x}" cy="${y}" r="${n(sunDisc * 4.4)}" fill="url(#${uid}corona)"/>${cover}`;
       }
-      return `<circle cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="${SUN}" fill="${light.sun}"/><clipPath id="${uid}sundisc"><circle cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="${SUN + 0.5}"/></clipPath><g clip-path="url(#${uid}sundisc)">${moonDisc}</g>`;
+      // One dot of the picture for each pixel of the phone, to keep it sharp.
+      const face = drawPicture(
+        "sunface",
+        sunAt,
+        sunPicture({
+          radius: sunDisc * scale,
+          ...planetTilt("Sun", sun, place, now),
+          now,
+          color: light.sun,
+          lowness: clamp((16 - sun.altitude) / 16, 0, 1),
+          hasFlames: !isSolarEclipse,
+        }),
+      );
+      return isSolarEclipse
+        ? `${face}<clipPath id="${uid}sundisc"><circle cx="${x}" cy="${y}" r="${n(sunDisc + 1)}"/></clipPath><g clip-path="url(#${uid}sundisc)">${cover}</g>`
+        : `<g class="${uid}sun"><circle class="${uid}halo" cx="${x}" cy="${y}" r="${n(sunDisc * 4.6)}" fill="url(#${uid}sunglow)"/>${face}</g>`;
     };
 
     const drawMoon = () => {
@@ -425,8 +473,8 @@ export const live: Design = {
       const toShadow = shadowBearing(place, now) * RAD;
       const reach = shadow.offset / moonSize;
       // One dot of the picture for each pixel of the phone, to keep it sharp.
-      const { size, link } = moonPicture({
-        radius: MOON * scale,
+      const picture = moonPicture({
+        radius: moonDisc * scale,
         north: moonNorth(place, now),
         sunward: toSun,
         elongation: gap,
@@ -441,25 +489,18 @@ export const live: Design = {
             }
           : undefined,
       });
-      const [left, top] = [moonAt.x, moonAt.y].map(
-        (middle) => Math.round(middle * scale - size / 2) / scale,
-      );
-      const box = `x="${left}" y="${top}" width="${size / scale}" height="${size / scale}"`;
-      // The PNG renderer drops a picture that stands on its own in the drawing,
-      // but not one in a pattern. If the Moon or Jupiter ever goes missing from
-      // the PNG after a Next.js upgrade, look here first.
+      const face = drawPicture("face", moonAt, picture);
       defs.push(
-        `<pattern id="${uid}face" patternUnits="userSpaceOnUse" ${box}><image href="${link}" width="${size / scale}" height="${size / scale}"/></pattern>`,
         `<radialGradient id="${uid}moonglow"><stop offset="0" stop-color="${lit}" stop-opacity=".7"/><stop offset=".33" stop-color="${lit}" stop-opacity=".46"/><stop offset=".52" stop-color="${lit}" stop-opacity=".15"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></radialGradient>`,
       );
       const glow = moonlight(phase) * darkness * (1 - shaded * 0.85);
       // It shines from the lit side, so a half Moon has no halo at its back.
-      const aside = MOON * 0.8 * (1 - moonlight(phase));
+      const aside = moonDisc * 0.8 * (1 - moonlight(phase));
       const glowAt = {
         x: moonAt.x + Math.sin(toSun * RAD) * aside,
         y: moonAt.y - Math.cos(toSun * RAD) * aside,
       };
-      return `<g class="${uid}moon"><circle cx="${n(glowAt.x)}" cy="${n(glowAt.y)}" r="${MOON * 3}" fill="url(#${uid}moonglow)" fill-opacity="${n(glow)}"/><rect ${box} fill="url(#${uid}face)"/></g>`;
+      return `<g class="${uid}moon"><circle cx="${n(glowAt.x)}" cy="${n(glowAt.y)}" r="${n(moonDisc * 3)}" fill="url(#${uid}moonglow)" fill-opacity="${n(glow)}"/>${face}</g>`;
     };
 
     const drawPlanets = () =>
@@ -663,7 +704,7 @@ export const live: Design = {
     const style = motion
       ? `<style>
 ${land.style}
-${isDay && !isSolarEclipse ? arrive("sun", (d) => sunPosition(place, d), sunAt) : ""}
+${isDay && !isSolarEclipse ? arrive("sun", (d) => sunPosition(place, d), sunAt, projectSun) : ""}
 ${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt, projectMoon) : ""}
 .${uid}halo{animation:${uid}breathe 6s ease-in-out infinite;transform-origin:${n(sunAt.x)}px ${n(sunAt.y)}px}
 .${uid}star{animation:${uid}twinkle 3.4s ease-in-out infinite}
@@ -676,7 +717,7 @@ ${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt, projectMoo
 
     defs.push(
       land.defs,
-      `<radialGradient id="${uid}sunglow"><stop offset="0" stop-color="${light.sun}" stop-opacity=".75"/><stop offset=".35" stop-color="${light.sun}" stop-opacity=".22"/><stop offset="1" stop-color="${light.sun}" stop-opacity="0"/></radialGradient>`,
+      `<radialGradient id="${uid}sunglow"><stop offset=".2" stop-color="${light.sun}" stop-opacity=".85"/><stop offset=".3" stop-color="${light.sun}" stop-opacity=".42"/><stop offset=".5" stop-color="${light.sun}" stop-opacity=".15"/><stop offset="1" stop-color="${light.sun}" stop-opacity="0"/></radialGradient>`,
       `<radialGradient id="${uid}dusk"><stop offset="0" stop-color="#ffb27a" stop-opacity=".75"/><stop offset=".5" stop-color="#ff7f6b" stop-opacity=".25"/><stop offset="1" stop-color="#ff7f6b" stop-opacity="0"/></radialGradient>`,
       `<linearGradient id="${uid}scrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${light.near}" stop-opacity="0"/><stop offset=".3" stop-color="${light.near}" stop-opacity=".72"/><stop offset="1" stop-color="${light.near}" stop-opacity=".9"/></linearGradient>`,
     );
@@ -686,7 +727,7 @@ ${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt, projectMoo
 ${glowStrength > 0 ? `<ellipse cx="${n(sunAt.x)}" cy="${n(horizon - 40)}" rx="620" ry="330" fill="url(#${uid}dusk)" fill-opacity="${n(glowStrength)}"/>` : ""}
 ${milkLayer}
 ${stars ? `<g opacity="${n(starlight)}"><path d="${stars.lines}" fill="none" stroke="#a9bdf0" stroke-opacity=".34" stroke-width="1.8"/>${stars.dots}</g>` : ""}
-${isDay ? trail((d) => sunPosition(place, d), midnight, 0.75) : ""}
+${isDay ? trail((d) => sunPosition(place, d), midnight, 0.75, projectSun) : ""}
 ${isMoonDrawn && !isDay ? trail((d) => moonPosition(place, d), at(-720), 0.4, projectMoon) : ""}
 ${meteorLayer}
 ${sunLayer}
