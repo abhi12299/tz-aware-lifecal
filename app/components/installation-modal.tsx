@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Copy, Download, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { PHONE_MODELS } from "@/lib/calendar/constants";
 import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
 
@@ -12,6 +12,36 @@ const BASE_URL =
 
 function Name({ children }: { children: string }) {
   return <span className="font-medium text-white">{children}</span>;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="text-sm text-[#999] leading-relaxed">
+      <h3 className="mb-2 text-base font-semibold text-white">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group border-t border-white/10 pt-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-[#999] transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="h-4 w-4 transition-transform duration-200 ease-out group-open:rotate-180" />
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+function Problem({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="font-medium text-white">{title}</dt>
+      <dd className="mt-1">{children}</dd>
+    </div>
+  );
 }
 
 export function InstallationModal({
@@ -115,36 +145,123 @@ export function InstallationModal({
               Add to iPhone
             </a>
             <p className="mt-3 text-sm text-[#888] leading-relaxed">
-              Open this page on your iPhone first. Needs iOS 27.2 or later.
+              Open this page in Safari on your iPhone. Needs iOS 27.2 or later,
+              which you can check in Settings, General, About.
             </p>
           </div>
 
-          <ol className="list-decimal space-y-3 pl-5 text-sm text-[#999] leading-relaxed marker:text-white/50">
-            <li>
-              Open the downloaded file and tap <Name>Add Shortcut</Name>. It
-              asks which wallpaper to update: pick one made from a photo.
-            </li>
-            <li>
-              Tap the shortcut to run it once, and choose{" "}
-              <Name>Always Allow</Name> when it asks.
-            </li>
-            <li>
-              Touch and hold it, tap <Name>Edit</Name>, then the arrow beside
-              the time at the top. Switch on <Name>Automation</Name>. It now
-              runs {isLive ? "every hour" : "just after midnight"}.
-            </li>
-            <li>
-              Still in the editor, tap the info button, then{" "}
-              <Name>Privacy</Name>, and check that{" "}
-              <Name>Allow Running When Locked</Name> is on.
-            </li>
-          </ol>
+          <Section title="Before you start">
+            <ul className="list-disc space-y-2 pl-5 marker:text-white/50">
+              <li>
+                You need a lock screen made from a photo, because this replaces
+                its picture. To make one, open Settings, then{" "}
+                <Name>Wallpaper</Name>, <Name>Add New Wallpaper</Name>,{" "}
+                <Name>Photos</Name>. Pick any photo, then tap <Name>Add</Name>{" "}
+                and <Name>Set as Wallpaper Pair</Name>.
+              </li>
+              <li>
+                If you already have a lifecal automation, switch it off first.
+                Otherwise the two keep replacing each other.
+              </li>
+            </ul>
+          </Section>
 
-          <details className="group border-t border-white/10 pt-5">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-[#999] transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
-              Set it up by hand, for older iOS versions
-              <ChevronDown className="h-4 w-4 transition-transform duration-200 ease-out group-open:rotate-180" />
-            </summary>
+          <Section title="Set it up">
+            <ol className="list-decimal space-y-3 pl-5 marker:text-white/50">
+              <li>
+                Tap <Name>Add to iPhone</Name> above, then <Name>Download</Name>
+                . Open the file from Safari&apos;s downloads, or from Downloads
+                in the Files app.
+              </li>
+              <li>
+                Tap <Name>Add Shortcut</Name>. When it asks which wallpaper to
+                update, pick the one made from a photo.
+              </li>
+              <li>
+                In the Shortcuts app, tap the new shortcut to run it once. Allow
+                what it asks for
+                {isLive ? ", including your location" : ""}. Choose{" "}
+                <Name>Always Allow</Name> wherever you can, because{" "}
+                <Name>Allow Once</Name> only covers that one run. Your lock
+                screen should change within about ten seconds.
+              </li>
+              <li>
+                Now switch on the schedule, which iOS always adds switched off.
+                Touch and hold the shortcut and tap <Name>Edit</Name>. If{" "}
+                <Name>Describe a change</Name> opens, tap <Name>Edit</Name>{" "}
+                again at the top right. Tap the arrow beside the time at the
+                top, then switch on <Name>Automation</Name>.
+                {isLive &&
+                  " Leave Repeat as it is: every hour is not in its menu, so you could not set it back."}
+              </li>
+              <li>
+                Still in the editor, tap the info button, then{" "}
+                <Name>Privacy</Name>, and switch on{" "}
+                <Name>Allow Running When Locked</Name>. Go back to save.
+              </li>
+            </ol>
+          </Section>
+
+          <Section title="Check that it works">
+            <p>
+              {isLive
+                ? "Lock your phone and look again after the next full hour. It runs at one minute past, and the Sun, Moon or stars will have moved."
+                : "Look at your lock screen tomorrow morning. It runs one minute after midnight, so it should show the new day."}
+            </p>
+          </Section>
+
+          <Fold title="If something goes wrong">
+            <dl className="mt-5 space-y-5 text-sm text-[#999] leading-relaxed">
+              <Problem title="The file will not open, or the time says it needs a newer version">
+                Update to iOS 27.2 or later, then download it again. On an older
+                version, use the steps for setting it up by hand.
+              </Problem>
+              <Problem title="“Photos cannot be set on the selected wallpaper”">
+                The wallpaper you picked is not made from a photo. Edit the
+                shortcut, tap <Name>Wallpaper</Name> in the last step and choose
+                one that is.
+              </Problem>
+              <Problem title="It works when I tap it, but not by itself">
+                Check that <Name>Automation</Name> and{" "}
+                <Name>Allow Running When Locked</Name> are both on. Then run it
+                by hand once more and choose <Name>Always Allow</Name> if it
+                asks anything.
+              </Problem>
+              {isLive && (
+                <>
+                  <Problem title="It does not run every hour">
+                    The Shortcuts app does not offer an hourly repeat itself, so
+                    some phones may ignore it. Instead, edit the shortcut, tap{" "}
+                    <Name>Automation</Name>, then <Name>App</Name>. Choose an
+                    app you use a lot and <Name>Is Closed</Name>. The sky then
+                    updates each time you leave that app.
+                  </Problem>
+                  <Problem title="It stops at the location step">
+                    Edit the shortcut and delete{" "}
+                    <Name>Get Current Location</Name>. The sky then uses a rough
+                    location from your internet connection.
+                  </Problem>
+                </>
+              )}
+              <Problem title="I want a different design">
+                Choose it above and add its shortcut the same way, then delete
+                the old one.
+              </Problem>
+            </dl>
+          </Fold>
+
+          <Fold title="What the shortcut sends">
+            <p className="mt-5 text-sm text-[#999] leading-relaxed">
+              {isLive
+                ? "Your screen size, timezone and location, to draw the sky above you. It asks your phone for a location to within about 3 km."
+                : "Your screen size and timezone. It does not ask for your location."}{" "}
+              They are part of the link it opens, so they may appear in the logs
+              of the company that hosts this site. The site does not store them
+              anywhere else.
+            </p>
+          </Fold>
+
+          <Fold title="Set it up by hand, for older iOS versions">
             <div className="mt-6 space-y-5">
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
@@ -350,7 +467,7 @@ export function InstallationModal({
                 </div>
               </div>
             </div>
-          </details>
+          </Fold>
         </div>
       </div>
     </div>
