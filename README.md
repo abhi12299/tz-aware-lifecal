@@ -16,9 +16,13 @@ Each design is one function in `lib/designs` that returns an SVG. The website pl
 
 ## How it works
 
-1. Pick a design and your iPhone model so the wallpaper renders at native resolution
-2. Create a daily automation in the iOS Shortcuts app
-3. The automation fetches a fresh calendar image from the API and sets it as your lock screen
+1. Pick a design and tap **Add to iPhone** to download its shortcut
+2. Add it, choose the wallpaper it should update, and switch on its automation
+3. The shortcut fetches a fresh image from the API and sets it as your lock screen: every hour for Live sky, just after midnight for the rest
+
+The shortcut files are in `public/shortcuts` and need iOS 27.2 or later. Run `pnpm build-shortcuts` on a Mac to make them again after adding or renaming a design. The setup dialog also has steps for doing it by hand on older versions.
+
+iOS adds every automation switched off, and only the owner of the phone can turn it on. The hourly repeat is not offered in the Shortcuts app, so it is written straight into the file.
 
 ## API
 
@@ -28,6 +32,7 @@ Each design is one function in `lib/designs` that returns an SVG. The website pl
 |-----------|----------|-------------|
 | `width` | Yes | Image width in pixels (1–3000) |
 | `height` | Yes | Image height in pixels (1–3000) |
+| `screen` | No | Replaces `width` and `height`: the screen in points as a phone reports it, such as `393x852` |
 | `design` | No | One of the designs above. Defaults to `classic` |
 | `tz` | No | IANA timezone (e.g. `America/New_York`). Without it, uses Vercel's IP lookup, then the server timezone |
 | `lat`, `lon` | No | Where you are, in degrees, for the designs that show the sky. One decimal place is plenty. Without both, uses Vercel's IP lookup, then the main city of the timezone |

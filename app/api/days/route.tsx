@@ -28,17 +28,34 @@ function badRequest(error: string) {
   return Response.json({ error }, { status: 400 });
 }
 
+/**
+ * The picture's size in pixels. A shortcut can only ask the phone for its
+ * screen in points, sent as `screen=393x852`, and iPhones draw three pixels to
+ * a point. A phone lying on its side reports the two numbers swapped.
+ */
+function readSize(params: URLSearchParams): [number, number] | null {
+  const screen = params.get("screen")?.split("x").map(Number.parseFloat);
+  if (screen?.length === 2 && screen.every((side) => side > 0)) {
+    const [width, height] = screen.sort((a, b) => a - b);
+    const scale = width < 640 ? 3 : 1;
+    return [Math.round(width * scale), Math.round(height * scale)];
+  }
+  const width = params.get("width");
+  const height = params.get("height");
+  return width && height
+    ? [Number.parseInt(width, 10), Number.parseInt(height, 10)]
+    : null;
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
-  const widthParam = searchParams.get("width");
-  const heightParam = searchParams.get("height");
-  if (!widthParam || !heightParam) {
+  const size = readSize(searchParams);
+  if (!size) {
     return badRequest("width and height query parameters are required");
   }
 
-  const width = Number.parseInt(widthParam, 10);
-  const height = Number.parseInt(heightParam, 10);
+  const [width, height] = size;
   const isValidSize = (size: number) => size > 0 && size <= MAX_SIZE;
   if (!isValidSize(width) || !isValidSize(height)) {
     return badRequest(

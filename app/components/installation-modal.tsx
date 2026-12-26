@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Copy, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { PHONE_MODELS } from "@/lib/calendar/constants";
 import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
@@ -9,6 +9,10 @@ const BASE_URL =
   typeof window !== "undefined"
     ? window.location.origin
     : "https://tz-aware-lifecal.vercel.app";
+
+function Name({ children }: { children: string }) {
+  return <span className="font-medium text-white">{children}</span>;
+}
 
 export function InstallationModal({
   open,
@@ -64,7 +68,7 @@ export function InstallationModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 shrink-0">
           <h2 className="text-xl font-semibold text-white tracking-tight">
-            Installation Steps
+            Set up your wallpaper
           </h2>
           <button
             type="button"
@@ -76,235 +80,277 @@ export function InstallationModal({
           </button>
         </div>
 
-        <p className="px-6 pb-5 text-sm text-[#777] leading-relaxed">
-          First, define your wallpaper settings. Then create an automation to
-          run daily. Finally, add the shortcut actions to update your lock
-          screen.
-        </p>
-
         {/* Content */}
         <div className="overflow-y-auto modal-scroll px-6 pb-6 space-y-5 flex-1 min-h-0">
-          {/* Step 1 */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-bold text-sm shrink-0 rounded">
-                1
-              </div>
-              <h3 className="text-lg font-semibold text-white">
-                Define your Wallpaper
-              </h3>
-            </div>
-            <div className="ml-11 space-y-4">
-              <div>
-                <label
-                  htmlFor="wallpaper-design"
-                  className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2"
-                >
-                  Design
-                </label>
-                <div className="relative">
-                  <select
-                    id="wallpaper-design"
-                    value={design}
-                    onChange={(e) => onDesignChange(e.target.value as DesignId)}
-                    className="w-full bg-[#111114] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/20 cursor-pointer pr-10"
-                  >
-                    {DESIGN_IDS.map((id) => (
-                      <option key={id} value={id}>
-                        {DESIGNS[id].name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
-                </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="iphone-model"
-                  className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2"
-                >
-                  iPhone Model
-                </label>
-                <div className="relative">
-                  <select
-                    id="iphone-model"
-                    value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
-                    className="w-full bg-[#111114] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/20 cursor-pointer pr-10"
-                  >
-                    {PHONE_MODELS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
-                </div>
-              </div>
+          <div>
+            <label
+              htmlFor="wallpaper-design"
+              className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2"
+            >
+              Design
+            </label>
+            <div className="relative">
+              <select
+                id="wallpaper-design"
+                value={design}
+                onChange={(e) => onDesignChange(e.target.value as DesignId)}
+                className="w-full bg-[#111114] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/20 cursor-pointer pr-10"
+              >
+                {DESIGN_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {DESIGNS[id].name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
             </div>
           </div>
-
-          {/* Step 2 */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-bold text-sm shrink-0 rounded">
-                2
-              </div>
-              <h3 className="text-lg font-semibold text-white">
-                Create Automation
-              </h3>
-            </div>
-            <div className="ml-11 bg-[#111114] border border-white/10 rounded-lg p-4 space-y-2">
-              <p className="text-sm text-white leading-relaxed">
-                Open <span className="font-medium text-white">Shortcuts</span>{" "}
-                app <span className="text-[#888]">&rarr;</span> Go to{" "}
-                <span className="font-medium text-white">Automation</span> tab{" "}
-                <span className="text-[#888]">&rarr;</span>{" "}
-                <span className="font-medium text-white">New Automation</span>
-              </p>
-              <p className="text-sm text-white leading-relaxed">
-                <span className="text-[#888]">&rarr;</span>{" "}
-                <span className="font-medium text-white">Time of Day</span>{" "}
-                <span className="text-[#888]">&rarr;</span>{" "}
-                <span className="font-medium text-white">12:01 AM</span>{" "}
-                <span className="text-[#888]">&rarr;</span> Repeat{" "}
-                <span className="font-medium text-white">
-                  &quot;Daily&quot;
-                </span>
-              </p>
-              <p className="text-sm text-white leading-relaxed">
-                <span className="text-[#888]">&rarr;</span> Select{" "}
-                <span className="font-medium text-white">
-                  &quot;Run Immediately&quot;
-                </span>{" "}
-                <span className="text-[#888]">&rarr;</span>{" "}
-                <span className="font-medium text-white">
-                  &quot;Create New Shortcut&quot;
-                </span>
-              </p>
-              {isLive && (
-                <p className="border-t border-white/10 pt-3 text-sm text-[#999] leading-relaxed">
-                  Live sky is worth updating through the day. Time of Day has no
-                  hourly option, so add one automation for each hour you want,
-                  all running the same shortcut. Sunrise, noon, sunset and a few
-                  evening hours show the most change.
-                </p>
-              )}
-            </div>
+          <div>
+            <a
+              href={`/shortcuts/${design}.shortcut`}
+              download={`${DESIGNS[design].name}.shortcut`}
+              className="flex h-12 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-black transition-transform duration-150 ease-out active:scale-[0.98]"
+            >
+              <Download className="h-4 w-4" />
+              Add to iPhone
+            </a>
+            <p className="mt-3 text-sm text-[#888] leading-relaxed">
+              Open this page on your iPhone first. Needs iOS 27.2 or later.
+            </p>
           </div>
 
-          {/* Step 3 */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-bold text-sm shrink-0 rounded">
-                3
-              </div>
-              <h3 className="text-lg font-semibold text-white">
-                Create Shortcut
-              </h3>
-            </div>
-            <div className="ml-11 bg-[#111114] border border-white/10 rounded-lg p-4 space-y-4">
-              <p className="text-xs font-semibold text-[#666] uppercase tracking-wider">
-                Add these actions:
-              </p>
+          <ol className="list-decimal space-y-3 pl-5 text-sm text-[#999] leading-relaxed marker:text-white/50">
+            <li>
+              Open the downloaded file and tap <Name>Add Shortcut</Name>. It
+              asks which wallpaper to update: pick one made from a photo.
+            </li>
+            <li>
+              Tap the shortcut to run it once, and choose{" "}
+              <Name>Always Allow</Name> when it asks.
+            </li>
+            <li>
+              Touch and hold it, tap <Name>Edit</Name>, then the arrow beside
+              the time at the top. Switch on <Name>Automation</Name>. It now
+              runs {isLive ? "every hour" : "just after midnight"}.
+            </li>
+            <li>
+              Still in the editor, tap the info button, then{" "}
+              <Name>Privacy</Name>, and check that{" "}
+              <Name>Allow Running When Locked</Name> is on.
+            </li>
+          </ol>
 
-              <div className="space-y-3">
-                {isLive && (
-                  <div className="flex gap-2">
-                    <span className="text-white/50 text-sm tabular-nums">
-                      3.1
-                    </span>
-                    <p className="text-sm text-white">
-                      <span className="font-medium">
-                        &quot;Get Current Location&quot;
-                      </span>
-                      <span className="text-[#888]">
-                        {" "}
-                        &rarr; set the precision to the nearest 3 kilometres,
-                        which is plenty for the sky
-                      </span>
-                    </p>
+          <details className="group border-t border-white/10 pt-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-[#999] transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
+              Set it up by hand, for older iOS versions
+              <ChevronDown className="h-4 w-4 transition-transform duration-200 ease-out group-open:rotate-180" />
+            </summary>
+            <div className="mt-6 space-y-5">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-bold text-sm shrink-0 rounded">
+                    1
                   </div>
-                )}
-
-                {/* Fetch the picture */}
-                <div className="flex gap-2 min-w-0">
-                  <span className="text-white/50 text-sm shrink-0 tabular-nums">
-                    {isLive ? "3.2" : "3.1"}
-                  </span>
-                  <div className="text-sm text-white min-w-0 flex-1">
-                    <p>
-                      <span className="font-medium">
-                        &quot;Get Contents of URL&quot;
-                      </span>
-                      <span className="text-[#888]">
-                        {" "}
-                        &rarr; paste the following URL there:
-                      </span>
-                    </p>
-                    <div className="flex gap-2 mt-2 min-w-0">
-                      <div className="flex-1 min-w-0 bg-[#0A0A0D] border border-white/10 rounded px-3 py-2 text-xs font-mono truncate text-[#888] select-all overflow-hidden">
-                        {wallpaperUrl}
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Copy link"
-                        onClick={handleCopy}
-                        className="shrink-0 h-[34px] w-[34px] flex items-center justify-center border border-white/10 rounded bg-transparent hover:bg-white hover:text-black text-white/60 transition-all"
+                  <h3 className="text-lg font-semibold text-white">
+                    Choose your iPhone
+                  </h3>
+                </div>
+                <div className="ml-11">
+                  <div>
+                    <label
+                      htmlFor="iphone-model"
+                      className="block text-xs font-medium text-[#666] uppercase tracking-wider mb-2"
+                    >
+                      iPhone Model
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="iphone-model"
+                        value={selectedModel}
+                        onChange={(e) => setSelectedModel(e.target.value)}
+                        className="w-full bg-[#111114] border border-white/10 rounded-lg px-4 py-3 text-sm text-white focus:outline-none focus:border-white/20 cursor-pointer pr-10"
                       >
-                        {copied ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                        {PHONE_MODELS.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
                     </div>
-                    {isLive && (
-                      <p className="mt-2 text-sm text-[#888] leading-relaxed">
-                        At the end of the link type{" "}
-                        <span className="font-mono text-white">&amp;lat=</span>{" "}
-                        and insert Current Location, then tap it and pick
-                        Latitude. Do the same with{" "}
-                        <span className="font-mono text-white">&amp;lon=</span>{" "}
-                        and Longitude. Without this, the sky uses a rough
-                        location from your internet connection.
-                      </p>
-                    )}
                   </div>
                 </div>
+              </div>
 
-                {/* Set it */}
-                <div className="flex gap-2">
-                  <span className="text-white/50 text-sm tabular-nums">
-                    {isLive ? "3.3" : "3.2"}
-                  </span>
-                  <p className="text-sm text-white">
-                    <span className="font-medium">
-                      &quot;Set Wallpaper Photo&quot;
-                    </span>
-                    <span className="text-[#888]">
-                      {" "}
-                      &rarr; choose &quot;Lock Screen&quot;
+              {/* Step 2 */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-bold text-sm shrink-0 rounded">
+                    2
+                  </div>
+                  <h3 className="text-lg font-semibold text-white">
+                    Create Automation
+                  </h3>
+                </div>
+                <div className="ml-11 bg-[#111114] border border-white/10 rounded-lg p-4 space-y-2">
+                  <p className="text-sm text-white leading-relaxed">
+                    Open{" "}
+                    <span className="font-medium text-white">Shortcuts</span>{" "}
+                    app <span className="text-[#888]">&rarr;</span> Go to{" "}
+                    <span className="font-medium text-white">Automation</span>{" "}
+                    tab <span className="text-[#888]">&rarr;</span>{" "}
+                    <span className="font-medium text-white">
+                      New Automation
                     </span>
                   </p>
+                  <p className="text-sm text-white leading-relaxed">
+                    <span className="text-[#888]">&rarr;</span>{" "}
+                    <span className="font-medium text-white">Time of Day</span>{" "}
+                    <span className="text-[#888]">&rarr;</span>{" "}
+                    <span className="font-medium text-white">12:01 AM</span>{" "}
+                    <span className="text-[#888]">&rarr;</span> Repeat{" "}
+                    <span className="font-medium text-white">
+                      &quot;Daily&quot;
+                    </span>
+                  </p>
+                  <p className="text-sm text-white leading-relaxed">
+                    <span className="text-[#888]">&rarr;</span> Select{" "}
+                    <span className="font-medium text-white">
+                      &quot;Run Immediately&quot;
+                    </span>{" "}
+                    <span className="text-[#888]">&rarr;</span>{" "}
+                    <span className="font-medium text-white">
+                      &quot;Create New Shortcut&quot;
+                    </span>
+                  </p>
+                  {isLive && (
+                    <p className="border-t border-white/10 pt-3 text-sm text-[#999] leading-relaxed">
+                      Live sky is worth updating through the day. To do that,
+                      add an App automation that runs this shortcut each time
+                      you close an app you use a lot.
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Important note */}
-              <div className="bg-[#1A1508] border border-[#3D3000] rounded p-3 -mx-4 -mb-4 rounded-t-none">
-                <p className="text-sm text-[#C4A000]">
-                  <strong>Important:</strong> In &quot;Set Wallpaper
-                  Photo&quot;, tap the arrow (&rarr;) to show options &rarr;
-                  disable both <strong>&quot;Crop to Subject&quot;</strong> and{" "}
-                  <strong>&quot;Show Preview&quot;</strong>
-                </p>
-                <p className="text-xs text-[#8B7500] mt-1">
-                  This prevents iOS from cropping and asking for confirmation
-                  each time
-                </p>
+              {/* Step 3 */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-white text-black flex items-center justify-center font-bold text-sm shrink-0 rounded">
+                    3
+                  </div>
+                  <h3 className="text-lg font-semibold text-white">
+                    Create Shortcut
+                  </h3>
+                </div>
+                <div className="ml-11 bg-[#111114] border border-white/10 rounded-lg p-4 space-y-4">
+                  <p className="text-xs font-semibold text-[#666] uppercase tracking-wider">
+                    Add these actions:
+                  </p>
+
+                  <div className="space-y-3">
+                    {isLive && (
+                      <div className="flex gap-2">
+                        <span className="text-white/50 text-sm tabular-nums">
+                          3.1
+                        </span>
+                        <p className="text-sm text-white">
+                          <span className="font-medium">
+                            &quot;Get Current Location&quot;
+                          </span>
+                          <span className="text-[#888]">
+                            {" "}
+                            &rarr; set the precision to the nearest 3
+                            kilometres, which is plenty for the sky
+                          </span>
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Fetch the picture */}
+                    <div className="flex gap-2 min-w-0">
+                      <span className="text-white/50 text-sm shrink-0 tabular-nums">
+                        {isLive ? "3.2" : "3.1"}
+                      </span>
+                      <div className="text-sm text-white min-w-0 flex-1">
+                        <p>
+                          <span className="font-medium">
+                            &quot;Get Contents of URL&quot;
+                          </span>
+                          <span className="text-[#888]">
+                            {" "}
+                            &rarr; paste the following URL there:
+                          </span>
+                        </p>
+                        <div className="flex gap-2 mt-2 min-w-0">
+                          <div className="flex-1 min-w-0 bg-[#0A0A0D] border border-white/10 rounded px-3 py-2 text-xs font-mono truncate text-[#888] select-all overflow-hidden">
+                            {wallpaperUrl}
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="Copy link"
+                            onClick={handleCopy}
+                            className="shrink-0 h-[34px] w-[34px] flex items-center justify-center border border-white/10 rounded bg-transparent hover:bg-white hover:text-black text-white/60 transition-all"
+                          >
+                            {copied ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                        {isLive && (
+                          <p className="mt-2 text-sm text-[#888] leading-relaxed">
+                            At the end of the link type{" "}
+                            <span className="font-mono text-white">
+                              &amp;lat=
+                            </span>{" "}
+                            and insert Current Location, then tap it and pick
+                            Latitude. Do the same with{" "}
+                            <span className="font-mono text-white">
+                              &amp;lon=
+                            </span>{" "}
+                            and Longitude. Without this, the sky uses a rough
+                            location from your internet connection.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Set it */}
+                    <div className="flex gap-2">
+                      <span className="text-white/50 text-sm tabular-nums">
+                        {isLive ? "3.3" : "3.2"}
+                      </span>
+                      <p className="text-sm text-white">
+                        <span className="font-medium">
+                          &quot;Set Wallpaper Photo&quot;
+                        </span>
+                        <span className="text-[#888]">
+                          {" "}
+                          &rarr; choose &quot;Lock Screen&quot;
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Important note */}
+                  <div className="bg-[#1A1508] border border-[#3D3000] rounded p-3 -mx-4 -mb-4 rounded-t-none">
+                    <p className="text-sm text-[#C4A000]">
+                      <strong>Important:</strong> In &quot;Set Wallpaper
+                      Photo&quot;, tap the arrow (&rarr;) to show options &rarr;
+                      disable both <strong>&quot;Crop to Subject&quot;</strong>{" "}
+                      and <strong>&quot;Show Preview&quot;</strong>
+                    </p>
+                    <p className="text-xs text-[#8B7500] mt-1">
+                      This prevents iOS from cropping and asking for
+                      confirmation each time
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
         </div>
       </div>
     </div>

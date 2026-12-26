@@ -258,11 +258,12 @@ export function Home({ sky }: { sky: SkyData }) {
                 1
               </div>
               <h3 className="text-sm font-medium text-white mb-2">
-                Pick a design and your iPhone
+                Pick a design
               </h3>
               <p className="text-sm text-[#888] leading-relaxed">
-                Select your model so the wallpaper renders at the exact native
-                resolution. No stretching, no cropping.
+                Your iPhone reports its own screen size, so the wallpaper is
+                drawn at the exact native resolution. No stretching, no
+                cropping.
               </p>
             </div>
 
@@ -271,11 +272,11 @@ export function Home({ sky }: { sky: SkyData }) {
                 2
               </div>
               <h3 className="text-sm font-medium text-white mb-2">
-                Create an automation
+                Add the shortcut
               </h3>
               <p className="text-sm text-[#888] leading-relaxed">
-                A Shortcuts automation runs once a day, fetches the latest
-                calendar image, and sets it as your lock screen.
+                Download it, choose the wallpaper it should update, and switch
+                on its automation. The rest is already filled in.
               </p>
             </div>
 
@@ -287,8 +288,8 @@ export function Home({ sky }: { sky: SkyData }) {
                 Watch the year move
               </h3>
               <p className="text-sm text-[#888] leading-relaxed">
-                Every morning your wallpaper is drawn again for the new day, in
-                the design you picked.
+                Your wallpaper is drawn again every morning, or every hour with
+                Live sky.
               </p>
             </div>
           </div>
