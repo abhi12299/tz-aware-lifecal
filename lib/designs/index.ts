@@ -1,14 +1,17 @@
+import type { SkyData } from "@/lib/astronomy/feeds";
 import { type CalendarDate, yearProgress } from "@/lib/calendar/date";
 import { classic } from "./classic";
 import { countdown } from "./countdown";
 import { daylight } from "./daylight";
 import { horizon } from "./horizon";
+import { live } from "./live";
 import { loom } from "./loom";
 import { moon } from "./moon";
 import { n, WIDTH } from "./svg";
 import type { Design } from "./types";
 
 export const DESIGNS = {
+  live,
   daylight,
   loom,
   countdown,
@@ -34,19 +37,23 @@ export function renderDesign(
     width: number;
     height: number;
     date: CalendarDate;
+    now: Date;
+    timezone: string;
     latitude: number;
+    longitude: number;
+    sky: SkyData;
     motion?: boolean;
     uid?: string;
   },
 ): string {
-  const { width, height, date, latitude, motion = false, uid = id } = options;
+  const { width, height, date, motion = false, uid = id, ...viewer } = options;
   const canvasHeight = (height / width) * WIDTH;
   const inner = DESIGNS[id].draw({
     ...date,
     ...yearProgress(date),
+    ...viewer,
     height: canvasHeight,
     scale: width / WIDTH,
-    latitude,
     motion,
     uid: `${uid}-`,
   });

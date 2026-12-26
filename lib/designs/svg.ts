@@ -49,19 +49,29 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-function textWidth(value: string, size: number): number {
+export function textWidth(value: string, size: number): number {
   const units = [...value].reduce((sum, c) => sum + (GLYPHS[c]?.[0] ?? 0), 0);
   return (units * size) / UNITS_PER_EM;
 }
 
-/** One line of text as outlines, centred on x. Runs can differ in colour. */
+/** One line of text as outlines. Runs can differ in colour. */
 export function text(
   runs: { value: string; fill: string }[],
-  { x, y, size }: { x: number; y: number; size: number },
+  {
+    x,
+    y,
+    size,
+    align = "middle",
+  }: {
+    x: number;
+    y: number;
+    size: number;
+    align?: "start" | "middle" | "end";
+  },
 ): string {
   const scale = size / UNITS_PER_EM;
   const total = runs.reduce((sum, r) => sum + textWidth(r.value, size), 0);
-  let cursor = x - total / 2;
+  let cursor = x - total * { start: 0, middle: 0.5, end: 1 }[align];
   return runs
     .map(({ value, fill }) => {
       const paths = [...value].map((char) => {

@@ -1,6 +1,13 @@
 import { ImageResponse } from "next/og";
-import { dateInTimezone, parseCalendarDate } from "@/lib/calendar/date";
-import { resolveLatitude } from "@/lib/calendar/location";
+import { getSkyData } from "@/lib/astronomy/sky-data";
+import {
+  dateInTimezone,
+  minutesInTimezone,
+  momentInTimezone,
+  parseCalendarDate,
+  parseClock,
+} from "@/lib/calendar/date";
+import { resolvePlace } from "@/lib/calendar/location";
 import { resolveTimezone } from "@/lib/calendar/timezone";
 import {
   DEFAULT_DESIGN,
@@ -53,6 +60,14 @@ export async function GET(request: Request) {
     return badRequest("date must be a real date written as YYYY-MM-DD");
   }
 
+  const timeParam = searchParams.get("time");
+  const minutes = timeParam
+    ? parseClock(timeParam)
+    : minutesInTimezone(timezone, new Date());
+  if (minutes === null) {
+    return badRequest("time must be written as HH:MM, from 00:00 to 23:59");
+  }
+
   const animated = searchParams.get("format") === "svg";
   console.log(
     `[days] design=${design} tz=${timezone} width=${width} height=${height} svg=${animated}`,
@@ -62,7 +77,10 @@ export async function GET(request: Request) {
     width,
     height,
     date,
-    latitude: resolveLatitude(request, searchParams.get("lat"), timezone),
+    now: momentInTimezone(date, minutes, timezone),
+    timezone,
+    ...resolvePlace(request, searchParams, timezone),
+    sky: await getSkyData(),
     motion: animated,
   });
 

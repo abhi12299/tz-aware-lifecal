@@ -1,3 +1,4 @@
+import type { SkyData } from "@/lib/astronomy/feeds";
 import type { CalendarDate, YearProgress } from "@/lib/calendar/date";
 
 export interface DesignContext extends CalendarDate, YearProgress {
@@ -5,8 +6,14 @@ export interface DesignContext extends CalendarDate, YearProgress {
   height: number;
   /** Pixels per unit, for designs that line up with whole pixels. */
   scale: number;
-  /** Degrees north, used by designs that depend on the sky. */
+  /** Where the viewer is, for designs that depend on the sky. */
   latitude: number;
+  longitude: number;
+  /** The exact moment, for designs that change through the day. */
+  now: Date;
+  timezone: string;
+  /** Stars, meteor showers, comets and asteroids. */
+  sky: SkyData;
   /** Adds the animation. Off for the PNG, which can only hold one frame. */
   motion: boolean;
   /**

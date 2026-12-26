@@ -26,6 +26,7 @@ export function InstallationModal({
 
   const model =
     PHONE_MODELS.find((m) => m.value === selectedModel) ?? PHONE_MODELS[0];
+  const isLive = design === "live";
   const wallpaperUrl = `${BASE_URL}/api/days?design=${design}&height=${model.height}&width=${model.width}`;
 
   const handleCopy = useCallback(async () => {
@@ -181,6 +182,14 @@ export function InstallationModal({
                   &quot;Create New Shortcut&quot;
                 </span>
               </p>
+              {isLive && (
+                <p className="border-t border-white/10 pt-3 text-sm text-[#999] leading-relaxed">
+                  Live sky is worth updating through the day. Time of Day has no
+                  hourly option, so add one automation for each hour you want,
+                  all running the same shortcut. Sunrise, noon, sunset and a few
+                  evening hours show the most change.
+                </p>
+              )}
             </div>
           </div>
 
@@ -200,10 +209,28 @@ export function InstallationModal({
               </p>
 
               <div className="space-y-3">
-                {/* 3.1 */}
+                {isLive && (
+                  <div className="flex gap-2">
+                    <span className="text-white/50 text-sm tabular-nums">
+                      3.1
+                    </span>
+                    <p className="text-sm text-white">
+                      <span className="font-medium">
+                        &quot;Get Current Location&quot;
+                      </span>
+                      <span className="text-[#888]">
+                        {" "}
+                        &rarr; set the precision to the nearest 3 kilometres,
+                        which is plenty for the sky
+                      </span>
+                    </p>
+                  </div>
+                )}
+
+                {/* Fetch the picture */}
                 <div className="flex gap-2 min-w-0">
                   <span className="text-white/50 text-sm shrink-0 tabular-nums">
-                    3.1
+                    {isLive ? "3.2" : "3.1"}
                   </span>
                   <div className="text-sm text-white min-w-0 flex-1">
                     <p>
@@ -232,13 +259,24 @@ export function InstallationModal({
                         )}
                       </button>
                     </div>
+                    {isLive && (
+                      <p className="mt-2 text-sm text-[#888] leading-relaxed">
+                        At the end of the link type{" "}
+                        <span className="font-mono text-white">&amp;lat=</span>{" "}
+                        and insert Current Location, then tap it and pick
+                        Latitude. Do the same with{" "}
+                        <span className="font-mono text-white">&amp;lon=</span>{" "}
+                        and Longitude. Without this, the sky uses a rough
+                        location from your internet connection.
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                {/* 3.2 */}
+                {/* Set it */}
                 <div className="flex gap-2">
                   <span className="text-white/50 text-sm tabular-nums">
-                    3.2
+                    {isLive ? "3.3" : "3.2"}
                   </span>
                   <p className="text-sm text-white">
                     <span className="font-medium">

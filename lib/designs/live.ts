@@ -1,0 +1,632 @@
+import {
+  activeShowers,
+  almanac,
+  COMET_LIMIT,
+  moonName,
+  nextCrossing,
+} from "@/lib/astronomy/almanac";
+import {
+  bearing,
+  comet,
+  galactic,
+  type Horizontal,
+  moonNorth,
+  moonPhaseAt,
+  moonPosition,
+  moonRadius,
+  PLANETS,
+  type PlanetName,
+  planet,
+  separation,
+  shadowOffset,
+  shadowPosition,
+  shadowRadius,
+  sunPosition,
+  sunRadius,
+  toHorizontal,
+  travel,
+} from "@/lib/astronomy/ephemeris";
+import { formatTime, momentInTimezone } from "@/lib/calendar/date";
+import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
+import { landscape, lightAt } from "./landscape";
+import { litShape, maria } from "./moon-face";
+import {
+  clamp,
+  colorAt,
+  daysLeftLabel,
+  mix,
+  n,
+  seededRandom,
+  text,
+  textWidth,
+  WIDTH,
+} from "./svg";
+import type { Design } from "./types";
+
+const MINUTE = 60_000;
+const RAD = Math.PI / 180;
+
+/** Straight up and the horizon, as shares of the height. */
+const ZENITH = 0.3;
+const HORIZON = 0.665;
+
+const SUN = 46;
+const MOON = 46;
+const LABEL = 23;
+const DETAIL = 27;
+
+const PLANET_COLORS: Record<PlanetName, string> = {
+  Mercury: "#d9d2c8",
+  Venus: "#fffbe8",
+  Mars: "#ff9a6b",
+  Jupiter: "#ffe9c4",
+  Saturn: "#f3d99a",
+};
+
+/** Sun height to a place in the day's light, before and after noon. */
+const MORNING = [
+  [-18, -0.15],
+  [-8, -0.05],
+  [-3, 0],
+  [2, 0.03],
+  [8, 0.09],
+  [18, 0.16],
+  [40, 0.35],
+  [90, 0.46],
+];
+const EVENING = [
+  [-18, 1.15],
+  [-9, 1.03],
+  [-5, 0.97],
+  [0, 0.9],
+  [4, 0.85],
+  [10, 0.76],
+  [18, 0.66],
+  [40, 0.55],
+  [90, 0.46],
+];
+
+function along(stops: number[][], x: number): number {
+  const next = stops.findIndex(([at]) => at >= x);
+  if (next === 0) return stops[0][1];
+  if (next === -1) return stops[stops.length - 1][1];
+  const [a, from] = stops[next - 1];
+  const [b, to] = stops[next];
+  return from + ((x - a) / (b - a)) * (to - from);
+}
+
+function starColor(bv: number): string {
+  if (bv < 0) return "#c9daff";
+  if (bv < 0.4) return "#ffffff";
+  if (bv < 0.9) return "#fff3dc";
+  return bv < 1.4 ? "#ffdfb8" : "#ffc79e";
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Keeps labels off each other and off the things they name. */
+class Labels {
+  private taken: [number, number, number, number][] = [];
+  readonly drawn: string[] = [];
+
+  block({ x, y }: Point, radius: number) {
+    this.taken.push([x - radius, y - radius, x + radius, y + radius]);
+  }
+
+  /** Tries right, left, below and above. Gives up if there is no room. */
+  add(value: string, { x, y }: Point, gap: number, fill: string) {
+    const width = textWidth(value, LABEL);
+    const spots = [
+      [x + gap, y + 8],
+      [x - gap - width, y + 8],
+      [x - width / 2, y + gap + 20],
+      [x - width / 2, y - gap - 6],
+    ];
+    for (const [left, baseline] of spots) {
+      const box = [left - 6, baseline - 22, left + width + 6, baseline + 8];
+      const isFree =
+        box[0] > 14 &&
+        box[2] < WIDTH - 14 &&
+        this.taken.every(
+          (t) =>
+            box[2] < t[0] || box[0] > t[2] || box[3] < t[1] || box[1] > t[3],
+        );
+      if (!isFree) continue;
+      this.taken.push(box as [number, number, number, number]);
+      this.drawn.push(
+        text([{ value, fill }], {
+          x: left,
+          y: baseline,
+          size: LABEL,
+          align: "start",
+        }),
+      );
+      return;
+    }
+  }
+}
+
+/**
+ * The real sky at one moment and place, looking toward the equator: south from
+ * the northern half of the world, north from the southern half. The horizon
+ * runs behind the ridges, straight up is just under the clock, and the sky
+ * beyond that carries on up behind it.
+ */
+export const live: Design = {
+  name: "Live sky",
+  description:
+    "The real sky above you, right now. Sun, Moon, planets, stars and meteors where they actually are, with what to look out for tonight.",
+  draw(context) {
+    const { height, month, year, day, dayOfYear, daysLeft } = context;
+    const { latitude, longitude, now, timezone, sky, motion, uid } = context;
+    const place = { latitude, longitude };
+    const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
+
+    const horizon = height * HORIZON;
+    const perDegree = (height * (HORIZON - ZENITH)) / 90;
+    const facing = latitude >= 0 ? 180 : 0;
+    const across = ({ altitude, azimuth }: Horizontal) =>
+      500 + 450 * Math.cos(altitude * RAD) * Math.sin((azimuth - facing) * RAD);
+    const project = (h: Horizontal): Point => ({
+      x: across(h),
+      y: horizon - h.altitude * perDegree,
+    });
+    /** Unlike the Sun and Moon, stars behind you carry on past straight up. */
+    const projectStar = (h: Horizontal, softness = 0.12) => {
+      const ahead = Math.cos((h.azimuth - facing) * RAD);
+      const isAhead = ahead >= 0;
+      return {
+        x: across(h),
+        y: horizon - (isAhead ? h.altitude : 180 - h.altitude) * perDegree,
+        isAhead,
+        // The two halves only join up overhead, so low down they fade out
+        // along the seam between them, due east and west.
+        fade: clamp(
+          Math.max(
+            (Math.abs(ahead) * Math.cos(h.altitude * RAD)) / softness,
+            (h.altitude - 74) / 10,
+          ),
+          0,
+          1,
+        ),
+      };
+    };
+
+    const sun = sunPosition(place, now);
+    const moon = moonPosition(place, now);
+    const phase = moonPhaseAt(now);
+    const isRising = sunPosition(place, at(10)).altitude > sun.altitude;
+
+    // The Sun and Moon are drawn ten times their real size, so an eclipse has
+    // to be measured from the real ones.
+    const gap = separation(sun, moon);
+    const sunSize = sunRadius(now);
+    const moonSize = moonRadius(moon.distance);
+    const isSolarEclipse = gap < sunSize + moonSize;
+    const isTotality = gap < moonSize - sunSize && sun.altitude > 0;
+    const shadow = { offset: shadowOffset(now), radius: shadowRadius(now) };
+    const shaded = clamp(
+      (shadow.radius + moonSize - shadow.offset) / (2 * moonSize),
+      0,
+      1,
+    );
+    const isLunarEclipse = shaded > 0;
+
+    const light = lightAt(
+      isTotality ? 1.04 : along(isRising ? MORNING : EVENING, sun.altitude),
+    );
+    const darkness = isTotality ? 0.7 : clamp((-sun.altitude - 5) / 9, 0, 1);
+    const isMoonUp = moon.altitude > -2;
+    const moonWash = isMoonUp ? moonlight(phase) * (1 - shaded) : 0;
+    const starlight = darkness * (1 - 0.45 * moonWash);
+
+    const land = landscape({
+      height,
+      month,
+      light,
+      motion,
+      uid,
+      relief: (i) => (i === 0 ? 0.55 : 1),
+    });
+    const skyAt = (y: number) =>
+      colorAt(
+        [
+          [0.08, light.high],
+          [0.42, light.middle],
+          [0.66, light.low],
+        ],
+        y / height,
+      );
+    const labels = new Labels();
+    const defs: string[] = [];
+    const sunAt = project(sun);
+    const moonAt = project(moon);
+
+    // The drawn discs hide about five degrees of sky, so step things aside.
+    const isMoonDrawn = isMoonUp && (gap > 8 || isLunarEclipse);
+    const besideDisc = <P extends Point>(point: P, room: number): P => {
+      const disc = isTotality ? sunAt : moonAt;
+      const dx = point.x - disc.x;
+      const dy = point.y - disc.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      if (!(isMoonDrawn || isTotality) || distance > MOON + room) return point;
+      const scale = (MOON + room) / distance;
+      return { ...point, x: disc.x + dx * scale, y: disc.y + dy * scale };
+    };
+    if (isMoonDrawn) labels.block(moonAt, MOON + 4);
+
+    const starLayer = () => {
+      const points = sky.starList.stars.map(([ra, dec]) => {
+        const h = toHorizontal({ ra, dec }, place, now);
+        return { ...projectStar(h), altitude: h.altitude };
+      });
+      const dots = sky.starList.stars.map(([, , magnitude, bv], i) => {
+        const p = points[i];
+        if (p.altitude < 0 || p.y < -10 || p.fade < 0.05) return "";
+        if (isMoonDrawn && Math.hypot(p.x - moonAt.x, p.y - moonAt.y) < MOON)
+          return "";
+        const r = clamp(4.3 - 0.82 * magnitude, 1.1, 5.4);
+        const opacity = p.fade * clamp(1.15 - magnitude * 0.13, 0.5, 1);
+        const twinkle =
+          motion && magnitude < 1.3
+            ? ` class="${uid}star" style="animation-delay:${(i % 9) * 380}ms"`
+            : "";
+        return `<circle${twinkle} cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r)}" fill="${starColor(bv)}" fill-opacity="${n(opacity)}"/>`;
+      });
+
+      const figures = sky.starList.figures.filter(({ lines }) =>
+        lines.flat().every((i) => points[i].isAhead && points[i].altitude > 3),
+      );
+      const lines = figures
+        .flatMap((figure) => figure.lines)
+        .map(
+          (line) =>
+            `M${line.map((i) => `${n(points[i].x)} ${n(points[i].y)}`).join("L")}`,
+        )
+        .join("");
+      return { dots: dots.join(""), lines, figures, points };
+    };
+    const stars = starlight > 0.02 ? starLayer() : null;
+
+    const milkyWay = () => {
+      const step = 4;
+      const spots = Array.from({ length: 360 / step }, (_, i) => {
+        const l = i * step;
+        const h = toHorizontal(galactic(l), place, now);
+        const p = projectStar(h, 0.45);
+        if (h.altitude < -8 || p.y < -80) return "";
+        // Brightest toward the middle of the galaxy, in Sagittarius.
+        const fromCore = Math.min(l, 360 - l);
+        const glow = 0.08 + 0.13 * Math.exp(-((fromCore / 45) ** 2));
+        const size = 76 + 50 * Math.exp(-((fromCore / 32) ** 2));
+        return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(size)}" fill-opacity="${n(glow * p.fade)}"/>`;
+      }).join("");
+      defs.push(
+        `<radialGradient id="${uid}milk"><stop offset="0" stop-color="#cdd3f5" stop-opacity=".8"/><stop offset="1" stop-color="#9aa6e0" stop-opacity="0"/></radialGradient>`,
+      );
+      const visible = clamp((-sun.altitude - 12) / 5, 0, 1) * (1 - moonWash);
+      return visible > 0.05
+        ? `<g fill="url(#${uid}milk)" opacity="${n(visible)}">${spots}</g>`
+        : "";
+    };
+
+    /** Dots along the way a body crosses the sky, brighter where it has been. */
+    const trail = (
+      positionAt: (date: Date) => Horizontal,
+      from: Date,
+      strength: number,
+    ) => {
+      const done: string[] = [];
+      const ahead: string[] = [];
+      for (let i = 0; i <= 288; i++) {
+        const moment = new Date(from.getTime() + i * 5 * MINUTE);
+        const h = positionAt(moment);
+        if (h.altitude < 0) continue;
+        const p = project(h);
+        (moment <= now ? done : ahead).push(`${n(p.x)} ${n(p.y)}`);
+      }
+      const line = (points: string[], opacity: number) =>
+        points.length > 1
+          ? `<path d="M${points.join("L")}" stroke-opacity="${n(opacity)}"/>`
+          : "";
+      return `<g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 15">${line(done, strength)}${line(ahead, strength * 0.55)}</g>`;
+    };
+
+    /** Moves a drawing along its true path over the last three hours. */
+    const arrive = (
+      name: string,
+      positionAt: (date: Date) => Horizontal,
+      end: Point,
+    ) =>
+      `.${uid}${name}{animation:${uid}${name} 3s cubic-bezier(.3,.1,.2,1) both}@keyframes ${uid}${name}{${Array.from(
+        { length: 10 },
+        (_, i) => {
+          const p = project(positionAt(at((i / 9 - 1) * 180)));
+          return `${n((i / 9) * 100)}%{transform:translate(${n(p.x - end.x)}px,${n(p.y - end.y)}px)}`;
+        },
+      ).join("")}}`;
+
+    const drawSun = () => {
+      if (sun.altitude < -6) return "";
+      labels.block(sunAt, SUN + 4);
+      if (!isSolarEclipse)
+        return `<g class="${uid}sun"><circle class="${uid}halo" cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="280" fill="url(#${uid}sunglow)"/><circle cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="${SUN}" fill="${light.sun}"/></g>`;
+      const turn = bearing(sun, moon) * RAD;
+      const reach = (gap / sunSize) * SUN;
+      const moonDisc = `<circle cx="${n(sunAt.x + Math.sin(turn) * reach)}" cy="${n(sunAt.y - Math.cos(turn) * reach)}" r="${n((moonSize / sunSize) * SUN)}" fill="${isTotality ? "#05060f" : skyAt(sunAt.y)}"/>`;
+      if (isTotality) {
+        defs.push(
+          `<radialGradient id="${uid}corona"><stop offset=".22" stop-color="#fff"/><stop offset=".34" stop-color="#e9edff" stop-opacity=".55"/><stop offset="1" stop-color="#c9d3ff" stop-opacity="0"/></radialGradient>`,
+        );
+        return `<circle class="${uid}halo" cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="205" fill="url(#${uid}corona)"/>${moonDisc}`;
+      }
+      return `<circle cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="${SUN}" fill="${light.sun}"/><clipPath id="${uid}sundisc"><circle cx="${n(sunAt.x)}" cy="${n(sunAt.y)}" r="${SUN + 0.5}"/></clipPath><g clip-path="url(#${uid}sundisc)">${moonDisc}</g>`;
+    };
+
+    const drawMoon = () => {
+      if (!isMoonDrawn) return "";
+      const lowness = clamp((14 - moon.altitude) / 14, 0, 1) * 0.55;
+      const lit = mix(
+        mix("#fbf5e6", "#ffab66", lowness),
+        light.middle,
+        (1 - darkness) * 0.22,
+      );
+      const folded = Math.acos(Math.cos(phase * 2 * Math.PI)) / (2 * Math.PI);
+      defs.push(
+        `<mask id="${uid}lit" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120"><g transform="rotate(${n(bearing(moon, sun) - 90)})"><path d="${litShape(Math.max(folded, 0.012), MOON)}" fill="#fff"/></g></mask>`,
+        `<clipPath id="${uid}face"><circle r="${MOON}"/></clipPath>`,
+        `<filter id="${uid}soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6"/></filter>`,
+        `<radialGradient id="${uid}moonglow"><stop offset=".2" stop-color="${lit}" stop-opacity=".62"/><stop offset=".45" stop-color="${lit}" stop-opacity=".16"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></radialGradient>`,
+      );
+      const shade = () => {
+        if (!isLunarEclipse) return "";
+        const turn = bearing(moon, shadowPosition(place, now)) * RAD;
+        const reach = (shadow.offset / moonSize) * MOON;
+        return `<g clip-path="url(#${uid}face)"><circle cx="${n(Math.sin(turn) * reach)}" cy="${n(-Math.cos(turn) * reach)}" r="${n((shadow.radius / moonSize) * MOON)}" fill="#8c2f1b" opacity=".86"/></g>`;
+      };
+      const glow = moonlight(phase) * darkness * (1 - shaded * 0.85);
+      return `<g class="${uid}moon"><g transform="translate(${n(moonAt.x)} ${n(moonAt.y)})">
+<circle r="250" fill="url(#${uid}moonglow)" fill-opacity="${n(glow)}"/>
+<circle r="${MOON}" fill="${mix(skyAt(moonAt.y), "#8ea6d4", 0.2)}" opacity="${n(darkness * 0.75)}"/>
+<g mask="url(#${uid}lit)"><circle r="${MOON}" fill="${lit}"/><g transform="rotate(${n(moonNorth(place, now))})" clip-path="url(#${uid}face)" fill="${mix("#a59b88", light.middle, (1 - darkness) * 0.5)}" opacity=".6" filter="url(#${uid}soft)">${maria(MOON)}</g></g>${shade()}</g></g>`;
+    };
+
+    const drawPlanets = () =>
+      PLANETS.map((name) => planet(name, now))
+        .sort((a, b) => a.magnitude - b.magnitude)
+        .map((p) => {
+          const h = toHorizontal(p, place, now);
+          // Bright planets come out while the sky is still light.
+          const limit = p.magnitude < -3.5 ? 1 : p.magnitude < -1.5 ? -3 : -6;
+          const show = isTotality
+            ? Number(p.magnitude < 0)
+            : clamp((limit - sun.altitude) / 3, 0, 1);
+          if (h.altitude < 0 || p.magnitude > 2 || show < 0.1) return "";
+          const spot = besideDisc(project(h), 22);
+          if (spot.y > land.skyline(spot.x) - 8) return "";
+          const r = clamp(6.6 - p.magnitude * 1.1, 4.5, 11);
+          const color = PLANET_COLORS[p.name];
+          labels.block(spot, r + 2);
+          labels.add(p.name, spot, r + 12, "#ffffff");
+          defs.push(
+            `<radialGradient id="${uid}${p.name}"><stop offset="0" stop-color="${color}" stop-opacity=".6"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`,
+          );
+          const rings =
+            p.name === "Saturn"
+              ? `<ellipse cx="${n(spot.x)}" cy="${n(spot.y)}" rx="${n(r * 2)}" ry="${n(r * 0.6)}" fill="none" stroke="${color}" stroke-width="1.8" transform="rotate(-18 ${n(spot.x)} ${n(spot.y)})"/>`
+              : "";
+          return `<g opacity="${n(show)}"><circle cx="${n(spot.x)}" cy="${n(spot.y)}" r="${n(r * 3.6)}" fill="url(#${uid}${p.name})"/><circle cx="${n(spot.x)}" cy="${n(spot.y)}" r="${n(r)}" fill="${color}"/>${rings}</g>`;
+        })
+        .join("");
+
+    const drawComets = () =>
+      sky.comets
+        .map((orbit) => ({ orbit, ...comet(orbit, now) }))
+        .filter(({ magnitude }) => magnitude < COMET_LIMIT)
+        .map((c, i) => {
+          const h = toHorizontal(c, place, now);
+          if (h.altitude < 0 || starlight < 0.2) return "";
+          const head = besideDisc(project(h), 20);
+          if (head.y > land.skyline(head.x) - 8) return "";
+          // Sunlight pushes the tail straight away from the Sun.
+          const away = (bearing(h, sun) + 180) * RAD;
+          const length = clamp(150 - c.magnitude * 18, 60, 220);
+          const tip = {
+            x: head.x + Math.sin(away) * length,
+            y: head.y - Math.cos(away) * length,
+          };
+          const side = {
+            x: Math.cos(away) * length * 0.13,
+            y: Math.sin(away) * length * 0.13,
+          };
+          defs.push(
+            `<linearGradient id="${uid}tail${i}" gradientUnits="userSpaceOnUse" x1="${n(head.x)}" y1="${n(head.y)}" x2="${n(tip.x)}" y2="${n(tip.y)}"><stop offset="0" stop-color="#d8f3ff" stop-opacity=".85"/><stop offset="1" stop-color="#d8f3ff" stop-opacity="0"/></linearGradient>`,
+          );
+          labels.block(head, 10);
+          labels.add(`Comet ${c.orbit.name}`, head, 18, "#d8f3ff");
+          return `<g opacity="${n(starlight)}"><path d="M${n(head.x)} ${n(head.y)}L${n(tip.x + side.x)} ${n(tip.y + side.y)}L${n(tip.x - side.x)} ${n(tip.y - side.y)}Z" fill="url(#${uid}tail${i})"/><circle cx="${n(head.x)}" cy="${n(head.y)}" r="6" fill="#eefaff"/></g>`;
+        })
+        .join("");
+
+    /** Every meteor of a shower points back to the same spot among the stars. */
+    const drawMeteors = () =>
+      activeShowers(sky.showers, now)
+        .flatMap(({ shower, share }, which) => {
+          const radiant = toHorizontal(shower, place, now);
+          const rate =
+            shower.hourly *
+            share *
+            Math.max(0, Math.sin(radiant.altitude * RAD)) *
+            starlight;
+          const wanted = rate < 3 ? 0 : Math.min(9, Math.ceil(rate / 9));
+          const random = seededRandom(
+            Math.floor(now.getTime() / (60 * MINUTE)) + which * 101,
+          );
+          const streaks: string[] = [];
+          for (let i = 0; i < 90 && streaks.length < wanted; i++) {
+            const way = random() * 360;
+            const start = 12 + random() * 55;
+            const from = travel(radiant, way, start);
+            const to = travel(radiant, way, start + 6 + random() * 11);
+            const a = projectStar(from);
+            const b = projectStar(to);
+            if (from.altitude < 12 || to.altitude < 12) continue;
+            if (!a.isAhead || !b.isAhead) continue;
+            const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+            const sx = ((b.y - a.y) / length) * 2.6;
+            const sy = (-(b.x - a.x) / length) * 2.6;
+            const id = `${uid}m${which}${streaks.length}`;
+            defs.push(
+              `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(b.x)}" y2="${n(b.y)}"><stop offset="0" stop-color="#bfe3ff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>`,
+            );
+            const flight = motion
+              ? ` class="${uid}meteor" style="--x:${n(a.x - b.x)}px;--y:${n(a.y - b.y)}px;animation-delay:${n(1.5 + streaks.length * 1.1 + random())}s;animation-duration:${n(8 + random() * 5)}s"`
+              : "";
+            streaks.push(
+              `<path${flight} d="M${n(a.x)} ${n(a.y)}L${n(b.x + sx)} ${n(b.y + sy)}L${n(b.x - sx)} ${n(b.y - sy)}Z" fill="url(#${id})"/>`,
+            );
+          }
+          return streaks;
+        })
+        .join("");
+
+    const glowStrength = isTotality
+      ? 0
+      : clamp(1 - Math.abs(sun.altitude + 3) / 11, 0, 1);
+    const isDay = sun.altitude > -4;
+    const midnight = momentInTimezone({ year, month, day }, 0, timezone);
+
+    // Order matters: labels are placed as each thing is drawn, nearest first.
+    const sunLayer = drawSun();
+    const planetLayer = drawPlanets();
+    const cometLayer = drawComets();
+    const meteorLayer = drawMeteors();
+    const moonLayer = drawMoon();
+    const milkLayer = starlight > 0.3 ? milkyWay() : "";
+    if (stars) {
+      const centred = stars.figures
+        .map(({ name, lines }) => {
+          const own = lines.flat().map((i) => stars.points[i]);
+          const xs = own.map((p) => p.x);
+          const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+          return { name, x, y: Math.max(...own.map((p) => p.y)) };
+        })
+        .filter(({ x, y }) => Math.abs(x - 500) < 340 && y < height * 0.57)
+        .slice(0, 3);
+      for (const { name, x, y } of centred)
+        labels.add(
+          name,
+          { x: x - textWidth(name, LABEL) / 2, y: y + 24 },
+          0,
+          "#b9c7ec",
+        );
+    }
+
+    const { events, planets } = almanac({ place, now, timezone, sky });
+    const daylight = hoursOfLight(dayOfYear, latitude);
+    const minutes = Math.round(daylight * 60);
+    const riseOrSet = (
+      name: string,
+      positionAt: (date: Date) => Horizontal,
+    ) => {
+      const crossing = nextCrossing(positionAt, now);
+      if (crossing)
+        return `${name}${crossing.kind} ${formatTime(crossing.at, timezone)}`;
+      return positionAt(now).altitude > 0
+        ? `${name} up all day`
+        : `${name} stays down today`;
+    };
+    const phaseName = moonName(phase);
+    const percent = Math.round(moonlight(phase) * 100);
+    const line = (
+      value: string,
+      y: number,
+      align: "start" | "middle" | "end" = "middle",
+      fill = "#ffffff",
+    ) =>
+      text([{ value, fill }], {
+        x: { start: 90, middle: 500, end: 910 }[align],
+        y: height * y,
+        size: DETAIL,
+        align,
+      });
+    const quiet = mix("#ffffff", light.near, 0.22);
+    const news = [
+      ...events.slice(0, 2),
+      ...(planets.length > 0
+        ? [`Out tonight: ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`]
+        : []),
+    ];
+    const details = [
+      line(
+        riseOrSet("Sun", (d) => sunPosition(place, d)),
+        0.786,
+        "start",
+      ),
+      daylight > 0 && daylight < 24
+        ? line(
+            `${Math.floor(minutes / 60)}h ${minutes % 60}m of daylight`,
+            0.805,
+            "start",
+            quiet,
+          )
+        : "",
+      line(
+        riseOrSet("Moon", (d) => moonPosition(place, d)),
+        0.786,
+        "end",
+      ),
+      line(
+        /moon$/.test(phaseName) ? phaseName : `${phaseName}, ${percent}%`,
+        0.805,
+        "end",
+        quiet,
+      ),
+      ...news.map((value, i) =>
+        line(value, 0.872 - (news.length - 1 - i) * 0.0195),
+      ),
+    ].join("");
+
+    const style = motion
+      ? `<style>
+${land.style}
+${isDay && !isSolarEclipse ? arrive("sun", (d) => sunPosition(place, d), sunAt) : ""}
+${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt) : ""}
+.${uid}halo{animation:${uid}breathe 6s ease-in-out infinite;transform-origin:${n(sunAt.x)}px ${n(sunAt.y)}px}
+.${uid}star{animation:${uid}twinkle 3.4s ease-in-out infinite}
+.${uid}meteor{animation:${uid}meteor 9s linear infinite both}
+@keyframes ${uid}breathe{50%{transform:scale(1.14)}}
+@keyframes ${uid}twinkle{50%{opacity:.35}}
+@keyframes ${uid}meteor{0%{opacity:0;transform:translate(var(--x),var(--y)) scale(1)}2%{opacity:1}6%{opacity:1;transform:none}11%,100%{opacity:0;transform:none}}
+</style>`
+      : "";
+
+    defs.push(
+      land.defs,
+      `<radialGradient id="${uid}sunglow"><stop offset="0" stop-color="${light.sun}" stop-opacity=".75"/><stop offset=".35" stop-color="${light.sun}" stop-opacity=".22"/><stop offset="1" stop-color="${light.sun}" stop-opacity="0"/></radialGradient>`,
+      `<radialGradient id="${uid}dusk"><stop offset="0" stop-color="#ffb27a" stop-opacity=".75"/><stop offset=".5" stop-color="#ff7f6b" stop-opacity=".25"/><stop offset="1" stop-color="#ff7f6b" stop-opacity="0"/></radialGradient>`,
+      `<linearGradient id="${uid}scrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${light.near}" stop-opacity="0"/><stop offset=".3" stop-color="${light.near}" stop-opacity=".72"/><stop offset="1" stop-color="${light.near}" stop-opacity=".9"/></linearGradient>`,
+    );
+
+    return `${style}<defs>${defs.join("\n")}</defs>
+<rect width="${WIDTH}" height="${n(height)}" fill="url(#${uid}sky)"/>
+${glowStrength > 0 ? `<ellipse cx="${n(sunAt.x)}" cy="${n(horizon - 40)}" rx="620" ry="330" fill="url(#${uid}dusk)" fill-opacity="${n(glowStrength)}"/>` : ""}
+${milkLayer}
+${stars ? `<g opacity="${n(starlight)}"><path d="${stars.lines}" fill="none" stroke="#a9bdf0" stroke-opacity=".34" stroke-width="1.8"/>${stars.dots}</g>` : ""}
+${isDay ? trail((d) => sunPosition(place, d), midnight, 0.75) : ""}
+${isMoonDrawn && !isDay ? trail((d) => moonPosition(place, d), at(-720), 0.4) : ""}
+${meteorLayer}
+${sunLayer}
+${moonLayer}
+${planetLayer}
+${cometLayer}
+${labels.drawn.join("")}
+${land.ridges}
+<rect y="${n(height * 0.7)}" width="${WIDTH}" height="${n(height * 0.3)}" fill="url(#${uid}scrim)"/>
+${details}
+${text([{ value: daysLeftLabel(daysLeft), fill: "#ffffff" }], { x: 500, y: height * 0.925, size: 34 })}`;
+  },
+};

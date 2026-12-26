@@ -8,9 +8,12 @@ import type { CalendarDate } from "@/lib/calendar/date";
  */
 export function Phone({
   date,
+  time,
   children,
 }: {
   date: CalendarDate | null;
+  /** Like "9:41 am". The lock screen leaves off the am. */
+  time: string;
   children: ReactNode;
 }) {
   const label =
@@ -36,7 +39,7 @@ export function Phone({
               {label}
             </p>
             <p className="absolute inset-x-0 top-[12.6%] text-center text-[25cqw] font-semibold leading-none tracking-tight">
-              9:41
+              {time.split(" ")[0]}
             </p>
             {[Flashlight, Camera].map((Icon, i) => (
               <span

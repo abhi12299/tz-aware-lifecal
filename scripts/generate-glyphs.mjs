@@ -18,7 +18,7 @@ const fontPath = require.resolve(
 );
 
 const CHARS =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 %.,·";
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 %.,·:’–";
 
 const font = openFont(readFileSync(fontPath));
 

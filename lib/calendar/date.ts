@@ -68,3 +68,70 @@ export function dateFromDayOfYear(
     day: date.getUTCDate(),
   };
 }
+
+/** The moment a clock in `timezone` shows `minutes` past midnight on a date. */
+export function momentInTimezone(
+  { year, month, day }: CalendarDate,
+  minutes: number,
+  timezone: string,
+): Date {
+  const wanted = Date.UTC(year, month - 1, day, 0, minutes);
+  const shownAt = (moment: number) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timezone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+      })
+        .formatToParts(moment)
+        .map(({ type, value }) => [type, Number(value)]),
+    );
+    return Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+    );
+  };
+  // Twice, because the first guess can land on the far side of a clock change.
+  let moment = wanted;
+  for (let i = 0; i < 2; i++) moment += wanted - shownAt(moment);
+  return new Date(moment);
+}
+
+/** Minutes since midnight on a clock in `timezone`. */
+export function minutesInTimezone(timezone: string, now: Date): number {
+  const [hour, minute] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+    .format(now)
+    .split(":")
+    .map(Number);
+  return hour * 60 + minute;
+}
+
+export function formatClock(minutes: number): string {
+  const hour = Math.floor(minutes / 60) % 24;
+  const minute = String(Math.floor(minutes % 60)).padStart(2, "0");
+  return `${hour % 12 || 12}:${minute} ${hour < 12 ? "am" : "pm"}`;
+}
+
+export function formatTime(moment: Date, timezone: string): string {
+  // Nearest minute, not the minute just gone.
+  const rounded = new Date(Math.round(moment.getTime() / 60_000) * 60_000);
+  return formatClock(minutesInTimezone(timezone, rounded));
+}
+
+/** Reads "HH:MM" as minutes since midnight, or null if it is not a time. */
+export function parseClock(value: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}

@@ -1,34 +1,57 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import type { Place } from "@/lib/astronomy/ephemeris";
 import {
   type CalendarDate,
   dateInTimezone,
-  parseCalendarDate,
+  minutesInTimezone,
 } from "@/lib/calendar/date";
-import { latitudeForTimezone } from "@/lib/calendar/location";
+import { placeForTimezone } from "@/lib/calendar/location";
 
-const localTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-function onReturnToPage(callback: () => void) {
-  document.addEventListener("visibilitychange", callback);
-  return () => document.removeEventListener("visibilitychange", callback);
+export interface Viewer {
+  date: CalendarDate;
+  /** Minutes since midnight. */
+  minutes: number;
+  timezone: string;
+  place: Place;
 }
 
-function readToday() {
-  const { year, month, day } = dateInTimezone(localTimezone());
-  return [year, month, day].map((v) => String(v).padStart(2, "0")).join("-");
+/** Moves only when someone comes back to the page, not while they look at it. */
+let arrivedAt = 0;
+
+function onReturnToPage(callback: () => void) {
+  const handle = () => {
+    if (document.hidden) return;
+    arrivedAt = Date.now();
+    callback();
+  };
+  document.addEventListener("visibilitychange", handle);
+  return () => document.removeEventListener("visibilitychange", handle);
+}
+
+function readArrival() {
+  arrivedAt ||= Date.now();
+  return arrivedAt;
 }
 
 /**
- * The visitor's date and rough latitude, or null while the page is still the
- * prebuilt HTML. That HTML is made once per deploy, so any date in it would be
- * the day of the deploy.
+ * The visitor's date, time and rough place, or null while the page is still
+ * the prebuilt HTML, which was made at some other time for everyone.
  */
-export function useToday(): { date: CalendarDate; latitude: number } | null {
-  const today = useSyncExternalStore(onReturnToPage, readToday, () => null);
-  const date = today && parseCalendarDate(today);
-  return date ? { date, latitude: latitudeForTimezone(localTimezone()) } : null;
+export function useViewer(): Viewer | null {
+  const arrival = useSyncExternalStore(onReturnToPage, readArrival, () => null);
+  return useMemo(() => {
+    if (arrival === null) return null;
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const now = new Date(arrival);
+    return {
+      date: dateInTimezone(timeZone, now),
+      minutes: minutesInTimezone(timeZone, now),
+      timezone: timeZone,
+      place: placeForTimezone(timeZone),
+    };
+  }, [arrival]);
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
