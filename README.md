@@ -7,8 +7,6 @@ A timezone-aware year progress calendar that generates dynamic iPhone wallpapers
 | `design` | Name | What it shows |
 |----------|------|---------------|
 | `live` | Live sky | The real sky at your place and hour: Sun, Moon, planets, stars, meteors, eclipses |
-| `daylight` | Daylight | Each day as wide as its hours of sun at your latitude |
-| `loom` | Loom | A rug that gains ten knots a day, with a new pattern each month |
 | `countdown` | Countdown | The days left as a giant number that fills up, in new colours each month |
 | `horizon` | Long day | The year as one day: sunrise on 1 January, sunset on 31 December |
 | `moon` | Moonlight | Tonight's real moon, ringed by a ray for each night of the year |

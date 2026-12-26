@@ -21,7 +21,7 @@ export function DesignPicker({
       <legend className="mb-4 text-sm font-medium text-white">
         Choose a design
       </legend>
-      <div className="grid grid-cols-4 gap-x-3 gap-y-5 sm:grid-cols-7">
+      <div className="grid grid-cols-5 gap-x-2 sm:max-w-md sm:gap-x-4">
         {DESIGN_IDS.map((id) => (
           <label
             key={id}
@@ -38,7 +38,7 @@ export function DesignPicker({
             <span className="block overflow-hidden rounded-xl bg-white/5 outline-2 outline-offset-3 outline-transparent transition-[outline-color] duration-150 aspect-[1179/2556] group-hover:outline-white/25 peer-checked:outline-white peer-focus-visible:outline-[#FF6B35]">
               {viewer && <Wallpaper design={id} viewer={viewer} sky={sky} />}
             </span>
-            <span className="mt-3 block text-[13px] text-[#999] transition-colors duration-150 peer-checked:text-white">
+            <span className="mt-3 block text-xs text-[#999] sm:text-[13px] transition-colors duration-150 peer-checked:text-white">
               {DESIGNS[id].name}
             </span>
           </label>

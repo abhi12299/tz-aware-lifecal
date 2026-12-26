@@ -2,18 +2,14 @@ import type { SkyData } from "@/lib/astronomy/feeds";
 import { type CalendarDate, yearProgress } from "@/lib/calendar/date";
 import { classic } from "./classic";
 import { countdown } from "./countdown";
-import { daylight } from "./daylight";
 import { horizon } from "./horizon";
 import { live } from "./live";
-import { loom } from "./loom";
 import { moon } from "./moon";
 import { n, WIDTH } from "./svg";
 import type { Design } from "./types";
 
 export const DESIGNS = {
   live,
-  daylight,
-  loom,
   countdown,
   horizon,
   moon,
