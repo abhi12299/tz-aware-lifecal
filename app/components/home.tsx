@@ -211,7 +211,7 @@ export function Home({ sky }: { sky: SkyData }) {
         <div className="stage pt-4 pb-14 min-[760px]:pt-8 min-[760px]:pb-20">
           <div className="intro">
             <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.03em] text-balance min-[360px]:text-[34px] min-[360px]:leading-[38px] min-[900px]:text-[52px] min-[900px]:leading-14">
-              The sky or the year on your Lock Screen
+              Awesome wallpapers for your phone
             </h1>
             <p className="mt-3 max-w-md text-base leading-6 text-soft min-[900px]:text-lg min-[900px]:leading-[27px]">
               Choose an iPhone wallpaper. A Shortcut updates it daily, or at the
