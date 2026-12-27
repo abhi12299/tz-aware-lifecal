@@ -71,6 +71,7 @@ export function drawWeather({
   light,
   darkness,
   height,
+  scale,
   floor,
   source,
   keepClear,
@@ -83,6 +84,8 @@ export function drawWeather({
   /** 0 by day, 1 at night. */
   darkness: number;
   height: number;
+  /** Pixels per unit of the drawing. */
+  scale: number;
   /** Where the words begin. */
   floor: number;
   /** The Sun or Moon, whichever lights the clouds. */
@@ -131,6 +134,7 @@ export function drawWeather({
       glow: source.color,
       source,
       density: isStorm ? 0.96 : 0.88,
+      scale,
     });
     behind.push(
       `<image id="${uid}clouds" class="${uid}clouds" x="${-CLOUD_MARGIN}" y="0" width="${width}" height="${tall}" preserveAspectRatio="none" href="${link}"/>`,

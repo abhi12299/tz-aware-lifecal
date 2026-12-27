@@ -12,7 +12,9 @@ A timezone-aware year progress calendar that generates dynamic iPhone wallpapers
 | `moon` | Moonlight | The Moon as it looks now, ringed by a ray for each night of the year |
 | `classic` | Dots | The original grid, one dot per day |
 
-Each design is one function in `lib/designs` that returns an SVG. The website plays it with its animation. The API turns the same drawing into a PNG, because a wallpaper set by a Shortcuts automation is a still picture: iOS does not take SVG or GIF wallpapers, and Live Photos have to be set by hand.
+Each design is one function in `lib/designs` that returns an SVG. The website plays it with its animation. The API turns the same drawing into a picture, because a wallpaper set by a Shortcuts automation is a still picture: iOS does not take SVG or GIF wallpapers, and Live Photos have to be set by hand.
+
+Pictures are PNG, except cloudy skies and Moonlight, which come as JPEG at quality 95. They look the same and are a third to half the size. Vercel draws them in Mumbai (`regions` in `vercel.json`), close to the person who uses them most; the free plan allows one region.
 
 [DESIGN.md](DESIGN.md) says how the wallpapers and the website should look, with the sizes, colours and safe areas to keep to.
 
@@ -40,7 +42,7 @@ iOS adds every automation switched off, and only the owner of the phone can turn
 | `lat`, `lon` | No | Where you are, in degrees, for the designs that show the sky. One decimal place is plenty. Without both, uses Vercel's IP lookup, then the main city of the timezone |
 | `date` | No | Draw another day, as `YYYY-MM-DD` |
 | `time` | No | Draw another time of day, as `HH:MM`, for Live sky |
-| `format` | No | `svg` returns the animated drawing instead of a PNG |
+| `format` | No | `svg` returns the animated drawing instead of a picture |
 
 ## How the live sky stays right
 
@@ -96,5 +98,5 @@ pnpm start
 
 - Next.js 16 (App Router)
 - Tailwind CSS v4
-- [Sharp](https://sharp.pixelplumbing.com) to turn the drawing into a PNG
+- [Sharp](https://sharp.pixelplumbing.com) to turn the drawing into a picture
 - Biome for linting/formatting

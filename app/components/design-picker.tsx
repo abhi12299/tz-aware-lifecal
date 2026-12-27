@@ -54,6 +54,7 @@ export function DesignPicker({
                     viewer={viewer}
                     sky={sky}
                     forecast={forecast}
+                    width={240}
                   />
                 </span>
               )}

@@ -171,7 +171,7 @@ export function Home({ sky }: { sky: SkyData }) {
     setIsPlaying(false);
     setDesign(next);
   };
-  const phone = (
+  const phone = (width?: number) => (
     <Phone
       date={shown?.date ?? null}
       time={isLive && shown ? clock : "9:41 am"}
@@ -184,6 +184,7 @@ export function Home({ sky }: { sky: SkyData }) {
           viewer={shown}
           sky={sky}
           forecast={forecast}
+          width={width}
           motion={!reducedMotion && !isScrubbing && !isPlaying}
         />
       )}
@@ -235,7 +236,7 @@ export function Home({ sky }: { sky: SkyData }) {
           </div>
 
           <div className="phone">
-            {phone}
+            {phone()}
             <button
               type="button"
               onClick={() => setIsLarge(true)}
@@ -386,7 +387,7 @@ export function Home({ sky }: { sky: SkyData }) {
 
       <Sheet open={isLarge} title={name} onClose={() => setIsLarge(false)}>
         <div className="mx-auto max-w-[max(260px,min(360px,calc((92dvh-130px)/2.12)))]">
-          {phone}
+          {phone(1080)}
         </div>
       </Sheet>
       <InstallationModal

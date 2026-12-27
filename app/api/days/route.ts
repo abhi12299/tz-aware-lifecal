@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import type { SkyData } from "@/lib/astronomy/feeds";
 import { getSkyData } from "@/lib/astronomy/sky-data";
 import {
   dateInTimezone,
@@ -15,9 +16,18 @@ import {
   isDesignId,
   renderDesign,
 } from "@/lib/designs";
-import { getForecast } from "@/lib/weather/forecast-data";
+import { weatherAt } from "@/lib/weather/forecast";
+import { getForecast, isInForecast } from "@/lib/weather/forecast-data";
 
 const MAX_SIZE = 3000;
+
+/** For the designs that do not look at the sky. */
+const NO_SKY: SkyData = {
+  starList: { stars: [], figures: [] },
+  showers: [],
+  comets: [],
+  flybys: [],
+};
 
 /**
  * The image depends on the date, timezone and location of whoever asks, none of
@@ -92,15 +102,18 @@ export async function GET(request: Request) {
   );
 
   const place = resolvePlace(request, searchParams, timezone);
+  const now = momentInTimezone(date, minutes, timezone);
+  // Only Live sky needs these, and the forecast only reaches so far.
+  const isLive = design === "live";
   const [sky, forecast] = await Promise.all([
-    getSkyData(),
-    design === "live" ? getForecast(place) : null,
+    isLive ? getSkyData() : NO_SKY,
+    isLive && isInForecast(now) ? getForecast(place) : null,
   ]);
   const svg = renderDesign(design, {
     width,
     height,
     date,
-    now: momentInTimezone(date, minutes, timezone),
+    now,
     timezone,
     ...place,
     sky,
@@ -116,8 +129,19 @@ export async function GET(request: Request) {
 
   // About ten times faster than next/og, which wraps the drawing in a second
   // one and renders that in WebAssembly.
-  const png = await sharp(Buffer.from(svg)).removeAlpha().png().toBuffer();
-  return new Response(new Uint8Array(png), {
-    headers: { ...HEADERS, "Content-Type": "image/png" },
+  const picture = sharp(Buffer.from(svg)).removeAlpha();
+  // Clouds and the big Moon are soft all over, which a PNG cannot pack: it is
+  // three times the size of a JPEG that looks the same. Clear skies and flat
+  // colours are as small as a PNG, and that keeps every dot.
+  const cover = forecast ? (weatherAt(forecast, now, timezone)?.cover ?? 0) : 0;
+  const isSoft = design === "moon" || cover > 0.06;
+  const bytes = isSoft
+    ? await picture.jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer()
+    : await picture.png().toBuffer();
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      ...HEADERS,
+      "Content-Type": isSoft ? "image/jpeg" : "image/png",
+    },
   });
 }

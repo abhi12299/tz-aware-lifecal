@@ -1,6 +1,6 @@
 import { moonlight, moonPhase } from "@/lib/calendar/sky";
 import { moonPicture } from "./moon-disc";
-import { CAPTION, daysLeftLabel, n, text, WIDTH } from "./svg";
+import { CAPTION, clamp, daysLeftLabel, n, text, WIDTH } from "./svg";
 import type { Design } from "./types";
 
 const SKY = "#15304a";
@@ -16,6 +16,7 @@ export const moon: Design = {
     "The Moon as it looks now. Around it, one ray for each night of the year, as long as the Moon was bright.",
   draw({
     height,
+    scale,
     year,
     dayOfYear,
     daysInYear,
@@ -57,8 +58,9 @@ export const moon: Design = {
       : "";
 
     // The map of the Moon is about this fine, so more dots would show no more.
+    const dots = clamp(Math.round(r * scale), 32, MAPPED);
     const { size, link } = moonPicture({
-      radius: MAPPED,
+      radius: dots,
       north: 0,
       sunward: phase < 0.5 ? 90 : 270,
       elongation: 180 - Math.abs(180 - phase * 360),
@@ -66,7 +68,7 @@ export const moon: Design = {
       sky: SHADOW,
       night: 1,
     });
-    const wide = (size / 2 / MAPPED) * r;
+    const wide = (size / 2 / dots) * r;
 
     const glow = 0.1 + moonlight(phase) * 0.4;
 

@@ -7,8 +7,8 @@ import { type DesignId, renderDesign } from "@/lib/designs";
 import type { Forecast } from "@/lib/weather/forecast";
 import type { Viewer } from "./use-device";
 
-/** The size every preview is drawn at. CSS scales it to fit. */
-const PREVIEW_SIZE = { width: 1179, height: 2556 };
+/** The shape of the screen in the previews. */
+const SCREEN = { width: 1179, height: 2556 };
 
 /** One design drawn in the page, from the same code that makes the PNG. */
 export function Wallpaper({
@@ -16,29 +16,37 @@ export function Wallpaper({
   viewer,
   sky,
   forecast,
+  width = 640,
   motion = false,
 }: {
   design: DesignId;
   viewer: Viewer;
   sky: SkyData;
   forecast: Forecast | null;
+  /** About how many pixels wide it shows. Its photos are made to that size. */
+  width?: number;
   motion?: boolean;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  // The others have no weather, so they need not be drawn again for it.
+  const weather = design === "live" ? forecast : null;
+  // Dots is laid out in whole pixels, so it needs all of them.
+  const across = design === "classic" ? SCREEN.width : width;
   const svg = useMemo(
     () =>
       renderDesign(design, {
-        ...PREVIEW_SIZE,
+        width: across,
+        height: (across * SCREEN.height) / SCREEN.width,
         ...viewer.place,
         date: viewer.date,
         now: momentInTimezone(viewer.date, viewer.minutes, viewer.timezone),
         timezone: viewer.timezone,
         sky,
-        forecast,
+        forecast: weather,
         motion,
         uid,
       }),
-    [design, viewer, sky, forecast, motion, uid],
+    [design, viewer, sky, weather, across, motion, uid],
   );
 
   return (

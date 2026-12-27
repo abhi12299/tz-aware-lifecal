@@ -970,6 +970,7 @@ export const live: Design = {
         light,
         darkness,
         height,
+        scale,
         floor: height * WORDS,
         source:
           isMoonDrawn && !isSunDrawn

@@ -2,8 +2,12 @@ import { ease, noise } from "./noise";
 import { pngLink } from "./png";
 import { channels, clamp, WIDTH } from "./svg";
 
-/** Units of the drawing for each dot. Clouds are soft, so few dots will do. */
+/**
+ * Units of the drawing for each dot. Clouds are soft, so few dots will do, and
+ * fewer still for a picture the size of a stamp.
+ */
 const DOT = 8;
+const STAMP_DOT = 20;
 /** Room past each side of the screen, for clouds to drift in from. */
 export const CLOUD_MARGIN = 120;
 
@@ -37,6 +41,7 @@ export function cloudPicture({
   glow,
   source,
   density,
+  scale,
 }: {
   /** Where the clouds end, in units from the top. */
   horizon: number;
@@ -50,23 +55,26 @@ export function cloudPicture({
   source: { x: number; y: number };
   /** How solid the thickest cloud is, from 0 to 1. */
   density: number;
+  /** Pixels per unit of the drawing. */
+  scale: number;
 }): { width: number; height: number; link: string } {
-  const columns = Math.ceil((WIDTH + 2 * CLOUD_MARGIN) / DOT);
-  const rows = Math.ceil(horizon / DOT);
+  const dot = scale < 0.3 ? STAMP_DOT : DOT;
+  const columns = Math.ceil((WIDTH + 2 * CLOUD_MARGIN) / dot);
+  const rows = Math.ceil(horizon / dot);
   const pixels = new Uint8ClampedArray(columns * rows * 4);
   const [bright, dark, warm] = [lit, shade, glow].map(channels);
   const hours = (now.getTime() / HOUR) % 5000;
   const edge = 0.68 - 0.4 * cover;
 
   for (let row = 0; row < rows; row++) {
-    const y = (row + 0.5) * DOT;
+    const y = (row + 0.5) * dot;
     // How far away this height is, if the clouds are a flat ceiling.
     const away = 1 / (1.12 - y / horizon);
     const deep = 3 * Math.log(away) + 0.3 * away;
     // The clock sits at the top, in white, so it is kept a little darker.
     const dim = 0.6 + 0.4 * ease(0.28, 0.72, y / horizon);
     for (let column = 0; column < columns; column++) {
-      const x = (column + 0.5) * DOT - CLOUD_MARGIN;
+      const x = (column + 0.5) * dot - CLOUD_MARGIN;
       const wide = ((x - WIDTH / 2) / WIDTH) * away * 2.3 + hours * 0.45;
       const thick = billow(wide, deep, hours * 0.12, 5);
       const puff = ease(edge, edge + 0.2, thick);
@@ -99,8 +107,8 @@ export function cloudPicture({
     }
   }
   return {
-    width: columns * DOT,
-    height: rows * DOT,
+    width: columns * dot,
+    height: rows * dot,
     link: pngLink(columns, rows, pixels),
   };
 }
