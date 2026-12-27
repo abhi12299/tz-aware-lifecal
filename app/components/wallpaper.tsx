@@ -4,6 +4,7 @@ import { useId, useMemo } from "react";
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { momentInTimezone } from "@/lib/calendar/date";
 import { type DesignId, renderDesign } from "@/lib/designs";
+import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 import type { Viewer } from "./use-device";
 
@@ -16,12 +17,14 @@ export function Wallpaper({
   viewer,
   sky,
   forecast,
+  terrain,
   motion = false,
 }: {
   design: DesignId;
   viewer: Viewer;
   sky: SkyData;
   forecast: Forecast | null;
+  terrain: Terrain | null;
   motion?: boolean;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -35,10 +38,11 @@ export function Wallpaper({
         timezone: viewer.timezone,
         sky,
         forecast,
+        terrain,
         motion,
         uid,
       }),
-    [design, viewer, sky, forecast, motion, uid],
+    [design, viewer, sky, forecast, terrain, motion, uid],
   );
 
   return (

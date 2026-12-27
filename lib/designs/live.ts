@@ -170,7 +170,7 @@ export const live: Design = {
   draw(context) {
     const { height, scale, month, year, day, dayOfYear } = context;
     const { latitude, longitude, now, timezone, sky, motion, uid } = context;
-    const { forecast } = context;
+    const { forecast, terrain } = context;
     const place = { latitude, longitude };
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
 
@@ -248,14 +248,6 @@ export const live: Design = {
     const moonWash = isMoonUp ? moonlight(phase) * (1 - shaded) : 0;
     const starlight = darkness * (1 - 0.45 * moonWash) * (1 - 0.15 * cover);
 
-    const land = landscape({
-      height,
-      month,
-      light,
-      motion,
-      uid,
-      relief: (i) => (i === 0 ? 0.55 : 1),
-    });
     const skyAt = (y: number) =>
       colorAt(
         [
@@ -280,6 +272,29 @@ export const live: Design = {
           sunDisc + moonDisc + 8
         : gap > 8;
     const isMoonDrawn = isMoonUp && (isClearOfSun || isLunarEclipse);
+    // What lays a path of light on the sea, if there is one.
+    const shining =
+      sun.altitude > 0 && !isTotality
+        ? { x: sunAt.x, color: light.sun, strength: 1 - 0.7 * cover }
+        : isMoonDrawn && moon.altitude > 0 && darkness > 0.2
+          ? {
+              x: moonAt.x,
+              color: "#dfe6ff",
+              strength: (0.35 + 0.65 * moonWash) * darkness * (1 - 0.7 * cover),
+            }
+          : null;
+    const land = landscape({
+      height,
+      month,
+      light,
+      motion,
+      uid,
+      terrain,
+      darkness,
+      isSnowing: weather?.falling === "snow",
+      source: shining,
+      relief: (i) => (i === 0 ? 0.55 : 1),
+    });
     // The drawn discs hide some of the sky, so step things aside.
     const discs: (Point & { radius: number })[] = [];
     if (isMoonDrawn) discs.push({ ...moonAt, radius: moonDisc });

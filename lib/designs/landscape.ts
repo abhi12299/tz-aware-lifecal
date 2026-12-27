@@ -1,3 +1,5 @@
+import type { Terrain } from "@/lib/terrain/terrain";
+import { groundLight, type Scenery, sceneLine, scenery } from "./scenery";
 import { colorAt, mix, n, seededRandom, WIDTH } from "./svg";
 
 type Stops = [number, string][];
@@ -125,6 +127,10 @@ export function landscape({
   motion,
   uid,
   relief = () => 1,
+  terrain,
+  darkness = 0,
+  isSnowing = false,
+  source = null,
 }: {
   height: number;
   month: number;
@@ -133,6 +139,11 @@ export function landscape({
   uid: string;
   /** Scales how rugged each ridge is. */
   relief?: (index: number) => number;
+  /** What the land is like. Left out, it is a range of nameless hills. */
+  terrain?: Terrain | null;
+  darkness?: number;
+  isSnowing?: boolean;
+  source?: Parameters<typeof scenery>[0]["source"];
 }): {
   defs: string;
   ridges: string;
@@ -140,11 +151,30 @@ export function landscape({
   /** Where the land meets the sky at x. */
   skyline: (x: number) => number;
 } {
+  const ground = terrain
+    ? groundLight(light, terrain, darkness, isSnowing)
+    : light;
   const colorOf = (index: number) =>
-    mix(light.far, light.near, (index / 11) ** 0.8);
+    mix(ground.far, ground.near, (index / 11) ** 0.8);
   const lines = Array.from({ length: 12 }, (_, i) =>
-    ridgeLine(i, height, relief(i)),
+    terrain
+      ? sceneLine(terrain.scene, i, height)
+      : ridgeLine(i, height, relief(i)),
   );
+  const scene: Scenery | null = terrain
+    ? scenery({
+        terrain,
+        lines,
+        height,
+        light: ground,
+        air: light.far,
+        colorOf,
+        darkness,
+        source,
+        motion,
+        uid,
+      })
+    : null;
   const ridges = lines
     .map((points, i) => {
       const line = `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}V${n(height + 200)}H-40Z`;
@@ -153,22 +183,30 @@ export function landscape({
         i < month
           ? `<path d="${line}" fill="${fill}"/>`
           : `<path d="${line}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="2"/>`;
+      const all = shape + (scene?.on[i] ?? "");
       return motion
-        ? `<g class="${uid}ridge" style="animation-delay:${i * 70}ms">${shape}</g>`
-        : shape;
+        ? `<g class="${uid}ridge" style="animation-delay:${i * 70}ms">${all}</g>`
+        : all;
     })
     .join("");
   const frontTop = FARTHEST - 0.03 + 0.262 * ((month - 1) / 11) ** 0.92;
 
   return {
     defs: `<linearGradient id="${uid}sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="${light.high}"/><stop offset=".42" stop-color="${light.middle}"/><stop offset=".66" stop-color="${light.low}"/></linearGradient>
-<linearGradient id="${uid}front" gradientUnits="userSpaceOnUse" x1="0" y1="${n(frontTop * height)}" x2="0" y2="${n(height * 0.92)}"><stop offset="0" stop-color="${colorOf(month - 1)}"/><stop offset="1" stop-color="${light.near}"/></linearGradient>`,
-    ridges,
+<linearGradient id="${uid}front" gradientUnits="userSpaceOnUse" x1="0" y1="${n(frontTop * height)}" x2="0" y2="${n(height * 0.92)}"><stop offset="0" stop-color="${colorOf(month - 1)}"/><stop offset="1" stop-color="${ground.near}"/></linearGradient>`,
+    ridges: scene ? scene.behind + ridges + scene.front : ridges,
     skyline: (x) => {
-      const at = Math.round(((x + 40) / (WIDTH + 80)) * 100);
-      return Math.min(...lines.slice(0, month).map((line) => line[at][1]));
+      const share = (x + 40) / (WIDTH + 80);
+      return Math.min(
+        ...lines
+          .slice(0, month)
+          .map((line) => line[Math.round(share * (line.length - 1))][1]),
+        ...(scene?.tops ?? [])
+          .filter(([left, right]) => x >= left && x <= right)
+          .map(([, , top]) => top),
+      );
     },
-    style: `.${uid}ridge{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
+    style: `${scene?.style ?? ""}.${uid}ridge{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes ${uid}rise{from{transform:translateY(${n(height * 0.09)}px);opacity:0}}`,
   };
 }

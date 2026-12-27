@@ -13,7 +13,12 @@ import { DESIGNS, type DesignId } from "@/lib/designs";
 import { DesignPicker } from "./design-picker";
 import { InstallationModal } from "./installation-modal";
 import { Phone } from "./phone";
-import { useForecast, usePrefersReducedMotion, useViewer } from "./use-device";
+import {
+  useForecast,
+  usePrefersReducedMotion,
+  useTerrain,
+  useViewer,
+} from "./use-device";
 import { Wallpaper } from "./wallpaper";
 
 /** How long "Play the day" takes to run through 24 hours. */
@@ -29,6 +34,7 @@ export function Home({ sky }: { sky: SkyData }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const viewer = useViewer();
   const forecast = useForecast(viewer);
+  const terrain = useTerrain(viewer);
   const reducedMotion = usePrefersReducedMotion();
 
   // Hold still while a slider moves, then play once it comes to rest.
@@ -133,6 +139,7 @@ export function Home({ sky }: { sky: SkyData }) {
                   viewer={shown}
                   sky={sky}
                   forecast={forecast}
+                  terrain={terrain}
                   motion={!reducedMotion && !isScrubbing && !isPlaying}
                 />
               )}
@@ -150,6 +157,7 @@ export function Home({ sky }: { sky: SkyData }) {
               viewer={viewer}
               sky={sky}
               forecast={forecast}
+              terrain={terrain}
             />
             <p className="mt-6 min-h-12 text-sm leading-relaxed text-[#999]">
               {DESIGNS[design].description}

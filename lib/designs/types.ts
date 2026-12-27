@@ -1,5 +1,6 @@
 import type { SkyData } from "@/lib/astronomy/feeds";
 import type { CalendarDate, YearProgress } from "@/lib/calendar/date";
+import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 
 export interface DesignContext extends CalendarDate, YearProgress {
@@ -17,6 +18,8 @@ export interface DesignContext extends CalendarDate, YearProgress {
   sky: SkyData;
   /** The weather around now, when it is known. */
   forecast?: Forecast | null;
+  /** The land around the viewer, when it is known. */
+  terrain?: Terrain | null;
   /** Adds the animation. Off for the PNG, which can only hold one frame. */
   motion: boolean;
   /**

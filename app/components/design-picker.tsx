@@ -2,6 +2,7 @@
 
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
+import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 import type { Viewer } from "./use-device";
 import { Wallpaper } from "./wallpaper";
@@ -12,12 +13,14 @@ export function DesignPicker({
   viewer,
   sky,
   forecast,
+  terrain,
 }: {
   selected: DesignId;
   onSelect: (design: DesignId) => void;
   viewer: Viewer | null;
   sky: SkyData;
   forecast: Forecast | null;
+  terrain: Terrain | null;
 }) {
   return (
     <fieldset>
@@ -45,6 +48,7 @@ export function DesignPicker({
                   viewer={viewer}
                   sky={sky}
                   forecast={forecast}
+                  terrain={terrain}
                 />
               )}
             </span>

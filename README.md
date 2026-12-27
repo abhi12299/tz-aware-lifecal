@@ -38,6 +38,7 @@ iOS adds every automation switched off, and only the owner of the phone can turn
 | `lat`, `lon` | No | Where you are, in degrees, for the designs that show the sky. One decimal place is plenty. Without both, uses Vercel's IP lookup, then the main city of the timezone |
 | `date` | No | Draw another day, as `YYYY-MM-DD` |
 | `time` | No | Draw another time of day, as `HH:MM`, for Live sky |
+| `land` | No | Landscape for Live sky: `coast`, `plains`, `hills`, `mountains` or `desert`. Found from the place if left out |
 | `format` | No | `svg` returns the animated drawing instead of a PNG |
 
 ## How the live sky stays right
@@ -60,6 +61,16 @@ Each list is checked before it is used. If a source is down or sends something o
 Live sky draws the weather where you are: clouds as thick as the real cover, rain, snow, fog and thunderstorms, with a line about what is on its way. The Sun, Moon, planets and stars show through all of it. It comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is free for sites without adverts or subscriptions. The site passes on your place rounded to a tenth of a degree, about 10 km, and nothing else. Answers are kept for a quarter of an hour. If the forecast cannot be had within 2.5 seconds, the sky is drawn without weather.
 
 `date` and `time` in the link work with weather only from a day back to a day and a half ahead, which is as far as the forecast that is fetched goes.
+
+## Landscapes
+
+The land under Live sky follows the place: coast, plains, hills, mountains or desert, with a skyline in and around big cities, palms where it is warm all year, snow on high peaks and white ground where there is ice all year. Every place on Earth gets one of them, because the choice comes from measurements:
+
+- Heights at 49 points up to 28 km around, from Open-Meteo (Copernicus DEM). Sea or a big lake nearby means coast; how much the land rises and falls tells plains, hills and mountains apart.
+- Rain and temperature over the last two full years, which set deserts apart.
+- A list of 289 big cities in `lib/terrain/cities.ts`, from GeoNames (CC BY 4.0).
+
+Each place is looked up once and kept for 90 days. If that fails, the land is the range of hills it always was. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose one yourself.
 
 ## Where the Sun, Moon and planets come from
 

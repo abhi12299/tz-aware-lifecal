@@ -15,6 +15,8 @@ import {
   isDesignId,
   renderDesign,
 } from "@/lib/designs";
+import { isScene, withScene } from "@/lib/terrain/terrain";
+import { getTerrain } from "@/lib/terrain/terrain-data";
 import { getForecast } from "@/lib/weather/forecast-data";
 
 const MAX_SIZE = 3000;
@@ -92,10 +94,14 @@ export async function GET(request: Request) {
   );
 
   const place = resolvePlace(request, searchParams, timezone);
-  const [sky, forecast] = await Promise.all([
+  const isLive = design === "live";
+  const [sky, forecast, found] = await Promise.all([
     getSkyData(),
-    design === "live" ? getForecast(place) : null,
+    isLive ? getForecast(place) : null,
+    isLive ? getTerrain(place) : null,
   ]);
+  const land = searchParams.get("land") ?? "";
+  const terrain = isScene(land) ? withScene(found, land) : found;
   const svg = renderDesign(design, {
     width,
     height,
@@ -105,6 +111,7 @@ export async function GET(request: Request) {
     ...place,
     sky,
     forecast,
+    terrain,
     motion: animated,
   });
 
