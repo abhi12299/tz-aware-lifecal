@@ -682,7 +682,7 @@ export const live: Design = {
         return `${name}${crossing.kind} ${formatTime(crossing.at, timezone)}`;
       return positionAt(now).altitude > 0
         ? `${name} up all day`
-        : `${name} stays down today`;
+        : `${name} stays down`;
     };
     const phaseName = moonName(phase);
     const percent = Math.round(moonlight(phase) * 100);
@@ -753,7 +753,7 @@ export const live: Design = {
     if (isDaytime && news.length === 0) news.push(...trend);
     if (!isDaytime && planets.length > 0)
       news.push(
-        `${isNightHidden ? "Behind cloud" : "Out"} tonight: ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`,
+        `${isNightHidden ? "Behind clouds:" : "Look for"} ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`,
       );
     const column = (values: string[], align: "start" | "end") =>
       values

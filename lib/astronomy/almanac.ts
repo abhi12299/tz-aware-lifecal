@@ -293,7 +293,7 @@ export function almanac({
   for (const { shower, at } of visibleShowers)
     if (isTonight(at) && shower.hourly >= 10)
       add(
-        `${shower.name} meteors peak tonight, up to ${shower.hourly} an hour`,
+        `${shower.name} meteors at their peak, up to ${shower.hourly} an hour`,
         shower.hourly >= GREAT_SHOWER,
       );
 
@@ -301,7 +301,7 @@ export function almanac({
     const at = momentOfLongitude(shower.peak, now);
     if (!isTonight(at) && shower.hourly * share >= 15)
       add(
-        `${shower.name} meteors tonight, ${at < midnight ? "just past" : "nearing"} their peak`,
+        `${shower.name} meteors, ${at < midnight ? "just past" : "nearing"} their peak`,
       );
   }
 
@@ -328,7 +328,7 @@ export function almanac({
   const phase = moonPhaseAt(midnight);
   const { distance } = moonEcliptic(midnight);
   if (Math.abs(phase - 0.5) < 0.017 && !eclipses[1])
-    add(distance < 361_000 ? "Full supermoon tonight" : "Full moon tonight");
+    add(distance < 361_000 ? "Full supermoon" : "Full moon");
 
   const flyby = sky.flybys
     .filter(({ at }) => isTonight(new Date(at)))
@@ -353,7 +353,7 @@ export function almanac({
       }))
       .filter(({ moon, planet }) => moon.altitude > 5 && planet.altitude > 5)
       .map(({ moon, planet }) => separation(moon, planet));
-    if (Math.min(...gap) < 5) add(`The Moon is close to ${p.name} tonight`);
+    if (Math.min(...gap) < 5) add(`The Moon is close to ${p.name}`);
     if (
       ["Mars", "Jupiter", "Saturn"].includes(p.name) &&
       Math.abs(turn(180, elongation(p, midnight))) < 0.6
@@ -368,7 +368,7 @@ export function almanac({
           toHorizontal(b, place, midnight),
         ) < 2.5
       )
-        add(`${a.name} and ${b.name} are side by side tonight`);
+        add(`${a.name} and ${b.name} are side by side`);
   });
 
   const next = visibleShowers
