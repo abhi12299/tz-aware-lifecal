@@ -88,5 +88,5 @@ pnpm start
 
 - Next.js 16 (App Router)
 - Tailwind CSS v4
-- `next/og` ImageResponse for dynamic image generation
+- [Sharp](https://sharp.pixelplumbing.com) to turn the drawing into a PNG
 - Biome for linting/formatting

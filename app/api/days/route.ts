@@ -1,4 +1,4 @@
-import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import { getSkyData } from "@/lib/astronomy/sky-data";
 import {
   dateInTimezone,
@@ -107,14 +107,10 @@ export async function GET(request: Request) {
     });
   }
 
-  return new ImageResponse(
-    // biome-ignore lint/performance/noImgElement: this is drawn into a PNG, not a page
-    <img
-      alt=""
-      width={width}
-      height={height}
-      src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`}
-    />,
-    { width, height, headers: HEADERS },
-  );
+  // About ten times faster than next/og, which wraps the drawing in a second
+  // one and renders that in WebAssembly.
+  const png = await sharp(Buffer.from(svg)).removeAlpha().png().toBuffer();
+  return new Response(new Uint8Array(png), {
+    headers: { ...HEADERS, "Content-Type": "image/png" },
+  });
 }
