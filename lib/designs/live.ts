@@ -59,12 +59,10 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const RAD = Math.PI / 180;
 
-/**
- * Straight up and the horizon, as shares of the height. Even right overhead the
- * Sun and Moon stay below any widgets under the clock.
- */
-const ZENITH = 0.36;
+/** The horizon, as a share of the height. */
 const HORIZON = 0.665;
+/** Widgets sit under the clock down to here. Nothing bright goes above it. */
+const WIDGETS = 0.335;
 
 /**
  * How big one degree of Sun or Moon is drawn: about 25 times life size.
@@ -73,6 +71,8 @@ const HORIZON = 0.665;
 const DISC = 228;
 /** How gently their paths turn in at the sides of the screen. */
 const BEND = 60;
+/** Room below the widgets for the Sun or Moon when it is right overhead. */
+const OVERHEAD = 68;
 /** Room kept at the sides of the screen. */
 const EDGE = 24;
 /** Where rain, snow and mist end and the words begin. */
@@ -213,6 +213,12 @@ function shareCovered(gap: number, r: number, cover: number): number {
 const isIn = ({ x, y }: Point, [left, top, right, bottom]: Box) =>
   x > left && x < right && y > top && y < bottom;
 
+const isTouching = (a: Box, b: Box, room: number) =>
+  a[2] + room > b[0] &&
+  a[0] - room < b[2] &&
+  a[3] + room > b[1] &&
+  a[1] - room < b[3];
+
 /** Finds room for names, clear of each other and of everything in the sky. */
 class Labels {
   private taken: Box[] = [];
@@ -234,8 +240,8 @@ class Labels {
   }
 
   /**
-   * Tries right, left, below, above and further up, and takes the place with
-   * the fewest stars. Gives up if there is no room, or if `most` stars are too many.
+   * Tries right, left, below, above and further up, and takes the nearest
+   * place with few stars. Gives up if there is no room, or if `most` stars are too many.
    */
   add(
     value: string,
@@ -249,37 +255,39 @@ class Labels {
     const [below, above] = [y + tall + size * 0.8, y - tall - size * 0.25];
     // Near the side of the screen, a name above or below shifts inward.
     const centred = clamp(x - width / 2, EDGE + 11, WIDTH - EDGE - 11 - width);
-    const spots: [left: number, baseline: number][] = [
-      [x + wide, y + size * 0.35],
-      [x - wide - width, y + size * 0.35],
-      [centred, below],
-      [centred, above],
-      [x + wide * 0.7, above],
-      [x - wide * 0.7 - width, above],
-      [centred, above - size],
-      [x + wide * 0.7, above - size],
-      [x - wide * 0.7 - width, above - size],
+    // Places in order of how plainly the name belongs to the thing. A step
+    // further costs about as much as one faint star behind the letters.
+    const spots: [left: number, baseline: number, cost: number][] = [
+      [x + wide, y + size * 0.35, 0],
+      [x - wide - width, y + size * 0.35, 0],
+      [centred, below, 1],
+      [centred, above, 1],
+      [x + wide * 0.7, above, 2],
+      [x - wide * 0.7 - width, above, 2],
+      [centred, above - size, 100],
+      [x + wide * 0.7, above - size, 100],
+      [x - wide * 0.7 - width, above - size, 100],
     ];
     const free = spots
-      .map(([left, baseline]) => {
+      .map(([left, baseline, cost]) => {
         const box: Box = [
           left - 10,
           baseline - size * 0.76 - 6,
           left + width + 10,
           baseline + size * 0.22 + 6,
         ];
-        return { left, baseline, box, crowd: this.crowding(box) };
+        const crowd = this.crowding(box);
+        return { left, baseline, box, crowd, cost: cost + crowd };
       })
       .filter(
         ({ box, crowd }) =>
           crowd <= most &&
           this.isOpen(box) &&
-          this.taken.every(
-            (t) =>
-              box[2] < t[0] || box[0] > t[2] || box[3] < t[1] || box[1] > t[3],
-          ),
+          this.taken.every((other) => !isTouching(box, other, 0)) &&
+          // Two names close together would read as one.
+          this.boxes.every((other) => !isTouching(box, other, size * 0.7)),
       )
-      .sort((a, b) => a.crowd - b.crowd)[0];
+      .sort((a, b) => a.cost - b.cost)[0];
     if (!free) return false;
     this.taken.push(free.box);
     this.boxes.push(free.box);
@@ -313,7 +321,8 @@ export const live: Design = {
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
 
     const horizon = height * HORIZON;
-    const perDegree = (height * (HORIZON - ZENITH)) / 90;
+    const ceiling = height * WIDGETS;
+    const perDegree = (horizon - ceiling - OVERHEAD) / 90;
     const facing = latitude >= 0 ? 180 : 0;
     const across = ({ altitude, azimuth }: Horizontal) =>
       500 + 450 * Math.cos(altitude * RAD) * Math.sin((azimuth - facing) * RAD);
@@ -444,6 +453,7 @@ export const live: Design = {
       const isClear = (p: Point) =>
         p.x >= EDGE + reach &&
         p.x <= WIDTH - EDGE - reach &&
+        p.y >= ceiling + reach &&
         p.y <= land.skyline(p.x - reach, p.x + reach) - reach - 6 &&
         discs.every(
           (d) => Math.hypot(p.x - d.x, p.y - d.y) >= d.radius + reach + 9.9,
@@ -532,7 +542,7 @@ export const live: Design = {
       ([left, top, right, bottom]) =>
         left > EDGE &&
         right < WIDTH - EDGE &&
-        top > height * 0.3 &&
+        top > ceiling &&
         bottom < land.skyline(left, right) - 6,
       (box) =>
         (stars?.points ?? []).reduce(
@@ -663,7 +673,15 @@ export const live: Design = {
         const h = positionAt(moment);
         const p = toPoint(h);
         const isBefore = moment <= now;
-        if (h.altitude < 0 || p.y > land.skyline(p.x) || isCovered(p)) {
+        const isBitten =
+          isSolarEclipse &&
+          Math.hypot(p.x - sunAt.x, p.y - sunAt.y) < sunDisc + 5;
+        if (
+          h.altitude < 0 ||
+          p.y > land.skyline(p.x) ||
+          isBitten ||
+          isCovered(p)
+        ) {
           open = null;
           continue;
         }
@@ -683,9 +701,11 @@ export const live: Design = {
         ) > 45;
       const all = [...done, ...ahead].filter(isLong).flat();
       if (all.length === 0) return "";
-      // White dots would be lost against a pale sky.
-      const middle = all.reduce((sum, p) => sum + p.y, 0) / all.length;
-      const isPale = brightness(skyAt(middle)) > 0.36;
+      // White dots would be lost against a pale blue sky. In a warm one they
+      // look like part of the light.
+      const above = skyAt(Math.min(...all.map((p) => p.y)));
+      const [red, , blue] = channels(above);
+      const isPale = blue > red && brightness(above) > 0.3;
       const line = (parts: Point[][], opacity: number) =>
         parts
           .filter(isLong)
@@ -886,7 +906,7 @@ export const live: Design = {
                 (p) =>
                   p.x < EDGE ||
                   p.x > WIDTH - EDGE ||
-                  p.y < height * 0.27 ||
+                  p.y < ceiling ||
                   p.y > land.skyline(p.x) - 20 ||
                   isCovered(p) ||
                   discs.some(
@@ -907,7 +927,7 @@ export const live: Design = {
               ? ` class="${uid}meteor" style="--x:${n(a.x - b.x)}px;--y:${n(a.y - b.y)}px;animation-delay:${n(1.5 + streaks.length * 1.1 + random())}s;animation-duration:${n(8 + random() * 5)}s"`
               : "";
             streaks.push(
-              `<path${flight} d="M${n(a.x)} ${n(a.y)}L${n(b.x + sx)} ${n(b.y + sy)}A2.2 2.2 0 0 0 ${n(b.x - sx)} ${n(b.y - sy)}Z" fill="url(#${id})"/>`,
+              `<path${flight} d="M${n(a.x)} ${n(a.y)}L${n(b.x + sx)} ${n(b.y + sy)}A2.2 2.2 0 0 1 ${n(b.x - sx)} ${n(b.y - sy)}Z" fill="url(#${id})"/>`,
             );
           }
           return streaks;

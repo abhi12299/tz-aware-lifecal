@@ -295,7 +295,7 @@ export function almanac({
           : isNow
             ? `${name[0].toUpperCase()}${name.slice(1)} peaks at ${time}`
             : `${kind} ${name} at ${time}`,
-        true,
+        name === "solar eclipse",
       );
     }
 
@@ -332,7 +332,7 @@ export function almanac({
     add(
       3,
       season % 2 === 0
-        ? "Equinox: day and night are the same length"
+        ? "Equinox: nearly equal day and night"
         : `${isSummer ? "Longest" : "Shortest"} day of the year`,
       true,
     );

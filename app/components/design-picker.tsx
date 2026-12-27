@@ -36,7 +36,7 @@ export function DesignPicker({
         {DESIGN_IDS.map((id) => (
           <label
             key={id}
-            className="group relative cursor-pointer transition-transform duration-150 ease-out active:scale-[0.98] min-[360px]:max-[759px]:flex min-[360px]:max-[759px]:min-h-[60px] min-[360px]:max-[759px]:items-center min-[360px]:max-[759px]:gap-3 min-[760px]:text-center"
+            className="group relative cursor-pointer transition-transform duration-150 ease-out active:scale-[0.98] min-[360px]:max-[759px]:flex min-[360px]:max-[759px]:min-h-[60px] min-[360px]:max-[759px]:items-center min-[360px]:max-[759px]:gap-2.5 min-[760px]:text-center"
           >
             <input
               type="radio"
@@ -57,16 +57,16 @@ export function DesignPicker({
                   />
                 </span>
               )}
+              {selected === id && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-ink text-canvas min-[360px]:max-[759px]:top-1 min-[360px]:max-[759px]:right-1"
+                >
+                  <Check className="size-3" strokeWidth={3} />
+                </span>
+              )}
             </span>
-            {selected === id && (
-              <span
-                aria-hidden="true"
-                className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-ink text-canvas min-[360px]:max-[759px]:top-1/2 min-[360px]:max-[759px]:right-0 min-[360px]:max-[759px]:-translate-y-1/2 min-[360px]:max-[759px]:size-5"
-              >
-                <Check className="size-3" strokeWidth={3} />
-              </span>
-            )}
-            <span className="text-[13px] leading-[18px] text-soft transition-colors duration-150 peer-checked:font-medium peer-checked:text-ink max-[359px]:sr-only min-[360px]:max-[759px]:text-[15px] min-[760px]:mt-3 min-[760px]:block">
+            <span className="min-w-0 text-[13px] leading-[18px] text-soft transition-colors duration-150 peer-checked:font-medium peer-checked:text-ink max-[359px]:sr-only min-[360px]:max-[759px]:text-[15px] min-[760px]:mt-3 min-[760px]:block">
               {DESIGNS[id].name}
             </span>
           </label>

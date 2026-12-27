@@ -163,7 +163,7 @@ export function drawWeather({
     };
     // On the other side from the Sun or Moon, to stay clear of it.
     const x = (source.x > 500 ? 180 : 620) + random() * 200;
-    const top = height * 0.33;
+    const top = height * 0.34;
     const path = bolt(x, top, height * 0.64, 27);
     defs.push(
       `<radialGradient id="${uid}flash"><stop offset="0" stop-color="#e6ebff" stop-opacity=".62"/><stop offset=".4" stop-color="#aab8f0" stop-opacity=".22"/><stop offset="1" stop-color="#aab8f0" stop-opacity="0"/></radialGradient>`,

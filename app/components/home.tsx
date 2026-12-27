@@ -385,7 +385,9 @@ export function Home({ sky }: { sky: SkyData }) {
       </footer>
 
       <Sheet open={isLarge} title={name} onClose={() => setIsLarge(false)}>
-        <div className="mx-auto max-w-[360px]">{phone}</div>
+        <div className="mx-auto max-w-[max(260px,min(360px,calc((92dvh-130px)/2.12)))]">
+          {phone}
+        </div>
       </Sheet>
       <InstallationModal
         open={modalOpen}

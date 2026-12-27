@@ -56,11 +56,21 @@ body {
 }
 @media (min-width: 360px) {
   .stage {
-    grid-template: "intro intro" "phone picker" "controls controls" / 176px minmax(
+    grid-template: "intro intro" "phone picker" "controls controls" / 156px minmax(
         0,
         1fr
       );
+    column-gap: 12px;
     align-items: center;
+  }
+  .stage > .phone {
+    width: 156px;
+  }
+}
+@media (min-width: 390px) {
+  .stage {
+    grid-template-columns: 176px minmax(0, 1fr);
+    column-gap: 16px;
   }
   .stage > .phone {
     width: 176px;
