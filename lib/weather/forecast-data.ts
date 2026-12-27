@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import type { Place } from "@/lib/astronomy/ephemeris";
+import { getReports, seenNear } from "./airports";
 import type { Forecast, Reading } from "./forecast";
 
 const MINUTE = 60_000;
@@ -16,49 +17,91 @@ export function isInForecast(moment: Date): boolean {
   return hours > -PAST_HOURS - 1 && hours < AHEAD_HOURS + 1;
 }
 
+/**
+ * Forecasts from seven weather services. Any one of them can see rain where
+ * there is none, so they vote. Over two days at 18 airports, that was wrong
+ * about rain a third less often than the one Open-Meteo picks for a place.
+ */
+const MODELS = [
+  "ecmwf_ifs025",
+  "gfs_seamless",
+  "icon_seamless",
+  "ukmo_seamless",
+  "meteofrance_seamless",
+  "gem_seamless",
+  "jma_seamless",
+];
+/** Millimetres in an hour that count as rain or snow. */
+const WET = 0.1;
+/** Rain or snow takes five of the seven. Fog takes four. */
+const AGREED = 0.7;
+
 type Columns = Record<string, (number | null)[]>;
 
-function reading(columns: Columns, i: number): Reading {
-  const [at, code, cover, celsius] = [
-    "time",
-    "weather_code",
-    "cloud_cover",
-    "temperature_2m",
-  ].map((name) => {
-    const value = columns[name]?.[i];
-    if (typeof value !== "number" || !Number.isFinite(value))
-      throw new Error(`no ${name}`);
-    return value;
+const middle = (values: number[]) =>
+  values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+/** What most of the forecasts say about one hour. */
+function vote(columns: Columns, i: number): Reading {
+  const read = (field: string) =>
+    MODELS.map((model) => columns[`${field}_${model}`]?.[i]);
+  const all = (field: string) => {
+    const values = read(field).filter((value) => typeof value === "number");
+    if (values.length === 0) throw new Error(`no ${field}`);
+    return values;
+  };
+  const codes = read("weather_code");
+  const amounts = read("precipitation");
+  const votes = MODELS.flatMap((_, k) => {
+    const [code, amount] = [codes[k], amounts[k]];
+    return typeof code === "number" && typeof amount === "number"
+      ? [{ code, amount, isWet: amount >= WET && code >= 51 }]
+      : [];
   });
+  if (votes.length === 0) throw new Error("no weather_code");
+  const wet = votes
+    .filter(({ isWet }) => isWet)
+    .sort((a, b) => a.amount - b.amount);
+  const share = wet.length / votes.length;
+  const foggy = votes.filter(({ code }) => code === 45 || code === 48);
   return {
-    at: at * 1000,
-    code,
-    cover: Math.min(1, Math.max(0, cover / 100)),
-    celsius,
-    chance: (columns.precipitation_probability?.[i] ?? 0) / 100,
+    at: Number(columns.time[i]) * 1000,
+    code:
+      share > AGREED
+        ? wet[Math.floor(wet.length / 2)].code
+        : foggy.length / votes.length > 0.5
+          ? 45
+          : 3,
+    cover: Math.min(1, Math.max(0, middle(all("cloud_cover")) / 100)),
+    celsius: middle(all("temperature_2m")),
+    chance: share,
   };
 }
 
-async function load(latitude: number, longitude: number): Promise<Forecast> {
-  const fields = "weather_code,cloud_cover,temperature_2m";
+interface Outlook {
+  hours: Reading[];
+  /** Metres above the sea. */
+  height: number;
+}
+
+async function load(latitude: number, longitude: number): Promise<Outlook> {
   const response = await fetch(
-    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=${fields}&hourly=${fields},precipitation_probability&timeformat=unixtime&past_hours=${PAST_HOURS}&forecast_hours=${AHEAD_HOURS}`,
+    `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=weather_code,precipitation,cloud_cover,temperature_2m&models=${MODELS.join(",")}&timeformat=unixtime&past_hours=${PAST_HOURS}&forecast_hours=${AHEAD_HOURS}`,
     { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT) },
   );
   if (!response.ok) throw new Error(`status ${response.status}`);
-  const { current, hourly } = await response.json();
-  const now = Object.fromEntries(
-    Object.entries(current).map(([name, value]) => [name, [value]]),
-  ) as Columns;
+  const { hourly, elevation } = await response.json();
   return {
-    current: reading(now, 0),
-    hours: (hourly as Columns).time.map((_, i) => reading(hourly, i)),
+    hours: (hourly as Columns).time.map((_, i) => vote(hourly, i)),
+    height: typeof elevation === "number" ? elevation : 0,
   };
 }
 
 /**
- * The forecast from Open-Meteo, or null if it cannot be had. Only a rounded
- * place is passed on, good to about 10 km, which also lets neighbours share
+ * The weather, or null if it cannot be had: what the nearest airport sees now,
+ * and what the forecasts from Open-Meteo agree on for the hours around it. The
+ * airports come in one file for the whole world, so nobody is told where you
+ * are for that. For the forecasts, only a rounded place is passed on, good to about 10 km, which also lets neighbours share
  * one answer. The quarter of an hour is part of the key because a cache that
  * refreshes in the background would show each hourly visit the last hour.
  */
@@ -68,11 +111,16 @@ export async function getForecast(place: Place): Promise<Forecast | null> {
   );
   const quarter = Math.floor(Date.now() / FRESH);
   try {
-    return await unstable_cache(
-      () => load(latitude, longitude),
-      ["weather", String(latitude), String(longitude), String(quarter)],
-      { revalidate: 3600 },
-    )();
+    const [{ hours, height }, reports] = await Promise.all([
+      unstable_cache(
+        () => load(latitude, longitude),
+        ["outlook", String(latitude), String(longitude), String(quarter)],
+        { revalidate: 3600 },
+      )(),
+      getReports(),
+    ]);
+    const expected = hours.find(({ at }) => at >= Date.now()) ?? hours[0];
+    return { current: seenNear(reports, place, height, expected), hours };
   } catch (error) {
     const reason = error instanceof Error ? error.message : "unknown";
     console.warn(`[weather] not available: ${reason}`);

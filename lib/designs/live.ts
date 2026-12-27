@@ -1038,7 +1038,8 @@ export const live: Design = {
           moonLabel(phase, moon.distance),
         ];
 
-    // What is left of the night, as far as the forecast reaches.
+    // What is left of the night, as far as the forecast reaches. While the sky
+    // in the picture is open, there is something to look for.
     const darkHours = (forecast?.hours ?? []).filter(
       (hour) =>
         hour.at > now.getTime() &&
@@ -1046,6 +1047,7 @@ export const live: Design = {
         sunPosition(place, new Date(hour.at)).altitude < -6,
     );
     const isNightHidden =
+      cover > 0.65 &&
       darkHours.length > 0 &&
       darkHours.reduce((sum, hour) => sum + hour.cover, 0) / darkHours.length >
         0.85;

@@ -61,7 +61,12 @@ Each list is checked before it is used. If a source is down or sends something o
 
 ## Weather
 
-Live sky draws the weather where you are: clouds as thick as the real cover, rain, snow, fog and thunderstorms, with a line about what is on its way. The Sun, Moon, planets and stars show through all of it. It comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is free for sites without adverts or subscriptions. The site passes on your place rounded to a tenth of a degree, about 10 km, and nothing else. Answers are kept for a quarter of an hour. If the forecast cannot be had within 2.5 seconds, the sky is drawn without weather.
+Live sky draws the weather where you are: clouds as thick as the real cover, rain, snow, fog and thunderstorms, with a line about what is on its way. The Sun, Moon, planets and stars show through all of it.
+
+- **Now** comes from the nearest airport, if one within 40 km and 400 m of your height has reported in the last 80 minutes. The reports of all airports come in one file from the [Aviation Weather Center](https://aviationweather.gov/), renewed every ten minutes, so that site never learns where you are.
+- **The hours around it**, and now if there is no such airport, come from seven forecasts by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is free for sites without adverts or subscriptions. Rain or snow counts when five of the seven have it. The site passes on your place rounded to a tenth of a degree, about 10 km, and nothing else. Answers are kept for a quarter of an hour.
+
+If the forecast cannot be had within 2.5 seconds, the sky is drawn without weather.
 
 `date` and `time` in the link work with weather only from a day back to a day and a half ahead, which is as far as the forecast that is fetched goes.
 

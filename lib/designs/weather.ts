@@ -38,14 +38,14 @@ export function lightUnder(light: Light, weather: Weather): Light {
 
 /** The mist that fog, rain and snow leave in the valleys, if there is any. */
 export function mistIn(
-  { isFoggy, falling, strength }: Weather,
+  { isFoggy, isHazy, falling, strength }: Weather,
   light: Light,
   darkness: number,
 ): { color: string; strength: number } | null {
-  if (!isFoggy && !falling) return null;
+  if (!isFoggy && !isHazy && !falling) return null;
   return {
     color: mistColor(light, darkness),
-    strength: isFoggy ? 1 : 0.3 + 0.35 * strength,
+    strength: isFoggy ? 1 : isHazy ? 0.7 : 0.3 + 0.35 * strength,
   };
 }
 
