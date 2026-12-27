@@ -2,8 +2,13 @@ import {
   activeShowers,
   almanac,
   COMET_LIMIT,
+  DARK_ALTITUDE,
+  GOLDEN_ALTITUDE,
   moonName,
   nextCrossing,
+  nextSunDrop,
+  RISE_ALTITUDE,
+  sunHighest,
 } from "@/lib/astronomy/almanac";
 import {
   bearing,
@@ -421,9 +426,8 @@ export const live: Design = {
         (value) => Math.round(value * scale - size / 2) / scale,
       );
       const box = `x="${left}" y="${top}" width="${size / scale}" height="${size / scale}"`;
-      // The PNG renderer drops a picture that stands on its own in the drawing,
-      // but not one in a pattern. If the Sun, Moon or Jupiter ever goes missing
-      // from the PNG after a Next.js upgrade, look here first.
+      // Some renderers, the one in next/og among them, drop a picture that
+      // stands on its own in the drawing, but not one in a pattern.
       defs.push(
         `<pattern id="${uid}${name}" patternUnits="userSpaceOnUse" ${box}><image href="${link}" width="${size / scale}" height="${size / scale}"/></pattern>`,
       );
@@ -665,37 +669,60 @@ export const live: Design = {
         align,
       });
     const quiet = mix("#ffffff", light.near, 0.22);
-    const news = [
-      ...events.slice(0, 2),
-      ...(planets.length > 0
-        ? [`Out tonight: ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`]
-        : []),
-    ];
-    const details = [
-      line(
-        riseOrSet("Sun", (d) => sunPosition(place, d)),
-        0.786,
-        "start",
-      ),
+
+    // The words follow the day: the Sun's while it is well up, then tonight's
+    // from golden hour until sunrise.
+    const isEvening =
+      !isRising &&
+      sun.altitude < GOLDEN_ALTITUDE &&
+      sun.altitude > DARK_ALTITUDE;
+    const isDaytime = sun.altitude > RISE_ALTITUDE && !isEvening;
+    const timed = (name: string, moment: Date | null) =>
+      moment ? [`${name} ${formatTime(moment, timezone)}`] : [];
+    const darkBy = timed("Dark by", nextSunDrop(place, now, DARK_ALTITUDE));
+    const lengthOfDay =
       daylight > 0 && daylight < 24
-        ? line(
-            `${Math.floor(minutes / 60)}h ${minutes % 60}m of daylight`,
-            0.805,
-            "start",
-            quiet,
-          )
-        : "",
-      line(
-        riseOrSet("Moon", (d) => moonPosition(place, d)),
-        0.786,
-        "end",
-      ),
-      line(
-        /moon$/.test(phaseName) ? phaseName : `${phaseName}, ${percent}%`,
-        0.805,
-        "end",
-        quiet,
-      ),
+        ? [`${Math.floor(minutes / 60)}h ${minutes % 60}m of daylight`]
+        : [];
+    const left = [
+      riseOrSet("Sun", (d) => sunPosition(place, d)),
+      ...(isEvening ? darkBy : []),
+      ...lengthOfDay,
+    ];
+    const right = isDaytime
+      ? [
+          ...(isRising ? timed("Sun highest", sunHighest(place, now)) : []),
+          ...timed("Golden hour", nextSunDrop(place, now, GOLDEN_ALTITUDE)),
+          ...darkBy,
+        ]
+      : [
+          riseOrSet("Moon", (d) => moonPosition(place, d)),
+          /moon$/.test(phaseName) ? phaseName : `${phaseName}, ${percent}%`,
+        ];
+
+    const change = hoursOfLight(dayOfYear + 1, latitude) - daylight;
+    const forDay = events.filter(({ isForDay }) => isForDay);
+    const trend =
+      change === 0
+        ? []
+        : [`Days are getting ${change > 0 ? "longer" : "shorter"}`];
+    const news = (isDaytime ? forDay : events)
+      .slice(0, 2)
+      .map((event) => event.text);
+    if (isDaytime && news.length === 0) news.push(...trend);
+    if (!isDaytime && planets.length > 0)
+      news.push(
+        `Out tonight: ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`,
+      );
+    const column = (values: string[], align: "start" | "end") =>
+      values
+        .slice(0, 2)
+        .map((value, i) =>
+          line(value, 0.786 + i * 0.019, align, i ? quiet : undefined),
+        );
+    const details = [
+      ...column(left, "start"),
+      ...column(right, "end"),
       ...news.map((value, i) =>
         line(value, 0.872 - (news.length - 1 - i) * 0.0195),
       ),

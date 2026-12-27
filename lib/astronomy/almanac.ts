@@ -35,22 +35,30 @@ const later = (from: Date, ms: number) => new Date(from.getTime() + ms);
 const turn = (from: number, to: number) => ((to - from + 540) % 360) - 180;
 
 /** The Sun and Moon count as up once their top edge shows. */
-const RISE_ALTITUDE = -0.833;
+export const RISE_ALTITUDE = -0.833;
+/** Below this the evening Sun turns warm and soft. */
+export const GOLDEN_ALTITUDE = 6;
+/** Below this the Sun no longer lights the sky at all. */
+export const DARK_ALTITUDE = -18;
 
 export interface Crossing {
   kind: "rise" | "set";
   at: Date;
 }
 
-/** The next time a body rises or sets, or null if it does neither for a day. */
+/**
+ * The next time a body rises or sets, or passes another height you ask for.
+ * Null if it does neither for a day.
+ */
 export function nextCrossing(
   positionAt: (date: Date) => Horizontal,
   now: Date,
+  altitude = RISE_ALTITUDE,
 ): Crossing | null {
   const step = 10 * MINUTE;
-  let before = positionAt(now).altitude - RISE_ALTITUDE;
+  let before = positionAt(now).altitude - altitude;
   for (let i = 1; i <= 150; i++) {
-    const after = positionAt(later(now, i * step)).altitude - RISE_ALTITUDE;
+    const after = positionAt(later(now, i * step)).altitude - altitude;
     if (before < 0 !== after < 0) {
       const share = before / (before - after);
       return {
@@ -61,6 +69,28 @@ export function nextCrossing(
     before = after;
   }
   return null;
+}
+
+/** When the Sun next sinks past a height, or null if it does not for a day. */
+export function nextSunDrop(
+  place: Place,
+  now: Date,
+  altitude: number,
+): Date | null {
+  const positionAt = (date: Date) => sunPosition(place, date);
+  let crossing = nextCrossing(positionAt, now, altitude);
+  if (crossing?.kind === "rise")
+    crossing = nextCrossing(positionAt, later(crossing.at, MINUTE), altitude);
+  return crossing?.at ?? null;
+}
+
+/** When a Sun that is climbing now will be at its highest. */
+export function sunHighest(place: Place, now: Date): Date {
+  const height = (at: Date) => sunPosition(place, at).altitude;
+  let at = now;
+  for (const step of [10 * MINUTE, MINUTE])
+    while (height(later(at, step)) > height(at)) at = later(at, step);
+  return at;
 }
 
 export function moonName(phase: number): string {
@@ -194,15 +224,23 @@ function comingNight(place: Place, now: Date): { ahead: Date[]; middle: Date } {
   return { ahead, middle: later(start, (end.getTime() - start.getTime()) / 2) };
 }
 
+export interface SkyEvent {
+  text: string;
+  /** Worth saying by day too: it is about the day, or too rare to miss. */
+  isForDay: boolean;
+}
+
 export interface Almanac {
   /** The most interesting things about today and tonight, best first. */
-  events: string[];
+  events: SkyEvent[];
   /** Planets you can see tonight, brightest first. */
   planets: PlanetName[];
 }
 
 /** High enough to clear rooftops and haze. */
 const CLEAR = 10;
+/** Meteors an hour that make a shower worth planning the night around. */
+const GREAT_SHOWER = 50;
 
 export function almanac({
   place,
@@ -215,7 +253,9 @@ export function almanac({
   timezone: string;
   sky: SkyData;
 }): Almanac {
-  const events: string[] = [];
+  const events: SkyEvent[] = [];
+  const add = (text: string, isForDay = false) =>
+    events.push({ text, isForDay });
   const today = dateInTimezone(timezone, now);
   const daysAway = (at: Date) => {
     const { year, month, day } = dateInTimezone(timezone, at);
@@ -238,10 +278,11 @@ export function almanac({
   const eclipses = [solarEclipse(place, now), lunarEclipse(place, now)];
   for (const eclipse of eclipses)
     if (eclipse)
-      events.push(
+      add(
         eclipse.isNow
           ? `${eclipse.name}, deepest at ${formatTime(eclipse.at, timezone)}`
           : `${eclipse.name} at ${formatTime(eclipse.at, timezone)}`,
+        true,
       );
 
   const visible = sky.showers.filter((shower) => highest(shower) > CLEAR);
@@ -251,14 +292,15 @@ export function almanac({
   }));
   for (const { shower, at } of visibleShowers)
     if (isTonight(at) && shower.hourly >= 10)
-      events.push(
+      add(
         `${shower.name} meteors peak tonight, up to ${shower.hourly} an hour`,
+        shower.hourly >= GREAT_SHOWER,
       );
 
   for (const { shower, share } of activeShowers(visible, midnight)) {
     const at = momentOfLongitude(shower.peak, now);
     if (!isTonight(at) && shower.hourly * share >= 15)
-      events.push(
+      add(
         `${shower.name} meteors tonight, ${at < midnight ? "just past" : "nearing"} their peak`,
       );
   }
@@ -269,10 +311,11 @@ export function almanac({
   const season = quarter(later(startOfDay, DAY));
   if (season !== quarter(startOfDay)) {
     const isSummer = (season === 1) === place.latitude >= 0;
-    events.push(
+    add(
       season % 2 === 0
         ? "Equinox: day and night are the same length"
         : `${isSummer ? "Longest" : "Shortest"} day of the year`,
+      true,
     );
   }
 
@@ -280,20 +323,18 @@ export function almanac({
     .map((orbit) => ({ orbit, ...comet(orbit, midnight) }))
     .filter((c) => c.magnitude < COMET_LIMIT && highest(c) > CLEAR)
     .sort((a, b) => a.magnitude - b.magnitude);
-  if (comets[0]) events.push(`Comet ${comets[0].orbit.name} may be in view`);
+  if (comets[0]) add(`Comet ${comets[0].orbit.name} may be in view`);
 
   const phase = moonPhaseAt(midnight);
   const { distance } = moonEcliptic(midnight);
   if (Math.abs(phase - 0.5) < 0.017 && !eclipses[1])
-    events.push(
-      distance < 361_000 ? "Full supermoon tonight" : "Full moon tonight",
-    );
+    add(distance < 361_000 ? "Full supermoon tonight" : "Full moon tonight");
 
   const flyby = sky.flybys
     .filter(({ at }) => isTonight(new Date(at)))
     .sort((a, b) => a.moonDistances - b.moonDistances)[0];
   if (flyby)
-    events.push(
+    add(
       `A ${flyby.metres} m asteroid passes ${
         flyby.moonDistances < 1
           ? "closer than the Moon"
@@ -312,13 +353,12 @@ export function almanac({
       }))
       .filter(({ moon, planet }) => moon.altitude > 5 && planet.altitude > 5)
       .map(({ moon, planet }) => separation(moon, planet));
-    if (Math.min(...gap) < 5)
-      events.push(`The Moon is close to ${p.name} tonight`);
+    if (Math.min(...gap) < 5) add(`The Moon is close to ${p.name} tonight`);
     if (
       ["Mars", "Jupiter", "Saturn"].includes(p.name) &&
       Math.abs(turn(180, elongation(p, midnight))) < 0.6
     )
-      events.push(`${p.name} is at its brightest, opposite the Sun`);
+      add(`${p.name} is at its brightest, opposite the Sun`);
   }
   planets.forEach((a, i) => {
     for (const b of planets.slice(i + 1))
@@ -328,7 +368,7 @@ export function almanac({
           toHorizontal(b, place, midnight),
         ) < 2.5
       )
-        events.push(`${a.name} and ${b.name} are side by side tonight`);
+        add(`${a.name} and ${b.name} are side by side tonight`);
   });
 
   const next = visibleShowers
@@ -339,7 +379,7 @@ export function almanac({
     .sort((a, b) => a.at.getTime() - b.at.getTime())[0];
   if (next) {
     const days = daysAway(next.at);
-    events.push(
+    add(
       `${next.shower.name} meteors peak ${days === 1 ? "tomorrow" : `in ${days} days`}`,
     );
   }
