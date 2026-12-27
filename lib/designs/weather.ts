@@ -26,9 +26,13 @@ export function lightUnder(light: Light, weather: Weather): Light {
       gloom,
     );
   };
-  return Object.fromEntries(
+  const under = Object.fromEntries(
     Object.entries(light).map(([part, color]) => [part, dull(color)]),
   ) as Light;
+  // Snow settles on the far hills. The near ones stay dark, behind the words.
+  if (falling === "snow")
+    under.far = mix(under.far, mix(under.low, "#e6f0ff", 0.55), 0.45);
+  return under;
 }
 
 /**
@@ -202,7 +206,7 @@ export function drawWeather({
     const isSnow = falling === "snow";
     const drop = floor + 120;
     const count = Math.round(
-      isSnow ? 110 + 230 * strength : 130 + 330 * strength,
+      isSnow ? 90 + 130 * strength : 130 + 330 * strength,
     );
     const pieces = Array.from({ length: count }, () => {
       const y = random() * drop;
@@ -212,13 +216,20 @@ export function drawWeather({
       // Fade out toward the words, so nothing falls across them.
       const fade = motion ? 1 : clamp((floor - y) / 140, 0, 1);
       if (fade === 0) return "";
-      if (isSnow)
-        return `<circle cx="${n(x)}" cy="${n(y)}" r="${n(1.8 + 5.4 * near)}" fill-opacity="${n((0.45 + 0.4 * near) * fade)}"/>`;
+      if (isSnow) {
+        // Sparse at the top, so the clock stays clear.
+        const calm = motion ? 1 : clamp(0.25 + y / (height * 0.4), 0, 1);
+        return `<circle cx="${n(x)}" cy="${n(y)}" r="${n(2.6 + 4.2 * near)}" fill-opacity="${n((0.3 + 0.28 * near) * fade * calm)}"/>`;
+      }
       const length = 20 + 46 * near;
       return `<path d="M${n(x)} ${n(y)}l${n(length * LEAN)} ${n(length)}" stroke-width="${n(1.1 + 1.3 * near)}" stroke-opacity="${n((0.16 + 0.3 * near) * fade)}"/>`;
     }).join("");
+    if (isSnow)
+      defs.push(
+        `<radialGradient id="${uid}flake"><stop offset=".2" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
+      );
     const paint = isSnow
-      ? 'fill="#fff"'
+      ? `fill="url(#${uid}flake)"`
       : `fill="none" stroke="${mix("#ffffff", light.low, 0.25)}" stroke-linecap="round"`;
     if (motion) {
       const slide = isSnow ? 0 : drop * LEAN;
