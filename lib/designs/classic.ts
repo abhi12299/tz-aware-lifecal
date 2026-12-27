@@ -1,5 +1,5 @@
 import { COLORS, COLUMNS } from "@/lib/calendar/constants";
-import { n, text } from "./svg";
+import { CAPTION, n, text, textWidth } from "./svg";
 import type { Design } from "./types";
 
 /**
@@ -38,21 +38,28 @@ export const classic: Design = {
             ? COLORS.today
             : COLORS.future;
       const today = motion && day === dayOfYear ? ` class="${uid}today"` : "";
-      return `<circle${today} cx="${n(cx)}" cy="${n(cy)}" r="${n(dot / 2)}" fill="${fill}"/>`;
+      const mark =
+        day === dayOfYear
+          ? `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(dot * 0.15)}" fill="${COLORS.background}"/>`
+          : "";
+      return `<circle${today} cx="${n(cx)}" cy="${n(cy)}" r="${n(dot / 2)}" fill="${fill}"/>${mark}`;
     }).join("");
 
-    const size = Math.round(width * 0.03);
+    const size = (CAPTION.size * width) / 1000;
     const percent = Math.round((dayOfYear / daysInYear) * 100);
+    const done = `  ·  ${percent}% done`;
+    const long =
+      daysLeft === 0
+        ? "Last day"
+        : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`;
+    // It has to fit between the phone's two buttons.
+    const isTight = textWidth(long + done, size) > width * 0.43;
     const label = text(
       [
-        { value: `${daysLeft}d left`, fill: COLORS.today },
-        { value: `  · ${percent}%`, fill: COLORS.text },
+        { value: isTight ? `${daysLeft}d left` : long, fill: COLORS.today },
+        { value: done, fill: COLORS.text },
       ],
-      {
-        x: width / 2,
-        y: pixelHeight - Math.round(padBottom * 0.45) - size * 0.293,
-        size,
-      },
+      { x: width / 2, y: pixelHeight * CAPTION.y, size },
     );
 
     const style = motion

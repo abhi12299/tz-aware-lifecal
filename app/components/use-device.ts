@@ -55,9 +55,14 @@ export function useViewer(): Viewer | null {
   }, [arrival]);
 }
 
-/** The weather where the visitor is, or null until it is known. */
-export function useForecast(viewer: Viewer | null): Forecast | null {
-  const [forecast, setForecast] = useState<Forecast | null>(null);
+/**
+ * The weather where the visitor is. Undefined until it is known, and null if it
+ * cannot be found out.
+ */
+export function useForecast(
+  viewer: Viewer | null,
+): Forecast | null | undefined {
+  const [forecast, setForecast] = useState<Forecast | null>();
   useEffect(() => {
     if (!viewer) return;
     const { latitude, longitude } = viewer.place;
@@ -68,7 +73,9 @@ export function useForecast(viewer: Viewer | null): Forecast | null {
       .then((response) => (response.ok ? response.json() : null))
       .then(setForecast)
       // The sky is drawn without weather if this fails.
-      .catch(() => {});
+      .catch(() => {
+        if (!request.signal.aborted) setForecast(null);
+      });
     return () => request.abort();
   }, [viewer]);
   return forecast;

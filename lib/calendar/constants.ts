@@ -3,7 +3,7 @@ export const COLORS = {
   past: "#E5E5EA",
   today: "#FF6B35",
   future: "#48484A",
-  text: "#8E8E93",
+  text: "#B8BBC4",
 } as const;
 
 export const COLUMNS = 15;

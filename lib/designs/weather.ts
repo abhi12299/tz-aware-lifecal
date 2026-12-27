@@ -1,11 +1,12 @@
 import type { Weather } from "@/lib/weather/forecast";
+import { behindClock } from "./clock";
 import { CLOUD_MARGIN, cloudPicture } from "./clouds";
 import type { Light } from "./landscape";
 import { channels, clamp, mix, n, seededRandom, WIDTH } from "./svg";
 
 const HOUR = 3_600_000;
 /** The most that cloud dims the Sun, Moon, planets and stars behind it. */
-const VEIL = 0.34;
+const VEIL = 0.25;
 /** How far falling rain leans, across for each unit down. */
 const LEAN = -0.16;
 
@@ -35,6 +36,30 @@ export function lightUnder(light: Light, weather: Weather): Light {
   return under;
 }
 
+/** The mist that fog, rain and snow leave in the valleys, if there is any. */
+export function mistIn(
+  { isFoggy, falling, strength }: Weather,
+  light: Light,
+  darkness: number,
+): { color: string; strength: number } | null {
+  if (!isFoggy && !falling) return null;
+  return {
+    color: mistColor(light, darkness),
+    strength: isFoggy ? 1 : 0.3 + 0.35 * strength,
+  };
+}
+
+function mistColor(light: Light, darkness: number): string {
+  return mix(
+    mix(light.low, "#dfe5ea", 0.5),
+    mix(light.middle, "#7d88a8", 0.45),
+    darkness,
+  );
+}
+
+/** A part of the drawing that nothing may fall across. */
+export type Box = [left: number, top: number, right: number, bottom: number];
+
 /**
  * Everything the weather puts in the picture, in three layers. `behind` goes
  * behind the Sun, Moon, planets and stars, so that weather never hides them.
@@ -48,6 +73,7 @@ export function drawWeather({
   height,
   floor,
   source,
+  keepClear,
   now,
   motion,
   uid,
@@ -61,6 +87,8 @@ export function drawWeather({
   floor: number;
   /** The Sun or Moon, whichever lights the clouds. */
   source: { x: number; y: number; color: string };
+  /** Names, the Moon and the planets, which rain and snow go round. */
+  keepClear: Box[];
   now: Date;
   motion: boolean;
   uid: string;
@@ -140,17 +168,14 @@ export function drawWeather({
     defs.push(
       `<radialGradient id="${uid}flash"><stop offset="0" stop-color="#e6ebff" stop-opacity=".62"/><stop offset=".4" stop-color="#aab8f0" stop-opacity=".22"/><stop offset="1" stop-color="#aab8f0" stop-opacity="0"/></radialGradient>`,
     );
-    const strokes = [
-      [path, 30, 0.07],
-      [path, 17, 0.12],
-      [path, 8, 0.3],
-      [forks.join(""), 7, 0.18],
-      [forks.join(""), 1.8, 0.85],
-      [path, 3.2, 1],
-    ].map(
-      ([d, width, opacity], i) =>
-        `<path d="${d}" stroke="${i < 4 ? "#b4c2ff" : "#fff"}" stroke-width="${width}" stroke-opacity="${opacity}"/>`,
+    defs.push(
+      `<filter id="${uid}soft" filterUnits="userSpaceOnUse" x="${n(x - 420)}" y="${n(top - 60)}" width="840" height="${n(height * 0.31 + 120)}"><feGaussianBlur stdDeviation="4"/></filter>`,
     );
+    const strokes = [
+      `<path d="${path}" stroke="#b4c2ff" stroke-width="13" stroke-opacity=".5" filter="url(#${uid}soft)"/>`,
+      `<path d="${forks.join("")}" stroke="#dfe6ff" stroke-width="1.3" stroke-opacity=".8"/>`,
+      `<path d="${path}" stroke="#fff" stroke-width="2.6"/>`,
+    ];
     behind.push(
       `<g class="${uid}bolt"><ellipse cx="${n(x)}" cy="${n(top + 40)}" rx="430" ry="330" fill="url(#${uid}flash)"/><g fill="none" stroke-linejoin="round" stroke-linecap="round">${strokes.join("")}</g></g>`,
     );
@@ -162,15 +187,12 @@ export function drawWeather({
 
   if (isFoggy || falling) {
     // Mist gathers over the hills: thick in fog, a haze behind rain or snow.
-    const color = mix(
-      mix(light.low, "#dfe5ea", 0.5),
-      mix(light.middle, "#7d88a8", 0.45),
-      darkness,
-    );
-    // Over the sky it stays thin, for the same reason.
+    const color = mistColor(light, darkness);
+    // Over the sky it stays thin, for the same reason. The valleys hold the
+    // rest of it, between the hills.
     const stops = isFoggy
-      ? [0.05, 0.1, 0.24, 0.82, 0]
-      : [0, 0.04, 0.08 + 0.12 * strength, 0.14 + 0.22 * strength, 0];
+      ? [0.05, 0.1, 0.22, 0.2, 0]
+      : [0, 0.04, 0.06 + 0.08 * strength, 0.06 + 0.1 * strength, 0];
     const at = [0, 0.45, 0.8, 0.91, 1];
     // Darker toward the top, or the white clock would be lost in it.
     const high = mix(color, mix("#5d6a76", "#1c2338", darkness), 0.92);
@@ -213,24 +235,42 @@ export function drawWeather({
       const x = random() * (WIDTH + 260) - y * LEAN * 0.5 - 130;
       // Few are close by: those are longer, wider and easier to see.
       const near = random() ** 1.7;
+      const length = 18 + 30 * near;
       // Fade out toward the words, so nothing falls across them.
       const fade = motion ? 1 : clamp((floor - y) / 140, 0, 1);
       if (fade === 0) return "";
+      if (
+        !motion &&
+        keepClear.some(
+          ([left, top, right, bottom]) =>
+            x > left &&
+            x + length * LEAN < right &&
+            y + (isSnow ? 7 : length) > top &&
+            y - 7 < bottom,
+        )
+      )
+        return "";
+      // The clock is up there, and has to be read through it.
+      const seen = motion ? 1 : fade * (1 - 0.75 * behindClock(x, y, height));
       if (isSnow) {
         // Sparse at the top, so the clock stays clear.
         const calm = motion ? 1 : clamp(0.25 + y / (height * 0.4), 0, 1);
-        return `<circle cx="${n(x)}" cy="${n(y)}" r="${n(2.6 + 4.2 * near)}" fill-opacity="${n((0.3 + 0.28 * near) * fade * calm)}"/>`;
+        return `<circle cx="${n(x)}" cy="${n(y)}" r="${n(2.6 + 4.2 * near)}" fill-opacity="${n((0.3 + 0.28 * near) * seen * calm)}"/>`;
       }
-      const length = 20 + 46 * near;
-      return `<path d="M${n(x)} ${n(y)}l${n(length * LEAN)} ${n(length)}" stroke-width="${n(1.1 + 1.3 * near)}" stroke-opacity="${n((0.16 + 0.3 * near) * fade)}"/>`;
+      return `<path d="M${n(x)} ${n(y)}l${n(length * LEAN)} ${n(length)}" stroke-width="${n(1.2 + 0.9 * near)}" stroke-opacity="${n((0.24 + 0.3 * near) * seen)}"/>`;
     }).join("");
     if (isSnow)
       defs.push(
         `<radialGradient id="${uid}flake"><stop offset=".2" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
       );
+    // Each streak fades in from its upper end.
+    else
+      defs.push(
+        `<linearGradient id="${uid}streak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="${mix("#ffffff", light.low, 0.25)}"/></linearGradient>`,
+      );
     const paint = isSnow
       ? `fill="url(#${uid}flake)"`
-      : `fill="none" stroke="${mix("#ffffff", light.low, 0.25)}" stroke-linecap="round"`;
+      : `fill="none" stroke="url(#${uid}streak)" stroke-linecap="round"`;
     if (motion) {
       const slide = isSnow ? 0 : drop * LEAN;
       defs.push(

@@ -9,10 +9,12 @@ A timezone-aware year progress calendar that generates dynamic iPhone wallpapers
 | `live` | Live sky | The real sky at your place and hour: Sun, Moon, planets, stars, meteors, eclipses and weather |
 | `countdown` | Countdown | The days left as a giant number that fills up, in new colours each month |
 | `horizon` | Long day | The year as one day: sunrise on 1 January, sunset on 31 December |
-| `moon` | Moonlight | Tonight's real moon, ringed by a ray for each night of the year |
+| `moon` | Moonlight | The Moon as it looks now, ringed by a ray for each night of the year |
 | `classic` | Dots | The original grid, one dot per day |
 
 Each design is one function in `lib/designs` that returns an SVG. The website plays it with its animation. The API turns the same drawing into a PNG, because a wallpaper set by a Shortcuts automation is a still picture: iOS does not take SVG or GIF wallpapers, and Live Photos have to be set by hand.
+
+[DESIGN.md](DESIGN.md) says how the wallpapers and the website should look, with the sizes, colours and safe areas to keep to.
 
 ## How it works
 

@@ -1,4 +1,4 @@
-import { colorAt, mix, n, seededRandom, WIDTH } from "./svg";
+import { clamp, colorAt, mix, n, seededRandom, WIDTH } from "./svg";
 
 type Stops = [number, string][];
 type LightPart = "high" | "middle" | "low" | "sun" | "far" | "near";
@@ -83,6 +83,16 @@ export function lightAt(position: number): Light {
   ) as Light;
 }
 
+/** One light on its way to another. */
+export function mixLight(from: Light, to: Light, share: number): Light {
+  return Object.fromEntries(
+    (Object.keys(LIGHT) as LightPart[]).map((part) => [
+      part,
+      mix(from[part], to[part], share),
+    ]),
+  ) as Light;
+}
+
 /** Where the farthest ridge sits, as a share of the height. */
 const FARTHEST = 0.63;
 
@@ -114,9 +124,15 @@ function ridgeLine(
   });
 }
 
+/** Mist lying in the valleys: after which ridge, where, and how thick. */
+const BANKS = [
+  { ridge: 1, middle: 0.645, reach: 0.05, share: 0.45 },
+  { ridge: 3, middle: 0.68, reach: 0.04, share: 0.35 },
+];
+
 /**
- * Twelve ridges, one a month. Months gone by are land and months to come are
- * only outlines, so the view fills in as the year does.
+ * Ridges of hills, one for each month so far, so that the view fills in as the
+ * year does. Ask for month 12 to have them all.
  */
 export function landscape({
   height,
@@ -125,6 +141,7 @@ export function landscape({
   motion,
   uid,
   relief = () => 1,
+  mist = null,
 }: {
   height: number;
   month: number;
@@ -133,40 +150,60 @@ export function landscape({
   uid: string;
   /** Scales how rugged each ridge is. */
   relief?: (index: number) => number;
+  /** Fills the valleys. A strength of 1 is thick fog. */
+  mist?: { color: string; strength: number } | null;
 }): {
   defs: string;
   ridges: string;
   style: string;
-  /** Where the land meets the sky at x. */
-  skyline: (x: number) => number;
+  /** The highest the land reaches between two places across. */
+  skyline: (from: number, to?: number) => number;
 } {
   const colorOf = (index: number) =>
     mix(light.far, light.near, (index / 11) ** 0.8);
   const lines = Array.from({ length: 12 }, (_, i) =>
     ridgeLine(i, height, relief(i)),
   );
+  const bankAfter = (index: number) =>
+    BANKS.filter(({ ridge }) => mist && ridge === Math.min(index, month - 1))
+      .map(
+        ({ middle, reach, ridge }) =>
+          `<rect y="${n((middle - reach) * height)}" width="${WIDTH}" height="${n(2 * reach * height)}" fill="url(#${uid}bank${ridge})"/>`,
+      )
+      .join("");
   const ridges = lines
+    .slice(0, month)
     .map((points, i) => {
       const line = `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}V${n(height + 200)}H-40Z`;
       const fill = i === month - 1 ? `url(#${uid}front)` : colorOf(i);
-      const shape =
-        i < month
-          ? `<path d="${line}" fill="${fill}"/>`
-          : `<path d="${line}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="2"/>`;
+      const shape = `<path d="${line}" fill="${fill}"/>${bankAfter(i)}`;
       return motion
         ? `<g class="${uid}ridge" style="animation-delay:${i * 70}ms">${shape}</g>`
         : shape;
     })
     .join("");
+  const banks = mist
+    ? BANKS.map(({ ridge, share }) => {
+        const stop = (offset: number, amount: number) =>
+          `<stop offset="${offset}" stop-color="${mist.color}" stop-opacity="${n(share * amount * mist.strength)}"/>`;
+        return `<linearGradient id="${uid}bank${ridge}" x1="0" y1="0" x2="0" y2="1">${stop(0, 0)}${stop(0.25, 0.4)}${stop(0.5, 1)}${stop(0.75, 0.55)}${stop(1, 0)}</linearGradient>`;
+      }).join("")
+    : "";
   const frontTop = FARTHEST - 0.03 + 0.262 * ((month - 1) / 11) ** 0.92;
 
   return {
     defs: `<linearGradient id="${uid}sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="${light.high}"/><stop offset=".42" stop-color="${light.middle}"/><stop offset=".66" stop-color="${light.low}"/></linearGradient>
-<linearGradient id="${uid}front" gradientUnits="userSpaceOnUse" x1="0" y1="${n(frontTop * height)}" x2="0" y2="${n(height * 0.92)}"><stop offset="0" stop-color="${colorOf(month - 1)}"/><stop offset="1" stop-color="${light.near}"/></linearGradient>`,
+<linearGradient id="${uid}front" gradientUnits="userSpaceOnUse" x1="0" y1="${n(frontTop * height)}" x2="0" y2="${n(height * 0.92)}"><stop offset="0" stop-color="${colorOf(month - 1)}"/><stop offset="1" stop-color="${light.near}"/></linearGradient>${banks}`,
     ridges,
-    skyline: (x) => {
-      const at = Math.round(((x + 40) / (WIDTH + 80)) * 100);
-      return Math.min(...lines.slice(0, month).map((line) => line[at][1]));
+    skyline: (from, to = from) => {
+      const index = (x: number) =>
+        clamp(((x + 40) / (WIDTH + 80)) * 100, 0, 100);
+      const [first, last] = [Math.floor(index(from)), Math.ceil(index(to))];
+      return Math.min(
+        ...lines
+          .slice(0, month)
+          .flatMap((line) => line.slice(first, last + 1).map(([, y]) => y)),
+      );
     },
     style: `.${uid}ridge{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes ${uid}rise{from{transform:translateY(${n(height * 0.09)}px);opacity:0}}`,

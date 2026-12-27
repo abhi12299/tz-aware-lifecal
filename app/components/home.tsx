@@ -1,18 +1,21 @@
 "use client";
 
-import { ArrowRight, Pause, Play } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Maximize2, Pause, Play, RotateCcw } from "lucide-react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import type { SkyData } from "@/lib/astronomy/feeds";
 import {
   dateFromDayOfYear,
   daysInYear,
   formatClock,
+  momentInTimezone,
   yearProgress,
 } from "@/lib/calendar/date";
 import { DESIGNS, type DesignId } from "@/lib/designs";
+import { weatherAt } from "@/lib/weather/forecast";
 import { DesignPicker } from "./design-picker";
 import { InstallationModal } from "./installation-modal";
 import { Phone } from "./phone";
+import { Sheet } from "./sheet";
 import { useForecast, usePrefersReducedMotion, useViewer } from "./use-device";
 import { Wallpaper } from "./wallpaper";
 
@@ -20,15 +23,84 @@ import { Wallpaper } from "./wallpaper";
 const PLAY_SECONDS = 16;
 const DAY_MINUTES = 24 * 60;
 
+const STEPS = [
+  {
+    title: "Pick a design",
+    text: "Your iPhone reports its own screen size, so the wallpaper is drawn at the exact native resolution. No stretching, no cropping.",
+  },
+  {
+    title: "Add the Shortcut",
+    text: "Download it, choose the wallpaper it should update, and switch on its automation. The rest is already filled in.",
+  },
+  {
+    title: "Choose when it updates",
+    text: "Your wallpaper is a still picture. The Shortcut draws it again every morning, or at each hour you choose with Live sky.",
+  },
+];
+
+/** One of the two sliders, with what it is set to beside its name. */
+function Slider({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  text,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  text: string;
+  onChange: (value: number) => void;
+}) {
+  const share = (value - min) / (max - min);
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-4 text-base leading-[22px]">
+        <label htmlFor={id} className="text-soft">
+          {label}
+        </label>
+        <span aria-hidden="true" className="font-medium tabular-nums">
+          {text}
+        </span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={text}
+        onChange={(event) => onChange(event.target.valueAsNumber)}
+        className="range"
+        // The white part of the line ends under the middle of the thumb.
+        style={
+          {
+            "--at": `calc(10px + ${share} * (100% - 20px))`,
+          } as CSSProperties
+        }
+      />
+    </div>
+  );
+}
+
 export function Home({ sky }: { sky: SkyData }) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [isLarge, setIsLarge] = useState(false);
   const [design, setDesign] = useState<DesignId>("live");
   const [chosenDay, setChosenDay] = useState<number | null>(null);
   const [chosenMinutes, setChosenMinutes] = useState<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const viewer = useViewer();
-  const forecast = useForecast(viewer);
+  const found = useForecast(viewer);
+  const forecast = found ?? null;
   const reducedMotion = usePrefersReducedMotion();
 
   // Hold still while a slider moves, then play once it comes to rest.
@@ -76,74 +148,105 @@ export function Home({ sky }: { sky: SkyData }) {
   const isMoved =
     chosenDay !== null || (isLive && chosenMinutes !== null && !isPlaying);
 
+  const { name, description } = DESIGNS[design];
+  const clock = shown ? formatClock(shown.minutes) : "";
+  const date = shown
+    ? new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(Date.UTC(shown.date.year, shown.date.month - 1, shown.date.day))
+    : "";
+  const hasWeather =
+    shown &&
+    forecast &&
+    weatherAt(
+      forecast,
+      momentInTimezone(shown.date, shown.minutes, shown.timezone),
+      shown.timezone,
+    );
+
   const chooseDesign = (next: DesignId) => {
     setIsPlaying(false);
     setDesign(next);
   };
+  const phone = (
+    <Phone
+      date={shown?.date ?? null}
+      time={isLive && shown ? clock : "9:41 am"}
+      description={`Preview of the ${name} wallpaper on ${date}${isLive ? ` at ${clock}` : ""}`}
+    >
+      {shown && (
+        <Wallpaper
+          key={design}
+          design={design}
+          viewer={shown}
+          sky={sky}
+          forecast={forecast}
+          motion={!reducedMotion && !isScrubbing && !isPlaying}
+        />
+      )}
+    </Phone>
+  );
 
   return (
-    <div className="min-h-screen bg-[#08080a] text-white">
-      {/* Subtle radial gradient behind the hero */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-[radial-gradient(ellipse_at_center,rgba(255,107,53,0.04)_0%,transparent_70%)]" />
-      </div>
-
-      {/* Nav */}
-      <nav className="relative z-10 flex items-center justify-between px-6 sm:px-10 py-6 max-w-5xl mx-auto">
+    <div className="mx-auto min-h-screen max-w-[1064px] px-4 min-[760px]:px-6 min-[900px]:px-8">
+      <nav className="flex h-14 items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-[#FF6B35]" />
-          <span className="text-sm font-medium tracking-tight text-white/90">
-            lifecal
-          </span>
+          <span className="size-2.5 rounded-full bg-ember" />
+          <span className="text-base font-medium tracking-tight">lifecal</span>
         </div>
         <a
           href="https://github.com/abhi12299/tz-aware-lifecal"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs text-white/30 hover:text-white/60 transition-colors"
+          className="flex min-h-11 items-center text-sm text-quiet transition-colors hover:text-ink"
         >
           GitHub
         </a>
       </nav>
 
-      {/* Hero */}
-      <main className="relative z-10 max-w-5xl mx-auto px-6 sm:px-10">
-        <div className="grid items-center gap-x-20 gap-y-12 pt-10 pb-24 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="max-w-xl lg:self-end">
-            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold tracking-tight leading-[1.1] text-white">
-              See your year
-              <br />
-              <span className="text-white/40">fade into view.</span>
+      <main>
+        <div className="stage pt-4 pb-14 min-[760px]:pt-8 min-[760px]:pb-20">
+          <div className="intro">
+            <h1 className="text-[30px] leading-[34px] font-semibold tracking-[-0.03em] text-balance min-[360px]:text-[34px] min-[360px]:leading-[38px] min-[900px]:text-[52px] min-[900px]:leading-14">
+              The sky or the year on your Lock Screen
             </h1>
-            <p className="mt-6 text-base sm:text-lg text-[#999] leading-relaxed max-w-md">
-              A lock screen that redraws itself every morning, so you can tell
-              how much of the year is left at a glance.
+            <p className="mt-3 max-w-md text-base leading-6 text-soft min-[900px]:text-lg min-[900px]:leading-[27px]">
+              Choose an iPhone wallpaper. A Shortcut updates it daily, or at the
+              hours you choose for Live sky.
             </p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1">
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="min-h-12 rounded-[10px] bg-ink px-6 text-base font-medium text-[#101116] transition-[background-color,transform] duration-150 ease-out hover:bg-white active:scale-[0.97]"
+              >
+                Set up wallpaper
+              </button>
+              <a
+                href="#how-it-works"
+                className="flex min-h-11 items-center text-base text-soft underline decoration-edge underline-offset-4 transition-colors hover:text-ink"
+              >
+                How it works
+              </a>
+            </div>
           </div>
 
-          <div className="mx-auto w-full max-w-[240px] sm:max-w-[320px] lg:row-span-2">
-            <Phone
-              date={shown?.date ?? null}
-              time={isLive && shown ? formatClock(shown.minutes) : "9:41 am"}
+          <div className="phone">
+            {phone}
+            <button
+              type="button"
+              onClick={() => setIsLarge(true)}
+              className="mx-auto mt-1 flex min-h-11 items-center gap-2 text-sm text-soft min-[760px]:hidden"
             >
-              {shown && (
-                <Wallpaper
-                  key={design}
-                  design={design}
-                  viewer={shown}
-                  sky={sky}
-                  forecast={forecast}
-                  motion={!reducedMotion && !isScrubbing && !isPlaying}
-                />
-              )}
-            </Phone>
-            <p className="mt-5 text-center text-[13px] leading-relaxed text-[#888]">
-              The motion plays here. On your phone it is a still picture, drawn
-              again {isLive ? "each time your shortcut runs" : "each day"}.
-            </p>
+              <Maximize2 className="size-3.5" />
+              View full size
+            </button>
           </div>
 
-          <div className="max-w-xl lg:self-start">
+          <div className="picker">
             <DesignPicker
               selected={design}
               onSelect={chooseDesign}
@@ -151,173 +254,139 @@ export function Home({ sky }: { sky: SkyData }) {
               sky={sky}
               forecast={forecast}
             />
-            <p className="mt-6 min-h-12 text-sm leading-relaxed text-[#999]">
-              {DESIGNS[design].description}
-            </p>
+          </div>
 
-            {isLive && (
-              <div className="mt-6">
-                <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="time" className="font-medium text-white">
-                    Time of day
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setIsPlaying(!isPlaying)}
-                    className="flex min-h-8 items-center gap-2 text-white transition-transform duration-150 ease-out active:scale-[0.97]"
-                  >
-                    {isPlaying ? (
-                      <Pause className="size-3.5 fill-current" />
-                    ) : (
-                      <Play className="size-3.5 fill-current" />
-                    )}
-                    {isPlaying ? "Pause" : "Play the day"}
-                  </button>
+          <div className="controls max-w-xl">
+            <p className="text-base leading-6 text-soft">{description}</p>
+
+            <section aria-labelledby="preview" className="mt-5">
+              <div className="flex min-h-11 items-center justify-between gap-4">
+                <h2 id="preview" className="text-[17px] leading-6 font-medium">
+                  Preview
+                </h2>
+                <div className="flex gap-5 text-base">
+                  {isMoved && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChosenDay(null);
+                        setChosenMinutes(null);
+                      }}
+                      className="flex min-h-11 items-center gap-2 text-soft transition-colors hover:text-ink"
+                    >
+                      <RotateCcw className="size-3.5" />
+                      {isLive ? "Now" : "Today"}
+                    </button>
+                  )}
+                  {isLive && (
+                    <button
+                      type="button"
+                      onClick={() => setIsPlaying(!isPlaying)}
+                      className="flex min-h-11 items-center gap-2 transition-transform duration-150 ease-out active:scale-[0.97]"
+                    >
+                      {isPlaying ? (
+                        <Pause className="size-3.5 fill-current" />
+                      ) : (
+                        <Play className="size-3.5 fill-current" />
+                      )}
+                      {isPlaying ? "Pause" : "Play the day"}
+                    </button>
+                  )}
                 </div>
-                <input
+              </div>
+              {isLive && (
+                <Slider
                   id="time"
-                  type="range"
+                  label="Time"
                   min={0}
                   max={DAY_MINUTES - 5}
                   step={5}
                   value={shown?.minutes ?? 0}
-                  aria-valuetext={
-                    shown ? formatClock(shown.minutes) : undefined
-                  }
-                  onChange={(event) => {
+                  text={clock}
+                  onChange={(minutes) => {
                     setIsPlaying(false);
                     setIsScrubbing(true);
-                    setChosenMinutes(event.target.valueAsNumber);
+                    setChosenMinutes(minutes);
                   }}
-                  className="mt-2 h-6 w-full cursor-pointer accent-white scheme-dark"
                 />
-              </div>
-            )}
-
-            <div className="mt-6 flex items-center justify-between text-sm">
-              <label htmlFor="day" className="font-medium text-white">
-                {isLive ? "Day of the year" : "See it on another day"}
-              </label>
-              {isMoved && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChosenDay(null);
-                    setChosenMinutes(null);
-                  }}
-                  className="text-[#999] transition-colors hover:text-white"
-                >
-                  Back to {isLive ? "now" : "today"}
-                </button>
               )}
-            </div>
-            <input
-              id="day"
-              type="range"
-              min={1}
-              max={viewer ? daysInYear(viewer.date.year) : 365}
-              value={shown ? yearProgress(shown.date).dayOfYear : 1}
-              aria-valuetext={
-                shown
-                  ? `${shown.date.day}/${shown.date.month}/${shown.date.year}`
-                  : undefined
-              }
-              onChange={(event) => {
-                setIsPlaying(false);
-                setIsScrubbing(true);
-                setChosenDay(event.target.valueAsNumber);
-              }}
-              className="mt-2 h-6 w-full cursor-pointer accent-white scheme-dark"
-            />
-
-            <div className="flex flex-col sm:flex-row items-start gap-3 mt-8">
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="group flex items-center gap-2.5 px-6 py-3 bg-white text-black text-sm font-medium rounded-lg hover:bg-white/90 transition-[background-color,transform] duration-150 ease-out active:scale-[0.97]"
-              >
-                Set up wallpaper
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-              <a
-                href="#how-it-works"
-                className="flex items-center px-6 py-3 text-sm text-white/40 hover:text-white/60 transition-colors"
-              >
-                How it works
-              </a>
-            </div>
+              <Slider
+                id="day"
+                label="Date"
+                min={1}
+                max={viewer ? daysInYear(viewer.date.year) : 365}
+                value={shown ? yearProgress(shown.date).dayOfYear : 1}
+                text={date}
+                onChange={(day) => {
+                  setIsPlaying(false);
+                  setIsScrubbing(true);
+                  setChosenDay(day);
+                }}
+              />
+              <p className="mt-1 text-sm leading-5 text-quiet">
+                {isLive
+                  ? "These only change the preview, which uses your time zone. On your iPhone, the Shortcut uses your location if you allow it."
+                  : "This only changes the preview."}
+                {isLive &&
+                  found !== undefined &&
+                  !hasWeather &&
+                  (found
+                    ? " There is no forecast for this moment, so the weather is left out."
+                    : " Weather is unavailable for this preview.")}
+              </p>
+            </section>
           </div>
         </div>
 
-        {/* How it works */}
-        <section id="how-it-works" className="py-20 border-t border-white/5">
-          <h2 className="text-xs font-semibold text-[#888] uppercase tracking-widest mb-12">
+        <section
+          id="how-it-works"
+          className="border-t border-line py-14 min-[760px]:py-16"
+        >
+          <h2 className="text-[22px] leading-7 font-semibold tracking-tight">
             How it works
           </h2>
-
-          <div className="grid sm:grid-cols-3 gap-10">
-            <div>
-              <div className="w-8 h-8 flex items-center justify-center text-sm font-bold text-[#FF6B35] border border-[#FF6B35]/20 rounded mb-4">
-                1
-              </div>
-              <h3 className="text-sm font-medium text-white mb-2">
-                Pick a design
-              </h3>
-              <p className="text-sm text-[#888] leading-relaxed">
-                Your iPhone reports its own screen size, so the wallpaper is
-                drawn at the exact native resolution. No stretching, no
-                cropping.
-              </p>
-            </div>
-
-            <div>
-              <div className="w-8 h-8 flex items-center justify-center text-sm font-bold text-[#FF6B35] border border-[#FF6B35]/20 rounded mb-4">
-                2
-              </div>
-              <h3 className="text-sm font-medium text-white mb-2">
-                Add the shortcut
-              </h3>
-              <p className="text-sm text-[#888] leading-relaxed">
-                Download it, choose the wallpaper it should update, and switch
-                on its automation. The rest is already filled in.
-              </p>
-            </div>
-
-            <div>
-              <div className="w-8 h-8 flex items-center justify-center text-sm font-bold text-[#FF6B35] border border-[#FF6B35]/20 rounded mb-4">
-                3
-              </div>
-              <h3 className="text-sm font-medium text-white mb-2">
-                Watch the year move
-              </h3>
-              <p className="text-sm text-[#888] leading-relaxed">
-                Your wallpaper is drawn again every morning, or at each hour you
-                choose with Live sky.
-              </p>
-            </div>
-          </div>
+          <ol className="mt-6 grid gap-6 min-[760px]:grid-cols-3 min-[760px]:gap-10">
+            {STEPS.map(({ title, text }, i) => (
+              <li key={title} className="flex gap-4 min-[760px]:block">
+                <span
+                  aria-hidden="true"
+                  className="text-[17px] leading-6 font-semibold text-ember tabular-nums"
+                >
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-[17px] leading-6 font-medium min-[760px]:mt-2">
+                    {title}
+                  </h3>
+                  <p className="mt-1 text-base leading-6 text-soft">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
-
-        {/* Footer */}
-        <footer className="py-10 border-t border-white/5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-[#FF6B35]" />
-            <span className="text-xs text-white/40">lifecal</span>
-          </div>
-          <p className="text-xs text-white/30">
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-white/60 transition-colors"
-            >
-              Weather data by Open-Meteo.com
-            </a>
-            . Privacy-first. No tracking.
-          </p>
-        </footer>
       </main>
 
+      <footer className="flex flex-col gap-3 border-t border-line py-8 text-sm leading-5 text-quiet sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <span className="size-2 rounded-full bg-ember" />
+          lifecal
+        </div>
+        <p>
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-edge underline-offset-4 transition-colors hover:text-ink"
+          >
+            Weather data by Open-Meteo.com
+          </a>
+          . Privacy-first. No tracking.
+        </p>
+      </footer>
+
+      <Sheet open={isLarge} title={name} onClose={() => setIsLarge(false)}>
+        <div className="mx-auto max-w-[360px]">{phone}</div>
+      </Sheet>
       <InstallationModal
         open={modalOpen}
         design={design}
