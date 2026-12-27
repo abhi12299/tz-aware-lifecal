@@ -1,5 +1,6 @@
 import type { SkyData } from "@/lib/astronomy/feeds";
 import type { CalendarDate, YearProgress } from "@/lib/calendar/date";
+import type { Forecast } from "@/lib/weather/forecast";
 
 export interface DesignContext extends CalendarDate, YearProgress {
   /** Drawing height. Every design draws on a canvas 1000 units wide. */
@@ -14,6 +15,8 @@ export interface DesignContext extends CalendarDate, YearProgress {
   timezone: string;
   /** Stars, meteor showers, comets and asteroids. */
   sky: SkyData;
+  /** The weather around now, when it is known. */
+  forecast?: Forecast | null;
   /** Adds the animation. Off for the PNG, which can only hold one frame. */
   motion: boolean;
   /**

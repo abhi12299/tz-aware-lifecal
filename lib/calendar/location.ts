@@ -91,7 +91,10 @@ function readDegrees(value: string | null, limit: number): number | null {
     : null;
 }
 
-function readPlace(latitude: string | null, longitude: string | null) {
+export function readPlace(
+  latitude: string | null,
+  longitude: string | null,
+): Place | null {
   const place = {
     latitude: readDegrees(latitude, 90),
     longitude: readDegrees(longitude, 180),

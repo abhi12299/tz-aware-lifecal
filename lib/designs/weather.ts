@@ -1,0 +1,245 @@
+import type { Weather } from "@/lib/weather/forecast";
+import { CLOUD_MARGIN, cloudPicture } from "./clouds";
+import type { Light } from "./landscape";
+import { channels, clamp, mix, n, seededRandom, WIDTH } from "./svg";
+
+const HOUR = 3_600_000;
+/** The most that cloud dims the Sun, Moon, planets and stars behind it. */
+const VEIL = 0.34;
+/** How far falling rain leans, across for each unit down. */
+const LEAN = -0.16;
+
+/** Daylight through cloud: greyer, and darker under a storm. */
+export function lightUnder(light: Light, weather: Weather): Light {
+  const { cover, falling, strength } = weather;
+  const grey = 0.72 * cover ** 1.6;
+  const gloom =
+    falling === "storm" ? 0.34 : falling === "rain" ? 0.2 * strength : 0;
+  const dull = (color: string) => {
+    const [r, g, b] = channels(color);
+    const level = Math.round(0.3 * r + 0.59 * g + 0.11 * b)
+      .toString(16)
+      .padStart(2, "0");
+    return mix(
+      mix(color, `#${level}${level}${level}`, grey * 0.8),
+      "#1c2433",
+      gloom,
+    );
+  };
+  return Object.fromEntries(
+    Object.entries(light).map(([part, color]) => [part, dull(color)]),
+  ) as Light;
+}
+
+/**
+ * Everything the weather puts in the picture, in three layers. `behind` goes
+ * behind the Sun, Moon, planets and stars, so that weather never hides them.
+ * `veil` is a thin wash of the same cloud to go over them, and `front` goes in
+ * front of the hills, down to where the words begin.
+ */
+export function drawWeather({
+  weather,
+  light,
+  darkness,
+  height,
+  floor,
+  source,
+  now,
+  motion,
+  uid,
+}: {
+  weather: Weather;
+  light: Light;
+  /** 0 by day, 1 at night. */
+  darkness: number;
+  height: number;
+  /** Where the words begin. */
+  floor: number;
+  /** The Sun or Moon, whichever lights the clouds. */
+  source: { x: number; y: number; color: string };
+  now: Date;
+  motion: boolean;
+  uid: string;
+}): {
+  defs: string;
+  style: string;
+  behind: string;
+  veil: string;
+  front: string;
+} {
+  const { cover, falling, strength, isFoggy } = weather;
+  const isStorm = falling === "storm";
+  const random = seededRandom(Math.floor(now.getTime() / HOUR));
+  const defs: string[] = [];
+  const style: string[] = [];
+  const behind: string[] = [];
+  const front: string[] = [];
+  let veil = "";
+
+  if (cover > 0.06) {
+    const lit = mix(
+      mix(light.low, "#f1f5fa", 0.5),
+      mix(light.middle, "#8f9bc0", 0.4),
+      darkness,
+    );
+    const {
+      width,
+      height: tall,
+      link,
+    } = cloudPicture({
+      horizon: height * 0.68,
+      cover,
+      now,
+      lit: isStorm ? mix(lit, "#39435a", 0.5) : lit,
+      shade: mix(
+        mix(light.middle, "#46546a", isStorm ? 0.8 : 0.5),
+        mix(light.high, "#141a30", 0.5),
+        darkness,
+      ),
+      glow: source.color,
+      source,
+      density: isStorm ? 0.96 : 0.88,
+    });
+    behind.push(
+      `<image id="${uid}clouds" class="${uid}clouds" x="${-CLOUD_MARGIN}" y="0" width="${width}" height="${tall}" preserveAspectRatio="none" href="${link}"/>`,
+    );
+    // Laid over itself, cloud looks no different. Only what is between shows it.
+    if (!isFoggy)
+      veil = `<use href="#${uid}clouds" opacity="${n(VEIL * cover)}"/>`;
+    if (motion)
+      style.push(
+        `.${uid}clouds{animation:${uid}drift 50s ease-in-out infinite alternate}@keyframes ${uid}drift{from{transform:translateX(-90px)}to{transform:translateX(90px)}}`,
+      );
+  }
+
+  if (isStorm) {
+    // One bolt, from the cloud down to the hills, with thinner forks off it.
+    const forks: string[] = [];
+    const bolt = (x: number, y: number, end: number, step: number): string => {
+      let [atX, atY] = [x, y];
+      let path = `M${n(x)} ${n(y)}`;
+      let slant = 0;
+      while (atY < end) {
+        slant = slant * 0.6 + (random() - 0.5) * 0.9;
+        atX += (slant + (random() - 0.5) * 0.9) * step;
+        atY += step * (0.4 + random() * 0.8);
+        path += `L${n(atX)} ${n(atY)}`;
+        if (step > 20 && random() < 0.17)
+          forks.push(bolt(atX, atY, atY + 70 + random() * 170, step * 0.6));
+      }
+      return path;
+    };
+    // On the other side from the Sun or Moon, to stay clear of it.
+    const x = (source.x > 500 ? 180 : 620) + random() * 200;
+    const top = height * 0.33;
+    const path = bolt(x, top, height * 0.64, 27);
+    defs.push(
+      `<radialGradient id="${uid}flash"><stop offset="0" stop-color="#e6ebff" stop-opacity=".62"/><stop offset=".4" stop-color="#aab8f0" stop-opacity=".22"/><stop offset="1" stop-color="#aab8f0" stop-opacity="0"/></radialGradient>`,
+    );
+    const strokes = [
+      [path, 30, 0.07],
+      [path, 17, 0.12],
+      [path, 8, 0.3],
+      [forks.join(""), 7, 0.18],
+      [forks.join(""), 1.8, 0.85],
+      [path, 3.2, 1],
+    ].map(
+      ([d, width, opacity], i) =>
+        `<path d="${d}" stroke="${i < 4 ? "#b4c2ff" : "#fff"}" stroke-width="${width}" stroke-opacity="${opacity}"/>`,
+    );
+    behind.push(
+      `<g class="${uid}bolt"><ellipse cx="${n(x)}" cy="${n(top + 40)}" rx="430" ry="330" fill="url(#${uid}flash)"/><g fill="none" stroke-linejoin="round" stroke-linecap="round">${strokes.join("")}</g></g>`,
+    );
+    if (motion)
+      style.push(
+        `.${uid}bolt{animation:${uid}bolt 7s linear infinite}@keyframes ${uid}bolt{0%,4%{opacity:1}6%{opacity:.2}8%{opacity:.9}16%,97%{opacity:0}100%{opacity:1}}`,
+      );
+  }
+
+  if (isFoggy || falling) {
+    // Mist gathers over the hills: thick in fog, a haze behind rain or snow.
+    const color = mix(
+      mix(light.low, "#dfe5ea", 0.5),
+      mix(light.middle, "#7d88a8", 0.45),
+      darkness,
+    );
+    // Over the sky it stays thin, for the same reason.
+    const stops = isFoggy
+      ? [0.05, 0.1, 0.24, 0.82, 0]
+      : [0, 0.04, 0.08 + 0.12 * strength, 0.14 + 0.22 * strength, 0];
+    const at = [0, 0.45, 0.8, 0.91, 1];
+    // Darker toward the top, or the white clock would be lost in it.
+    const high = mix(color, mix("#5d6a76", "#1c2338", darkness), 0.92);
+    const tint = (place: number) =>
+      mix(high, color, clamp((place - 0.35) / 0.4, 0, 1));
+    if (isFoggy) {
+      defs.push(
+        `<linearGradient id="${uid}murk" x1="0" y1="0" x2="0" y2="1">${at
+          .map(
+            (place) =>
+              `<stop offset="${place}" stop-color="${tint(place)}" stop-opacity="${n(0.55 + 0.4 * place)}"/>`,
+          )
+          .join("")}</linearGradient>`,
+      );
+      behind.push(
+        `<rect width="${WIDTH}" height="${n(floor)}" fill="url(#${uid}murk)"/>`,
+      );
+    }
+    defs.push(
+      `<linearGradient id="${uid}mist" x1="0" y1="0" x2="0" y2="1">${stops
+        .map(
+          (opacity, i) =>
+            `<stop offset="${at[i]}" stop-color="${tint(at[i])}" stop-opacity="${n(opacity)}"/>`,
+        )
+        .join("")}</linearGradient>`,
+    );
+    front.push(
+      `<rect width="${WIDTH}" height="${n(floor)}" fill="url(#${uid}mist)"/>`,
+    );
+  }
+
+  if (falling) {
+    const isSnow = falling === "snow";
+    const drop = floor + 120;
+    const count = Math.round(
+      isSnow ? 110 + 230 * strength : 130 + 330 * strength,
+    );
+    const pieces = Array.from({ length: count }, () => {
+      const y = random() * drop;
+      const x = random() * (WIDTH + 260) - y * LEAN * 0.5 - 130;
+      // Few are close by: those are longer, wider and easier to see.
+      const near = random() ** 1.7;
+      // Fade out toward the words, so nothing falls across them.
+      const fade = motion ? 1 : clamp((floor - y) / 140, 0, 1);
+      if (fade === 0) return "";
+      if (isSnow)
+        return `<circle cx="${n(x)}" cy="${n(y)}" r="${n(1.8 + 5.4 * near)}" fill-opacity="${n((0.45 + 0.4 * near) * fade)}"/>`;
+      const length = 20 + 46 * near;
+      return `<path d="M${n(x)} ${n(y)}l${n(length * LEAN)} ${n(length)}" stroke-width="${n(1.1 + 1.3 * near)}" stroke-opacity="${n((0.16 + 0.3 * near) * fade)}"/>`;
+    }).join("");
+    const paint = isSnow
+      ? 'fill="#fff"'
+      : `fill="none" stroke="${mix("#ffffff", light.low, 0.25)}" stroke-linecap="round"`;
+    if (motion) {
+      const slide = isSnow ? 0 : drop * LEAN;
+      defs.push(
+        `<linearGradient id="${uid}fall" x1="0" y1="0" x2="0" y2="1"><stop offset=".86" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="${uid}falling" maskUnits="userSpaceOnUse" x="0" y="0" width="${WIDTH}" height="${n(floor)}"><rect width="${WIDTH}" height="${n(floor)}" fill="url(#${uid}fall)"/></mask>`,
+      );
+      // Two copies, one above the other, so the loop has no seam.
+      front.push(
+        `<g mask="url(#${uid}falling)"><g class="${uid}falling" ${paint}>${pieces}<g transform="translate(${n(-slide)} ${n(-drop)})">${pieces}</g></g></g>`,
+      );
+      style.push(
+        `.${uid}falling{animation:${uid}falling ${isSnow ? 14 : 1.1}s linear infinite}@keyframes ${uid}falling{to{transform:translate(${n(slide)}px,${n(drop)}px)}}`,
+      );
+    } else front.push(`<g ${paint}>${pieces}</g>`);
+  }
+
+  return {
+    defs: defs.join(""),
+    style: style.join("\n"),
+    behind: behind.join(""),
+    veil,
+    front: front.join(""),
+  };
+}

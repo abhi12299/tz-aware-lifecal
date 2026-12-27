@@ -1,4 +1,13 @@
-import { GLYPHS, UNITS_PER_EM } from "./glyphs";
+import { GLYPHS as LETTERS, UNITS_PER_EM } from "./glyphs";
+
+/** The font file came without a degree sign, so this ring stands in for it. */
+const GLYPHS: typeof LETTERS = {
+  ...LETTERS,
+  "°": [
+    400,
+    "M200 722A142 142 0 1 0 200 438A142 142 0 1 0 200 722ZM200 662A82 82 0 1 1 200 498A82 82 0 1 1 200 662Z",
+  ],
+};
 
 /** Every design draws on a canvas this wide, whatever the phone. */
 export const WIDTH = 1000;

@@ -13,7 +13,7 @@ import { DESIGNS, type DesignId } from "@/lib/designs";
 import { DesignPicker } from "./design-picker";
 import { InstallationModal } from "./installation-modal";
 import { Phone } from "./phone";
-import { usePrefersReducedMotion, useViewer } from "./use-device";
+import { useForecast, usePrefersReducedMotion, useViewer } from "./use-device";
 import { Wallpaper } from "./wallpaper";
 
 /** How long "Play the day" takes to run through 24 hours. */
@@ -28,6 +28,7 @@ export function Home({ sky }: { sky: SkyData }) {
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const viewer = useViewer();
+  const forecast = useForecast(viewer);
   const reducedMotion = usePrefersReducedMotion();
 
   // Hold still while a slider moves, then play once it comes to rest.
@@ -131,6 +132,7 @@ export function Home({ sky }: { sky: SkyData }) {
                   design={design}
                   viewer={shown}
                   sky={sky}
+                  forecast={forecast}
                   motion={!reducedMotion && !isScrubbing && !isPlaying}
                 />
               )}
@@ -147,6 +149,7 @@ export function Home({ sky }: { sky: SkyData }) {
               onSelect={chooseDesign}
               viewer={viewer}
               sky={sky}
+              forecast={forecast}
             />
             <p className="mt-6 min-h-12 text-sm leading-relaxed text-[#999]">
               {DESIGNS[design].description}
@@ -302,7 +305,15 @@ export function Home({ sky }: { sky: SkyData }) {
             <span className="text-xs text-white/40">lifecal</span>
           </div>
           <p className="text-xs text-white/30">
-            Time-aware. Privacy-first. No tracking.
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white/60 transition-colors"
+            >
+              Weather data by Open-Meteo.com
+            </a>
+            . Privacy-first. No tracking.
           </p>
         </footer>
       </main>

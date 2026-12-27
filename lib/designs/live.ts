@@ -33,6 +33,7 @@ import {
 } from "@/lib/astronomy/ephemeris";
 import { formatTime, momentInTimezone } from "@/lib/calendar/date";
 import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
+import { formatTemperature, weatherAt } from "@/lib/weather/forecast";
 import { landscape, lightAt } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { drawPlanet, planetReach } from "./planets";
@@ -48,8 +49,10 @@ import {
   WIDTH,
 } from "./svg";
 import type { Design } from "./types";
+import { drawWeather, lightUnder } from "./weather";
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const RAD = Math.PI / 180;
 
 /** Straight up and the horizon, as shares of the height. */
@@ -63,6 +66,8 @@ const HORIZON = 0.665;
 const DISC = 228;
 /** How gently their paths turn in at the sides of the screen. */
 const BEND = 60;
+/** Where the words begin, as a share of the height. */
+const WORDS = 0.735;
 const LABEL = 23;
 const DETAIL = 27;
 
@@ -161,10 +166,11 @@ class Labels {
 export const live: Design = {
   name: "Live sky",
   description:
-    "The real sky above you, right now. Sun, Moon, planets, stars and meteors where they actually are, with what to look out for tonight.",
+    "The real sky above you, right now. Sun, Moon, planets and stars where they actually are, behind the clouds, rain or snow outside your window.",
   draw(context) {
     const { height, scale, month, year, day, dayOfYear } = context;
     const { latitude, longitude, now, timezone, sky, motion, uid } = context;
+    const { forecast } = context;
     const place = { latitude, longitude };
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
 
@@ -231,13 +237,16 @@ export const live: Design = {
     );
     const isLunarEclipse = shaded > 0;
 
-    const light = lightAt(
+    const weather = forecast ? weatherAt(forecast, now, timezone) : null;
+    const cover = weather?.cover ?? 0;
+    const openLight = lightAt(
       isTotality ? 1.04 : along(isRising ? MORNING : EVENING, sun.altitude),
     );
+    const light = weather ? lightUnder(openLight, weather) : openLight;
     const darkness = isTotality ? 0.7 : clamp((-sun.altitude - 5) / 9, 0, 1);
     const isMoonUp = moon.altitude > -2;
     const moonWash = isMoonUp ? moonlight(phase) * (1 - shaded) : 0;
-    const starlight = darkness * (1 - 0.45 * moonWash);
+    const starlight = darkness * (1 - 0.45 * moonWash) * (1 - 0.15 * cover);
 
     const land = landscape({
       height,
@@ -365,7 +374,10 @@ export const live: Design = {
       defs.push(
         `<radialGradient id="${uid}milk"><stop offset="0" stop-color="#cdd3f5" stop-opacity=".8"/><stop offset="1" stop-color="#9aa6e0" stop-opacity="0"/></radialGradient>`,
       );
-      const visible = clamp((-sun.altitude - 12) / 5, 0, 1) * (1 - moonWash);
+      const visible =
+        clamp((-sun.altitude - 12) / 5, 0, 1) *
+        (1 - moonWash) *
+        (1 - 0.6 * cover);
       return visible > 0.05
         ? `<g fill="url(#${uid}milk)" opacity="${n(visible)}">${spots}</g>`
         : "";
@@ -610,7 +622,7 @@ export const live: Design = {
 
     const glowStrength = isTotality
       ? 0
-      : clamp(1 - Math.abs(sun.altitude + 3) / 11, 0, 1);
+      : clamp(1 - Math.abs(sun.altitude + 3) / 11, 0, 1) * (1 - 0.75 * cover);
     const isDay = sun.altitude > -4;
     const midnight = momentInTimezone({ year, month, day }, 0, timezone);
 
@@ -639,6 +651,24 @@ export const live: Design = {
           "#b9c7ec",
         );
     }
+
+    const drawn =
+      weather &&
+      drawWeather({
+        weather,
+        light,
+        darkness,
+        height,
+        floor: height * WORDS,
+        source:
+          isMoonDrawn && !isSunDrawn
+            ? { ...moonAt, color: mix("#dfe4f5", light.middle, 1 - moonWash) }
+            : { ...sunAt, color: sun.altitude > -4 ? light.sun : light.middle },
+        now,
+        motion,
+        uid,
+      });
+    if (drawn) defs.push(drawn.defs);
 
     const { events, planets } = almanac({ place, now, timezone, sky });
     const daylight = hoursOfLight(dayOfYear, latitude);
@@ -700,6 +730,17 @@ export const live: Design = {
           /moon$/.test(phaseName) ? phaseName : `${phaseName}, ${percent}%`,
         ];
 
+    // What is left of tonight, as far as the forecast reaches.
+    const darkHours = (forecast?.hours ?? []).filter(
+      (hour) =>
+        hour.at > now.getTime() &&
+        hour.at < now.getTime() + 14 * HOUR &&
+        sunPosition(place, new Date(hour.at)).altitude < -6,
+    );
+    const isNightHidden =
+      darkHours.length > 0 &&
+      darkHours.reduce((sum, hour) => sum + hour.cover, 0) / darkHours.length >
+        0.85;
     const change = hoursOfLight(dayOfYear + 1, latitude) - daylight;
     const forDay = events.filter(({ isForDay }) => isForDay);
     const trend =
@@ -712,7 +753,7 @@ export const live: Design = {
     if (isDaytime && news.length === 0) news.push(...trend);
     if (!isDaytime && planets.length > 0)
       news.push(
-        `Out tonight: ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`,
+        `${isNightHidden ? "Behind cloud" : "Out"} tonight: ${planets.join(", ").replace(/, (\w+)$/, " and $1")}`,
       );
     const column = (values: string[], align: "start" | "end") =>
       values
@@ -721,6 +762,13 @@ export const live: Design = {
           line(value, 0.786 + i * 0.019, align, i ? quiet : undefined),
         );
     const details = [
+      weather
+        ? line(
+            `${weather.name}, ${formatTemperature(weather.celsius, timezone)}`,
+            weather.news ? 0.735 : 0.747,
+          )
+        : "",
+      weather?.news ? line(weather.news, 0.754, "middle", quiet) : "",
       ...column(left, "start"),
       ...column(right, "end"),
       ...news.map((value, i) =>
@@ -733,6 +781,7 @@ export const live: Design = {
 ${land.style}
 ${isDay && !isSolarEclipse ? arrive("sun", (d) => sunPosition(place, d), sunAt, projectSun) : ""}
 ${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt, projectMoon) : ""}
+${drawn?.style ?? ""}
 .${uid}halo{animation:${uid}breathe 6s ease-in-out infinite;transform-origin:${n(sunAt.x)}px ${n(sunAt.y)}px}
 .${uid}star{animation:${uid}twinkle 3.4s ease-in-out infinite}
 .${uid}meteor{animation:${uid}meteor 9s linear infinite both}
@@ -753,6 +802,7 @@ ${isMoonDrawn ? arrive("moon", (d) => moonPosition(place, d), moonAt, projectMoo
 <rect width="${WIDTH}" height="${n(height)}" fill="url(#${uid}sky)"/>
 ${glowStrength > 0 ? `<ellipse cx="${n(sunAt.x)}" cy="${n(horizon - 40)}" rx="620" ry="330" fill="url(#${uid}dusk)" fill-opacity="${n(glowStrength)}"/>` : ""}
 ${milkLayer}
+${drawn?.behind ?? ""}
 ${stars ? `<g opacity="${n(starlight)}"><path d="${stars.lines}" fill="none" stroke="#a9bdf0" stroke-opacity=".34" stroke-width="1.8"/>${stars.dots}</g>` : ""}
 ${isDay ? trail((d) => sunPosition(place, d), midnight, 0.75, projectSun) : ""}
 ${isMoonDrawn && !isDay ? trail((d) => moonPosition(place, d), at(-720), 0.4, projectMoon) : ""}
@@ -761,8 +811,10 @@ ${sunLayer}
 ${moonLayer}
 ${planetLayer}
 ${cometLayer}
+${drawn?.veil ?? ""}
 ${labels.drawn.join("")}
 ${land.ridges}
+${drawn?.front ?? ""}
 <rect y="${n(height * 0.7)}" width="${WIDTH}" height="${n(height * 0.3)}" fill="url(#${uid}scrim)"/>
 ${details}`;
   },

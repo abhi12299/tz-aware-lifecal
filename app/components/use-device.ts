@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Place } from "@/lib/astronomy/ephemeris";
 import {
   type CalendarDate,
@@ -8,6 +8,7 @@ import {
   minutesInTimezone,
 } from "@/lib/calendar/date";
 import { placeForTimezone } from "@/lib/calendar/location";
+import type { Forecast } from "@/lib/weather/forecast";
 
 export interface Viewer {
   date: CalendarDate;
@@ -52,6 +53,25 @@ export function useViewer(): Viewer | null {
       place: placeForTimezone(timeZone),
     };
   }, [arrival]);
+}
+
+/** The weather where the visitor is, or null until it is known. */
+export function useForecast(viewer: Viewer | null): Forecast | null {
+  const [forecast, setForecast] = useState<Forecast | null>(null);
+  useEffect(() => {
+    if (!viewer) return;
+    const { latitude, longitude } = viewer.place;
+    const request = new AbortController();
+    fetch(`/api/weather?lat=${latitude}&lon=${longitude}`, {
+      signal: request.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(setForecast)
+      // The sky is drawn without weather if this fails.
+      .catch(() => {});
+    return () => request.abort();
+  }, [viewer]);
+  return forecast;
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";

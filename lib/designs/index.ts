@@ -1,5 +1,6 @@
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { type CalendarDate, yearProgress } from "@/lib/calendar/date";
+import type { Forecast } from "@/lib/weather/forecast";
 import { classic } from "./classic";
 import { countdown } from "./countdown";
 import { horizon } from "./horizon";
@@ -38,6 +39,7 @@ export function renderDesign(
     latitude: number;
     longitude: number;
     sky: SkyData;
+    forecast?: Forecast | null;
     motion?: boolean;
     uid?: string;
   },

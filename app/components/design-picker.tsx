@@ -2,6 +2,7 @@
 
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
+import type { Forecast } from "@/lib/weather/forecast";
 import type { Viewer } from "./use-device";
 import { Wallpaper } from "./wallpaper";
 
@@ -10,11 +11,13 @@ export function DesignPicker({
   onSelect,
   viewer,
   sky,
+  forecast,
 }: {
   selected: DesignId;
   onSelect: (design: DesignId) => void;
   viewer: Viewer | null;
   sky: SkyData;
+  forecast: Forecast | null;
 }) {
   return (
     <fieldset>
@@ -36,7 +39,14 @@ export function DesignPicker({
               className="peer sr-only"
             />
             <span className="block overflow-hidden rounded-xl bg-white/5 outline-2 outline-offset-3 outline-transparent transition-[outline-color] duration-150 aspect-[1179/2556] group-hover:outline-white/25 peer-checked:outline-white peer-focus-visible:outline-[#FF6B35]">
-              {viewer && <Wallpaper design={id} viewer={viewer} sky={sky} />}
+              {viewer && (
+                <Wallpaper
+                  design={id}
+                  viewer={viewer}
+                  sky={sky}
+                  forecast={forecast}
+                />
+              )}
             </span>
             <span className="mt-3 block text-xs text-[#999] sm:text-[13px] transition-colors duration-150 peer-checked:text-white">
               {DESIGNS[id].name}

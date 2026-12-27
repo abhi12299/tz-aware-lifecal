@@ -6,7 +6,7 @@ A timezone-aware year progress calendar that generates dynamic iPhone wallpapers
 
 | `design` | Name | What it shows |
 |----------|------|---------------|
-| `live` | Live sky | The real sky at your place and hour: Sun, Moon, planets, stars, meteors, eclipses |
+| `live` | Live sky | The real sky at your place and hour: Sun, Moon, planets, stars, meteors, eclipses and weather |
 | `countdown` | Countdown | The days left as a giant number that fills up, in new colours each month |
 | `horizon` | Long day | The year as one day: sunrise on 1 January, sunset on 31 December |
 | `moon` | Moonlight | Tonight's real moon, ringed by a ray for each night of the year |
@@ -54,6 +54,12 @@ Lists that come from outside are refreshed by the site itself:
 | Stars | Yale Bright Star Catalogue, on two mirrors | Monthly |
 
 Each list is checked before it is used. If a source is down or sends something odd, the last good copy stays, and `lib/astronomy/snapshot.json` is the final fallback. Run `pnpm refresh-sky` now and then to update that file.
+
+## Weather
+
+Live sky draws the weather where you are: clouds as thick as the real cover, rain, snow, fog and thunderstorms, with a line about what is on its way. The Sun, Moon, planets and stars show through all of it. It comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is free for sites without adverts or subscriptions. The site passes on your place rounded to a tenth of a degree, about 10 km, and nothing else. Answers are kept for a quarter of an hour. If the forecast cannot be had within 2.5 seconds, the sky is drawn without weather.
+
+`date` and `time` in the link work with weather only from a day back to a day and a half ahead, which is as far as the forecast that is fetched goes.
 
 ## Where the Sun, Moon and planets come from
 

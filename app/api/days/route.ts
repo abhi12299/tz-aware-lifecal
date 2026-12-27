@@ -15,6 +15,7 @@ import {
   isDesignId,
   renderDesign,
 } from "@/lib/designs";
+import { getForecast } from "@/lib/weather/forecast-data";
 
 const MAX_SIZE = 3000;
 
@@ -90,14 +91,20 @@ export async function GET(request: Request) {
     `[days] design=${design} tz=${timezone} width=${width} height=${height} svg=${animated}`,
   );
 
+  const place = resolvePlace(request, searchParams, timezone);
+  const [sky, forecast] = await Promise.all([
+    getSkyData(),
+    design === "live" ? getForecast(place) : null,
+  ]);
   const svg = renderDesign(design, {
     width,
     height,
     date,
     now: momentInTimezone(date, minutes, timezone),
     timezone,
-    ...resolvePlace(request, searchParams, timezone),
-    sky: await getSkyData(),
+    ...place,
+    sky,
+    forecast,
     motion: animated,
   });
 
