@@ -16,7 +16,6 @@ import {
   isDesignId,
   renderDesign,
 } from "@/lib/designs";
-import { weatherAt } from "@/lib/weather/forecast";
 import { getForecast, isInForecast } from "@/lib/weather/forecast-data";
 
 const MAX_SIZE = 3000;
@@ -129,19 +128,8 @@ export async function GET(request: Request) {
 
   // About ten times faster than next/og, which wraps the drawing in a second
   // one and renders that in WebAssembly.
-  const picture = sharp(Buffer.from(svg)).removeAlpha();
-  // Clouds and the big Moon are soft all over, which a PNG cannot pack: it is
-  // three times the size of a JPEG that looks the same. Clear skies and flat
-  // colours are as small as a PNG, and that keeps every dot.
-  const cover = forecast ? (weatherAt(forecast, now, timezone)?.cover ?? 0) : 0;
-  const isSoft = design === "moon" || cover > 0.06;
-  const bytes = isSoft
-    ? await picture.jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer()
-    : await picture.png().toBuffer();
-  return new Response(new Uint8Array(bytes), {
-    headers: {
-      ...HEADERS,
-      "Content-Type": isSoft ? "image/jpeg" : "image/png",
-    },
+  const png = await sharp(Buffer.from(svg)).removeAlpha().png().toBuffer();
+  return new Response(new Uint8Array(png), {
+    headers: { ...HEADERS, "Content-Type": "image/png" },
   });
 }

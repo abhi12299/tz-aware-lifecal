@@ -14,7 +14,7 @@ A timezone-aware year progress calendar that generates dynamic iPhone wallpapers
 
 Each design is one function in `lib/designs` that returns an SVG. The website plays it with its animation. The API turns the same drawing into a picture, because a wallpaper set by a Shortcuts automation is a still picture: iOS does not take SVG or GIF wallpapers, and Live Photos have to be set by hand.
 
-Pictures are PNG, except cloudy skies and Moonlight, which come as JPEG at quality 95. They look the same and are a third to half the size. Vercel draws them in Mumbai (`regions` in `vercel.json`), close to the person who uses them most; the free plan allows one region.
+Pictures are always PNG, which keeps every dot. A JPEG of a cloudy sky is a third of the size, but it shifts colours around letters, stars and thin lines, even at quality 98. Vercel draws them in Mumbai (`regions` in `vercel.json`), close to the person who uses them most; the free plan allows one region.
 
 [DESIGN.md](DESIGN.md) says how the wallpapers and the website should look, with the sizes, colours and safe areas to keep to.
 
