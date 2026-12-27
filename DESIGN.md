@@ -33,7 +33,7 @@ Use the existing Noto Sans Regular outlines. A size of 36 gives 14.5 pt on a 402
 | Planet and constellation names | 30 and 28 | Adjacent to their objects from .34 to the local skyline |
 | Calendar caption | 36 | .922 centre |
 
-On short frames (H < 1950) allow at least 42 units between paired baselines and 50 between groups. Use .711/.735 for two weather lines, .764/.787 for the columns, .826/.849 for two closing lines and .834 for one. Check descenders against .86H. With no forecast keep the first row at .72 on short frames. With no weather, move the columns and closing group up .018 (.014 on short frames) and leave the remaining space open.
+On short frames (H < 1950) allow at least 40 units between paired baselines and 50 between groups. Use .711/.735 for two weather lines, .764/.787 for the columns, .826/.849 for two closing lines and .834 for one. Check descenders against .86H. With no forecast keep the first row at .72 on short frames. With no weather, move the columns and closing group up .018 (.014 on short frames) and leave the remaining space open.
 
 Use textWidth before drawing. Each column gets 395 with a 50-unit centre gutter. Centred lines get 850. Shorten “12h 51m of daylight” to “12h 51m daylight” when tight. “Golden hour 10:00 pm” is 379 at 36. All five planets after “Behind clouds:” with commas and a final “and” take about 846 at 32. Check every generated string for missing glyphs. Keep the text floor at 32 outside the sky. Shorten, then omit an optional fact instead of scaling the whole block down.
 
