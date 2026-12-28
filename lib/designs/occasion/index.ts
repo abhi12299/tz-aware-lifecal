@@ -70,8 +70,8 @@ export function drawOccasion({
     return kites && { defs: kites.defs, sky: kites.body, land: "" };
   }
   if (custom === "fireworks") {
-    const isLivedIn = spots.square !== null || spots.houses.length > 0;
-    if (sun.altitude > -6 || isFoggy || falling || !isLivedIn) return null;
+    const isTown = spots.houses.length > 0;
+    if (sun.altitude > -6 || isFoggy || falling || !isTown) return null;
     const fireworks = drawFireworks({ ...sky, minute });
     return fireworks && { defs: fireworks.defs, sky: fireworks.body, land: "" };
   }

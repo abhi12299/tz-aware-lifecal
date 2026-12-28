@@ -193,11 +193,11 @@ export function drawLand(options: LandOptions): {
   /** Read before the next picture is drawn, for they share one canvas. */
   function isSolid(x: number, y: number, reach: number): boolean {
     const { data, width, rows } = canvas;
-    const [cx, cy, r] = [x * scale, canvas.row(y), reach * scale];
-    for (let dy = -r; dy <= r; dy += 2)
-      for (let dx = -r; dx <= r; dx += 2) {
-        if (dx * dx + dy * dy > r * r) continue;
-        const [px, py] = [Math.round(cx + dx), Math.round(cy + dy)];
+    // Every pixel that it touches counts, however small it is.
+    const [cx, cy, r] = [x * scale, canvas.row(y), reach * scale + 0.71];
+    for (let py = Math.floor(cy - r); py <= Math.ceil(cy + r); py++)
+      for (let px = Math.floor(cx - r); px <= Math.ceil(cx + r); px++) {
+        if (Math.hypot(px - cx, py - cy) > r) continue;
         if (px < 0 || px >= width || py >= rows) continue;
         if (py < 0 || data[(py * width + px) * 4 + 3] < 0.99) return false;
       }
