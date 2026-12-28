@@ -5,6 +5,7 @@ import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
+import { christmas } from "./christmas";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf, mirrored } from "./lights";
@@ -14,26 +15,13 @@ import type { Taken } from "./room";
 import type { Festive, Layer, Scene } from "./scene";
 import { drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
-import { drawTree, shadowOf } from "./tree";
-
-const tree: Festive = {
-  draw: ({ evening, isDark, isDay }) =>
-    isDark || isDay
-      ? [
-          {
-            defs: glowOf(evening) + shadowOf(evening),
-            land: drawTree(evening),
-          },
-        ]
-      : [],
-};
 
 /** One drawing for each custom. Those without one only show their name. */
 const FESTIVE: Partial<Record<Custom, Festive>> = {
   party,
   mochi: party,
-  tree,
-  tree7: tree,
+  tree: christmas,
+  tree7: christmas,
   kites: {
     draw: ({ isFlying, fly, sky }) => (isFlying ? [fly(drawKites(sky))] : []),
   },
