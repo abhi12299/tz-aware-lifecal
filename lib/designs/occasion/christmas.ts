@@ -8,6 +8,7 @@ import { castOf, lightOn } from "./paint";
 import { drawRoofLines, FAIRY, fairyLight, poolOf } from "./rooftop";
 import { isFree, type Point } from "./room";
 import type { Festive } from "./scene";
+import { fadeIn } from "./shade";
 import {
   snowman,
   snowOf,
@@ -345,18 +346,30 @@ function shine(
     `<path d="${d}" fill="none" stroke="#e9b98a" stroke-width="${n(wide * metre)}" stroke-opacity="${n(share * strength)}"/>`;
   // On a short screen the next lines of words begin soon below the roof.
   const low = ((k < 0.9 ? 0.73 : 0.76) * horizon) / 0.665 - foot;
+  const rx = 5.4 * metre;
+  const ry = Math.min(2 * metre, low);
   // Beside words the wall goes into the shade, and so does the light on it.
-  const start = words ? words.right + 18 : from - 57;
-  const beside = `<linearGradient id="${uid}edge" gradientUnits="userSpaceOnUse" x1="${n(start)}" x2="${n(start + 56)}" y1="0" y2="0"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${uid}beside" maskUnits="userSpaceOnUse" x="${n(from)}" y="${n(foot)}" width="${n(to - from)}" height="${n(3 * metre)}"><rect x="${n(from)}" y="${n(foot)}" width="${n(to - from)}" height="${n(3 * metre)}" fill="url(#${uid}edge)"/></mask>`;
+  const start = words ? words.right + 18 : 0;
+  const onFront =
+    start + 56 > from
+      ? `<radialGradient id="${uid}poolfront" href="#${uid}pool" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${n(x)} ${n(foot)}) scale(${n(rx)} ${n(ry)})"/><g clip-path="url(#${uid}front)" fill="url(#${uid}poolfront)">${fadeIn(
+          [
+            { x: start, y: foot },
+            { x: start + 56, y: foot },
+          ],
+          { top: foot, low: foot + ry, start: from, end: to },
+          strength,
+        )}</g>`
+      : oval("front", foot, [5.4, ry / metre], 1);
   return (
     clip("floor", `M${farLeft}L${farRight}L${right}L${left}Z${hole}`) +
     clip(
       "front",
-      `M${n(from)} ${n(foot)}H${n(to)}V${n(foot + 3 * metre)}H${n(from)}Z`,
+      // Its bottom slants a little, as `fadeIn` needs it.
+      `M${n(from)} ${n(foot)}H${n(to)}V${n(foot + 3 * metre)}L${n(from)} ${n(foot + 3 * metre + 1)}Z`,
     ) +
-    beside +
     oval("floor", foot, [5.6, 1.7], 1) +
-    `<g mask="url(#${uid}beside)">${oval("front", foot, [5.4, Math.min(2, low / metre)], 1)}</g>` +
+    onFront +
     edge(
       `M${left}L${farLeft}H${n(room.side)}M${n(room.to)} ${n(floor[1][1])}L${farRight}`,
       0.09,

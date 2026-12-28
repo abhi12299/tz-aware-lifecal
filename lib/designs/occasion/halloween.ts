@@ -13,20 +13,32 @@ import {
   TOP,
 } from "./pumpkin";
 import type { Point } from "./room";
-import type { Festive } from "./scene";
+import type { Festive, When } from "./scene";
+import { fadeIn } from "./shade";
+import { drift, SNOW, snowOf } from "./snow";
+
+/** How far the Sun is below the horizon at dawn, in degrees. */
+const DAWN = -6;
+const NOON = 12 * 60;
+
+/** All day, and in the night after it until dawn. In the morning it is gone. */
+const isOut = ({ isDay, altitude }: When) => isDay || altitude < DAWN;
 
 /** Halloween: carved pumpkins on the terrace wall, and bats over the roofs. */
 export const halloween: Festive = {
+  isShown: isOut,
   place: () => highLedge,
-  draw({ evening, sky, minute, altitude, isDark, isDry, fly, onNear }) {
+  draw(scene) {
+    const { evening, sky, altitude, isDark, isDry, isFalling } = scene;
+    const { fly, onNear } = scene;
     // The candles are lit as the Sun gets low, before other lights.
     const strength = Math.max(evening.strength, ease(4, -3, altitude));
     const { land } = onNear(highLedge, (own, wall) =>
-      drawWall({ ...own, strength }, wall),
+      drawWall({ ...own, strength }, wall, isFalling),
     );
     return [
       isDark && isDry && evening.spots.isHome
-        ? fly(drawBats(sky, batsAt(minute), evening.strength))
+        ? fly(drawBats(sky, batsAt(scene), evening.strength))
         : {},
       // The shade behind the words would make all of it dull.
       { defs: glowOf(evening, EMBER), over: land },
@@ -34,8 +46,11 @@ export const halloween: Festive = {
   },
 };
 
-/** Most bats are out in the evening, and fewer late in the night. */
-const batsAt = (minute: number) => (minute >= 12 * 60 ? 14 : 9);
+/** Most bats are out in the evening, fewer after midnight, and none before it. */
+function batsAt({ isDay, minute }: When): number {
+  if (minute >= NOON) return 14;
+  return isDay ? 0 : 9;
+}
 
 /** How big things are, in metres. */
 const SIZE = {
@@ -46,6 +61,8 @@ const SIZE = {
   thread: 0.06,
   bowl: 0.25,
   sweet: 0.05,
+  /** How high snow lies on the wall. */
+  snow: 0.035,
   /** How thick the slab on the wall is, as in `ledge.ts`. */
   slab: 0.07,
 } as const;
@@ -56,7 +73,6 @@ const BULBS = ["#ff9130", "#ffe2b0", "#ff9130", "#b48cff"];
 const SWEETS = ["#a45fe0", "#ff8a2e", "#3fb59c", "#f0588f", "#ffd04a"];
 const STONE = "#cec2b0";
 const PLASTER = "#debe98";
-const SNOW = "#eef3fa";
 
 /** The medium one is on the post, and the small one stands before the big one. */
 function pumpkinsOn({ metre, foot, deep, post }: Ledge): Pumpkin[] {
@@ -119,10 +135,11 @@ function fitted(
 }
 
 /** All that is on the wall, from behind to the front. */
-function drawWall(evening: Evening, wall: Ledge): string {
-  const { metre } = wall;
+function drawWall(evening: Evening, wall: Ledge, isFalling: boolean): string {
+  const { metre, white } = wall;
   const pumpkins = pumpkinsOn(wall).map((one) => fitted(evening, wall, one));
-  const isLit = !evening.isRaining;
+  // In rain and snow the candles are out, and paper and sweets are taken in.
+  const isLit = !isFalling;
   const bows = bowsOn(wall);
   return (
     shades(evening, wall) +
@@ -130,10 +147,27 @@ function drawWall(evening: Evening, wall: Ledge): string {
     (isLit ? shine(evening, wall, pumpkins) : "") +
     wash(evening, wall, bows) +
     shadows(evening, wall, pumpkins) +
-    drawString(evening, wall, bows) +
-    // Nobody leaves sweets out in the rain.
-    (evening.isRaining ? "" : drawBowl(evening, wall)) +
-    pumpkins.map((one) => drawPumpkin(evening, metre, one, isLit)).join("")
+    drawString(evening, wall, bows, isFalling) +
+    (isFalling ? "" : drawBowl(evening, wall)) +
+    pumpkins
+      .map((one) => drawPumpkin(evening, metre, one, { isLit, white }))
+      .join("") +
+    (white > 0 ? snowOnWall(evening, wall) : "")
+  );
+}
+
+/** Snow on the edges of the slabs, which hides the feet of the pumpkins. */
+function snowOnWall(evening: Evening, wall: Ledge): string {
+  const { post, foot, metre, deep } = wall;
+  const edge = (from: Point, to: Point, seed: number) =>
+    drift(evening, [from, to], SIZE.snow * metre, seed);
+  // The slab on the post begins farther left at the back.
+  const start = { x: post.from - 19, y: post.top - 0.6 * deep };
+  return (
+    snowOf(evening, { x: 850 }, evening.horizon) +
+    // It goes on beyond the side of the picture, like the wall.
+    edge({ x: post.to, y: foot }, { x: 1024, y: foot }, 5) +
+    edge(start, { x: post.to + 8, y: post.top }, 6)
   );
 }
 
@@ -150,18 +184,16 @@ const lowOn = ({ foot, metre, words }: Ledge) =>
 /** The colours of the light, and the outlines that keep it on the wall. */
 function shades(evening: Evening, wall: Ledge): string {
   const { uid } = evening;
-  const { foot, deep, post, words, metre } = wall;
+  const { foot, deep, post, metre } = wall;
   const thick = SIZE.slab * metre;
+  const low = lowOn(wall);
+  // The bottom of the front slants a little, as `fadeIn` needs it.
+  const slant = wayOut(wall) ? 1 : 0;
   const [a, b] = [post.from - 7, post.to + 7];
   const stop = (at: number, color: string, share: number) =>
     `<stop offset="${at}" stop-color="${color}" stop-opacity="${share}"/>`;
   const clip = (id: string, d: string) =>
     `<clipPath id="${uid}${id}"><path d="${d}"/></clipPath>`;
-  // Beside long words the wall goes into the shade, and its light as well.
-  const fade =
-    words && words.right + 74 > a
-      ? `<linearGradient id="${uid}beside" gradientUnits="userSpaceOnUse" x1="${n(words.right + 18)}" y1="${n(words.top - 6)}" x2="${n(words.right + 74)}" y2="${n(words.top - 44)}"><stop offset="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${uid}aside" maskUnits="userSpaceOnUse" x="${n(a - 9)}" y="${n(post.top - 9)}" width="330" height="${n(lowOn(wall) - post.top + 9)}"><path d="${box(a - 9, post.top - 9, 1010, lowOn(wall))}" fill="url(#${uid}beside)"/></mask>`
-      : "";
   return (
     pumpkinShades(evening) +
     clip(
@@ -174,17 +206,42 @@ function shades(evening: Evening, wall: Ledge): string {
     ) +
     clip(
       "front",
-      box(post.to, foot + thick, 1010, lowOn(wall)) +
-        box(post.from, post.top + thick, post.to, lowOn(wall)),
+      `M${n(post.from)} ${n(post.top + thick)}H${n(post.to)}V${n(foot + thick)}H1010V${n(low)}L${n(post.from)} ${n(low + slant)}Z`,
     ) +
-    fade +
     `<radialGradient id="${uid}violet">${stop(0, "#9a74e6", 0.5) + stop(0.6, "#7a58c4", 0.24) + stop(1, "#7a58c4", 0)}</radialGradient>` +
     `<radialGradient id="${uid}spill">${stop(0, "#ffbe68", 0.9) + stop(0.4, "#ff9a3c", 0.45) + stop(1, "#ff8a2c", 0)}</radialGradient>`
   );
 }
 
-const besideOf = ({ uid }: Evening, { words, post }: Ledge) =>
-  words && words.right + 74 > post.from - 7 ? ` mask="url(#${uid}aside)"` : "";
+/**
+ * Beside long words the wall goes into the shade, and its light as well. This is
+ * the way along which it comes out of it, or null if the words are short.
+ */
+const wayOut = ({ words, post }: Ledge): [Point, Point] | null =>
+  words && words.right + 74 > post.from - 7
+    ? [
+        { x: words.right + 18, y: words.top - 6 },
+        { x: words.right + 74, y: words.top - 44 },
+      ]
+    : null;
+
+/** The front of the wall between two places, as far as it is seen beside words. */
+const fadeOnFront = (
+  wall: Ledge,
+  way: [Point, Point],
+  [start, end] = [wall.post.from, 1010],
+  share = 1,
+) =>
+  fadeIn(
+    way,
+    {
+      top: wall.post.top + SIZE.slab * wall.metre,
+      low: lowOn(wall),
+      start: Math.max(start, wall.post.from),
+      end: Math.min(end, 1010),
+    },
+    share,
+  );
 
 /**
  * The wall once more over the shade that the words stand on, for it is close to
@@ -207,7 +264,7 @@ function drawFaces(evening: Evening, wall: Ledge): string {
     snowy,
     0.2 + 0.7 * up,
     1.05,
-    mix("#5c4152", SNOW, 0.2 * white),
+    mix("#5c4152", SNOW, 0.4 * white),
   );
   const front = tone(STONE, 0.26 + 0.16 * up, 0.86, "#4a3448");
   const end = tone(STONE, 0.12 + 0.8 * Math.max(0, -right), 0.6, "#241a30");
@@ -216,11 +273,17 @@ function drawFaces(evening: Evening, wall: Ledge): string {
   /** Its top begins at `x0`, or farther left at the back. */
   const slab = (x0: number, x1: number, y: number, far = x0) =>
     `<path d="M${n(far)} ${n(y - deep)}H${n(back(x1))}L${n(x1)} ${n(y)}H${n(x0)}Z" fill="${top}"/><path d="${box(x0, y, x1, y + thick)}" fill="${front}"/>`;
-  const shade = (x0: number, x1: number, y: number) =>
-    `<path d="${box(x0, y, x1, y + 0.8 * thick)}" fill="#17121f" fill-opacity="${n(0.4 - 0.15 * strength)}"/>`;
+  const way = wayOut(wall);
+  const dim = n(0.4 - 0.15 * strength);
+  const under = `${box(post.from, post.top + thick, post.to, post.top + 1.8 * thick)}${box(post.to, foot + thick, 1010, foot + 1.8 * thick)}`;
+  const [from, to] = way ?? [];
+  const plaster =
+    from && to
+      ? `<linearGradient id="${uid}under" gradientUnits="userSpaceOnUse" x1="${n(from.x)}" y1="${n(from.y)}" x2="${n(to.x)}" y2="${n(to.y)}"><stop offset="0" stop-color="#17121f" stop-opacity="0"/><stop offset="1" stop-color="#17121f" stop-opacity="${dim}"/></linearGradient><g clip-path="url(#${uid}front)" fill="url(#${uid}plaster)">${fadeOnFront(wall, [from, to])}</g><path d="${under}" fill="url(#${uid}under)"/>`
+      : `<path d="${box(post.from, post.top + thick, post.to, low)}${box(post.to, foot + thick, 1010, low)}" fill="url(#${uid}plaster)"/><path d="${under}" fill="#17121f" fill-opacity="${dim}"/>`;
   return (
     `<linearGradient id="${uid}plaster" gradientUnits="userSpaceOnUse" x1="0" y1="${n(foot)}" x2="0" y2="${n(low)}">${wallAt(0, 0.72, "#3d2b48", 0.95)}${wallAt(0.45, 0.68, "#33254a", 0.7)}${wallAt(1, 0.6, "#241c3c", 0)}</linearGradient>` +
-    `<g${besideOf(evening, wall)}><path d="${box(post.from, post.top + thick, post.to, low)}${box(post.to, foot + thick, 1010, low)}" fill="url(#${uid}plaster)"/>${shade(post.from, post.to, post.top + thick)}${shade(post.to, 1010, foot + thick)}</g>` +
+    plaster +
     slab(post.to, 1010 / share, foot) +
     slab(a, b, post.top, back(a)) +
     `<path d="M${n(back(a))} ${n(post.top - deep)}L${n(a)} ${n(post.top)}v${n(thick)}L${n(back(a))} ${n(post.top - deep + thick * share)}Z" fill="${end}"/>`
@@ -292,7 +355,17 @@ function wash(evening: Evening, wall: Ledge, bows: Bow[]): string {
       return [x, y + 14, 84, 46];
     }),
   );
-  return `<g${besideOf(evening, wall)}>${pools(evening, "front", "violet", [[middle, foot, 330, 0.54 * metre]])}${pools(evening, "front", "spill", warm, 0.72)}</g>`;
+  const violet: Oval = [middle, foot, 330, 0.54 * metre];
+  const way = wayOut(wall);
+  if (!way)
+    return (
+      pools(evening, "front", "violet", [violet]) +
+      pools(evening, "front", "spill", warm, 0.72)
+    );
+  const { uid, strength } = evening;
+  const faded = (id: string, [x, y, rx, ry]: Oval, share: number, i = 0) =>
+    `<radialGradient id="${uid}${id}${i}" href="#${uid}${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${n(x)} ${n(y)}) scale(${n(rx)} ${n(ry)})"/><g fill="url(#${uid}${id}${i})">${fadeOnFront(wall, way, [x - rx, x + rx], share * strength)}</g>`;
+  return `<g clip-path="url(#${uid}front)">${faded("violet", violet, 1)}${warm.map((oval, i) => faded("spill", oval, 0.72, i)).join("")}</g>`;
 }
 
 interface Bow {
@@ -345,8 +418,9 @@ function drawString(
   evening: Evening,
   { metre, words }: Ledge,
   bows: Bow[],
+  isFalling: boolean,
 ): string {
-  const { isRaining, seed, strength, horizon } = evening;
+  const { seed, strength, horizon } = evening;
   const dark = mix(
     paint(evening, "#2c2732", horizon),
     "#4a3a58",
@@ -374,12 +448,12 @@ function drawString(
       const p = at(t);
       const wide = isGhost ? SIZE.ghost : [0.2, 0.18, 0.24][(i + j) % 3];
       const sway = 14 * (hash(i, j + 3, seed) - 0.5);
-      // Paper would not last in the rain, and must not hang into the words.
+      // It must not hang into the words.
       const isBeside =
         words &&
         p.x - 0.5 * wide * metre < words.right + 14 &&
         p.y + 0.4 * metre > words.top - 8;
-      if (isRaining || isBeside) return "";
+      if (isFalling || isBeside) return "";
       return paper(evening, p, metre, wide, isGhost, sway);
     }),
   );

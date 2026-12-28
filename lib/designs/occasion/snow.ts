@@ -7,9 +7,9 @@ import { lightOn } from "./paint";
 import type { Point } from "./room";
 import { tone } from "./warm";
 
-/** Snow that lies on the roof next door and on what stands there. */
+/** Snow that lies on a place close to us and on what stands there. */
 
-const SNOW = "#eef3fa";
+export const SNOW = "#eef3fa";
 
 /** How big all of it is, in metres. */
 const SIZE = {
@@ -47,7 +47,7 @@ export function snowOf(
 }
 
 /** Snow along an edge, never quite level, and thin at both ends. */
-function drift(
+export function drift(
   { uid }: Evening,
   [from, to]: [Point, Point],
   high: number,
