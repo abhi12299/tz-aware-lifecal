@@ -4,6 +4,7 @@ import type { Near, NearPlace } from "../land/near";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
+import { children } from "./children";
 import { christmas } from "./christmas";
 import { diwali } from "./diwali";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
@@ -16,6 +17,7 @@ import { lunar } from "./lunar";
 import { party } from "./party";
 import type { Taken } from "./room";
 import type { Festive, Scene, When } from "./scene";
+import { streamers } from "./streamers";
 
 /** One drawing for each custom. Those without one only show their name. */
 const FESTIVE: Partial<Record<Custom, Festive>> = {
@@ -29,6 +31,8 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   lanterns: lunar,
   colors: holi,
   pumpkin: halloween,
+  streamers,
+  children,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
