@@ -50,14 +50,14 @@ Positions of the Sun, Moon and planets, rise and set times, moon phases, eclipse
 
 Lists that come from outside are refreshed by the site itself:
 
-| List | Source | Refreshed |
-|------|--------|-----------|
-| Comets | JPL Small-Body Database | Daily |
-| Asteroid flybys | JPL close approach table | Every 12 hours |
-| Meteor showers | Stellarium, following the IMO calendar | Weekly |
-| Stars | Yale Bright Star Catalogue, on two mirrors | Monthly |
+| List | Source | If it is down or slow | Refreshed |
+|------|--------|-----------------------|-----------|
+| Comets | JPL Small-Body Database | Minor Planet Center | Daily |
+| Asteroid flybys | JPL close approach table | ESA NEO Coordination Centre | Every 12 hours |
+| Meteor showers | Stellarium on GitHub, following the IMO calendar | The same file on jsDelivr | Weekly |
+| Stars | Yale Bright Star Catalogue at VizieR | Its copies at Harvard and NASA HEASARC | Monthly |
 
-Each list is checked before it is used. A picture never waits for them: it takes the last good copy, and a new one is fetched after the picture has been sent. If there is no copy within half a second, `lib/astronomy/snapshot.json` is used. Run `pnpm refresh-sky` now and then to update that file.
+The next source is asked when the one before it fails, or has not answered in 5 seconds. Each list is checked before it is used. A picture never waits for them: it takes the last good copy, and a new one is fetched after the picture has been sent. If there is no copy within half a second, `lib/astronomy/snapshot.json` is used. Run `pnpm refresh-sky` now and then to update that file.
 
 ## Weather
 
