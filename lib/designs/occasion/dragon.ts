@@ -2,6 +2,7 @@ import { clamp, mix, n } from "../svg";
 import type { Evening } from "./lights";
 import { lightOn, paint } from "./paint";
 import type { Point } from "./room";
+import { shaded } from "./shade";
 
 /**
  * A dragon boat as children carry it: wood, with a body of oiled paper that a
@@ -107,8 +108,24 @@ const HEAD = {
     "M-100 -40C-128 -44 -142 -62 -134 -84C-130 -94 -118 -94 -116 -84M-94 -14C-120 -8 -134 12 -128 36C-126 48 -114 52 -108 42",
 };
 
-/** How much each part takes of the light of its lamp after dark. */
-const LAMP = { body: 0.92, solid: 0.8, wood: 0.45 };
+/**
+ * Its colours after dark, when the lamp in it is on. They are as bright as those
+ * of a paper lantern, and few, so that hull, head and mane stay apart from afar.
+ */
+const LIT = {
+  red: "#e6361f",
+  gold: "#ffb731",
+  pale: "#ffd873",
+  green: "#35b980",
+  deep: "#14694c",
+  cream: "#ffefc6",
+  white: "#fffaf0",
+  wire: "#c22d18",
+  dark: "#6e0d12",
+  /** What stands outside, before the lit paper. */
+  oar: "#7d2513",
+  wood: "#9c5526",
+};
 
 /** The colours that lie over the parts, so that they look round. */
 function shades({ uid, spots: { lamp }, strength }: Evening): string {
@@ -122,7 +139,7 @@ function shades({ uid, spots: { lamp }, strength }: Evening): string {
     stop(0, "#fff0cc", 0.42 * day) +
     stop(0.4, "#fff0cc", 0) +
     stop(0.55, "#2a1228", 0) +
-    stop(1, "#2a1228", 0.62 - 0.3 * strength);
+    stop(1, "#2a1228", 0.62 - 0.5 * strength);
   return (
     line("hull", { x: 0, y: -165 }, { x: 0, y: -40 }, round) +
     line(
@@ -135,7 +152,7 @@ function shades({ uid, spots: { lamp }, strength }: Evening): string {
       "back",
       { x: 20, y: -60 },
       { x: 72, y: -10 },
-      stop(0, "#5a2410", 0) + stop(1, "#5a2410", 0.55),
+      stop(0, "#5a2410", 0) + stop(1, "#5a2410", 0.55 - 0.35 * strength),
     ) +
     line(
       "ends",
@@ -143,7 +160,9 @@ function shades({ uid, spots: { lamp }, strength }: Evening): string {
       { x: MIDDLE - 40 * side, y: -110 },
       round,
     ) +
-    `<radialGradient id="${uid}inner" gradientUnits="userSpaceOnUse" cx="${MIDDLE}" cy="-96" r="300" gradientTransform="translate(0 -62) scale(1 .35)">${stop(0, "#fff0b0", 0.95)}${stop(0.5, "#ffc04e", 0.62)}${stop(1, "#ff9a3c", 0)}</radialGradient>`
+    // The lamp stands in the middle of the hull, and shines up into the head.
+    `<radialGradient id="${uid}inner" gradientUnits="userSpaceOnUse" cx="${MIDDLE}" cy="-84" r="262" gradientTransform="translate(0 -57) scale(1 .32)">${stop(0, "#fff6bd", 1)}${stop(0.28, "#ffd25a", 0.95)}${stop(0.62, "#ff8a30", 0.62)}${stop(1, "#ff5a24", 0)}</radialGradient>` +
+    `<radialGradient id="${uid}mind" gradientUnits="userSpaceOnUse" cx="14" cy="-26" r="92">${stop(0, "#fff8cc", 0.95)}${stop(0.45, "#ffe07a", 0.6)}${stop(1, "#ffb731", 0)}</radialGradient>`
   );
 }
 
@@ -155,28 +174,35 @@ export function drawDragonBoat(
 ): string {
   const { uid, strength } = evening;
   const size = metre / 1000;
-  /** In the light of the hour, and later in that of its own lamp. */
-  const tone = (color: string, high: number, share: number, lit = 1) =>
-    mix(
-      paint(evening, color, y + high * size, {
-        lit: lit * lightOn(evening, 0),
-        open: 1.02,
-      }),
-      mix(color, "#ffae4a", 0.22),
-      share * strength,
-    );
-  const { body, solid, wood } = LAMP;
+  /** In the light of the hour, and after dark as its own lamp shows it. */
+  const tone = (color: string, high: number, night: string, lit = 1) => {
+    const at = y + high * size;
+    const plain = paint(evening, color, at, {
+      lit: lit * lightOn(evening, 0),
+      open: 1.02,
+    });
+    // As soon as the lamp is on, it is drawn above the shade behind the words.
+    return strength > 0
+      ? mix(shaded(evening, plain, at, 1), night, strength)
+      : plain;
+  };
   const shape = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
   const line = (d: string, stroke: string, wide: number) =>
     `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${wide}" stroke-linecap="round"/>`;
   const over = (d: string, id: string) => shape(d, `url(#${uid}${id})`);
 
-  const gold = tone(COLORS.gold, -140, solid, 1.3);
-  const paleGold = tone("#f0b866", -240, solid, 1.3);
-  const red = tone(COLORS.red, -140, body);
-  const green = tone(COLORS.green, -240, solid);
-  const cream = tone(COLORS.cream, -240, solid, 1.2);
-  const timber = tone(COLORS.wood, -30, wood);
+  const gold = tone(COLORS.gold, -140, LIT.gold, 1.3);
+  const paleGold = tone("#f0b866", -240, LIT.pale, 1.3);
+  const oar = tone("#f0b866", -240, LIT.oar, 1.3);
+  const red = tone(COLORS.red, -140, LIT.red);
+  const green = tone(COLORS.green, -240, LIT.green);
+  const cream = tone(COLORS.cream, -240, LIT.cream, 1.2);
+  const timber = tone(COLORS.wood, -30, LIT.wood);
+  /** A light over a part, once the lamp is on. */
+  const glow = (d: string, id: string) =>
+    strength > 0
+      ? `<path d="${d}" fill="url(#${uid}${id})" fill-opacity="${n(strength)}"/>`
+      : "";
 
   const stand = [262, 508]
     .map((at) =>
@@ -188,16 +214,16 @@ export function drawDragonBoat(
     .join("");
   const edges = line(
     "M234 -57H246M280 -57H292M480 -57H492M526 -57H538",
-    tone("#c89560", -58, wood, 1.4),
+    tone("#c89560", -58, "#e8a357", 1.4),
     5,
   );
-  const rail = shape("M262 -20H508V-6H262Z", tone("#7c4f2b", -10, wood));
+  const rail = shape("M262 -20H508V-6H262Z", tone("#7c4f2b", -10, "#74391a"));
 
   const seat = edgeAt(286);
   const drum =
     shape(
       `M256 ${n(seat + 4)}Q246 ${n(seat - 26)} 256 ${n(seat - 54)}H314Q324 ${n(seat - 26)} 314 ${n(seat + 4)}Z`,
-      tone("#a82a22", -190, solid),
+      tone("#a82a22", -190, "#c92a1b"),
     ) +
     line(
       `M255 ${n(seat - 44)}Q285 ${n(seat - 36)} 315 ${n(seat - 44)}`,
@@ -211,26 +237,26 @@ export function drawDragonBoat(
       const top = edgeAt(at) - 46;
       const low = keelAt(at) - 4;
       return (
-        line(`M${at - 16} ${n(top)}L${at + 14} ${n(low - 34)}`, paleGold, 7) +
+        line(`M${at - 16} ${n(top)}L${at + 14} ${n(low - 34)}`, oar, 7) +
         shape(
           `M${at + 5} ${n(low - 40)}L${at + 19} ${n(low - 44)}Q${at + 38} ${n(low - 8)} ${at + 34} ${n(low + 8)}Q${at + 24} ${n(low + 14)} ${at + 14} ${n(low + 10)}Q${at + 4} ${n(low - 10)} ${at + 5} ${n(low - 40)}Z`,
-          paleGold,
+          oar,
         )
       );
     })
     .join("");
 
   const hull =
-    shape(INSIDE, tone("#7a2a1c", -130, body, 0.6)) +
+    shape(INSIDE, tone("#7a2a1c", -130, "#ffc35c", 0.6)) +
     drum +
-    shape(HULL, tone(COLORS.green, -70, body)) +
+    shape(HULL, tone(COLORS.green, -70, "#1e9a69")) +
     shape(RED_SIDE, red) +
-    line(SCALES, gold, 4.5) +
+    glow(HULL, "inner") +
+    line(SCALES, tone(COLORS.gold, -140, LIT.wire, 1.3), 4.5) +
     over(HULL, "hull") +
-    `<path d="${HULL}" fill="url(#${uid}inner)" fill-opacity="${n(strength)}"/>` +
     line(
       strip(edgeAt, edgeAt).split("L").slice(0, 19).join("L").replace("Z", ""),
-      gold,
+      tone(COLORS.gold, -140, LIT.pale, 1.3),
       11,
     );
 
@@ -238,7 +264,7 @@ export function drawDragonBoat(
     shape(LOCKS, green) +
     shape(FINS, green) +
     shape(TUFT, green) +
-    line(VEINS, tone("#1d5a48", -300, solid), 5) +
+    line(VEINS, tone("#1d5a48", -300, LIT.deep), 5) +
     shape(TAIL, red) +
     line(
       "M676 -262C684 -200 650 -140 580 -110M662 -270C670 -214 640 -160 566 -122",
@@ -252,7 +278,7 @@ export function drawDragonBoat(
       gold,
       5,
     ) +
-    shape(THROAT, tone("#f0cb86", -220, body, 1.2)) +
+    shape(THROAT, tone("#f0cb86", -220, "#ffdc86", 1.2)) +
     line(
       "M82 -236L102 -232M80 -212L102 -210M84 -188L108 -190M96 -166L122 -172M116 -148L138 -156",
       gold,
@@ -260,13 +286,13 @@ export function drawDragonBoat(
     ) +
     over(NECK, "ends");
 
-  const dark = tone("#5c1518", -240, 0.35, 0.5);
-  const white = tone("#fff8ea", -260, 0.8, 1.3);
+  const dark = tone("#5c1518", -240, LIT.dark, 0.5);
+  const white = tone("#fff8ea", -260, LIT.white, 1.3);
   const head =
-    shape(HEAD.hornBack, tone("#b98a34", -350, solid, 0.7)) +
+    shape(HEAD.hornBack, tone("#b98a34", -350, "#d98f2c", 0.7)) +
     shape(HEAD.beard, green) +
     shape(HEAD.mouth, dark) +
-    shape(HEAD.tongue, tone("#e2574c", -230, solid)) +
+    shape(HEAD.tongue, tone("#e2574c", -230, "#ff6650")) +
     shape(HEAD.teethBelow, white) +
     shape(HEAD.jaw, gold) +
     shape(HEAD.ear, green) +
@@ -275,13 +301,15 @@ export function drawDragonBoat(
     over(HEAD.jaw, "head") +
     over(HEAD.skull, "head") +
     over(HEAD.skull, "back") +
-    shape(HEAD.snout, tone("#ffd98a", -300, solid, 1.4)) +
+    glow(HEAD.jaw, "mind") +
+    glow(HEAD.skull, "mind") +
+    shape(HEAD.snout, tone("#ffd98a", -300, "#ffe9a6", 1.4)) +
     shape(HEAD.teeth, white) +
     line(HEAD.lip, red, 8) +
     line(HEAD.cheek, red, 6) +
-    shape(HEAD.brow, tone(COLORS.red, -320, solid)) +
+    shape(HEAD.brow, tone(COLORS.red, -320, "#d92a17")) +
     `<circle cx="-12" cy="-46" r="17" fill="${white}"/>` +
-    `<circle cx="-17" cy="-45" r="9.5" fill="${tone("#1d1420", -300, 0)}"/>` +
+    `<circle cx="-17" cy="-45" r="9.5" fill="${tone("#1d1420", -300, "#1d0f18")}"/>` +
     `<circle cx="-20" cy="-49" r="3" fill="${white}"/>` +
     `<ellipse cx="-92" cy="-38" rx="7" ry="5" fill="${dark}"/>` +
     line(HEAD.whiskers, paleGold, 6);
