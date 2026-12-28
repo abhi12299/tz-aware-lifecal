@@ -513,6 +513,31 @@ export const live: Design = {
     const discs: (Point & { radius: number })[] = [];
     if (isSunDrawn) discs.push({ ...sunAt, radius: sunDisc });
     if (isMoonDrawn) discs.push({ ...moonAt, radius: moonDisc });
+    /** Beside a landmark that it would be behind, but not out of a hill. */
+    const stepOut = ({ x, y }: Point, reach: number): Point | null => {
+      if (!land.landmark) return null;
+      const [from, to] = land.landmark;
+      const sides = [from - reach - 6, to + reach + 6]
+        .filter((side) => Math.abs(side - x) < (to - from) / 2 + 2 * reach + 9)
+        .sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+      for (const side of sides)
+        if (
+          side > EDGE + reach &&
+          side < WIDTH - EDGE - reach &&
+          y <= land.skyline(side - reach, side + reach) - reach - 6 &&
+          discs.every(
+            (d) => Math.hypot(side - d.x, y - d.y) >= d.radius + reach + 9.9,
+          )
+        )
+          return { x: side, y };
+      return null;
+    };
+    /** Lines and dots would look like a part of it if they touched it. */
+    const isByLandmark = ({ x, y }: Point) =>
+      land.landmark !== null &&
+      x > land.landmark[0] - 8 &&
+      x < land.landmark[1] + 8 &&
+      y > land.skyline(x - 8, x + 8) - 8;
     /**
      * The nearest place where something small can be seen whole: on the
      * screen, above the land and beside the discs. Null if it is behind a hill.
@@ -520,7 +545,7 @@ export const live: Design = {
     const settle = (point: Point, reach: number): Point | null => {
       const x = clamp(point.x, EDGE + reach, WIDTH - EDGE - reach);
       const floor = land.skyline(x - reach, x + reach) - reach - 6;
-      if (point.y - floor > 2 * reach) return null;
+      if (point.y - floor > 2 * reach) return stepOut({ x, y: point.y }, reach);
       const start = { x, y: Math.min(point.y, floor) };
       const isClear = (p: Point) =>
         p.x >= EDGE + reach &&
@@ -687,7 +712,9 @@ export const live: Design = {
       if (labels.add(name, middle, around, STAR_NAME, starName, 2.5)) named++;
     }
     const isCovered = (p: Point) =>
-      isBehindMoon(p) || labels.boxes.some((box) => isIn(p, box));
+      isBehindMoon(p) ||
+      isByLandmark(p) ||
+      labels.boxes.some((box) => isIn(p, box));
 
     /** A straight line, less the parts behind the Moon or a name. */
     const lineAround = (from: Point, to: Point): string => {

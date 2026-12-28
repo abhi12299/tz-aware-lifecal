@@ -1,4 +1,5 @@
 import type { Cover } from "./climate";
+import type { DrawingName } from "./landmark-list";
 
 export const SCENES = [
   "coast",
@@ -8,6 +9,15 @@ export const SCENES = [
   "desert",
 ] as const;
 export type Scene = (typeof SCENES)[number];
+
+/** A landmark that is in view somewhere. */
+export interface Sight {
+  drawing: DrawingName;
+  /** Metres, or null if the source does not say. */
+  height: number | null;
+  /** How far off it is: 0 right there, 1 where it goes out of view. */
+  away: number;
+}
 
 /** What the land looks like around a place. */
 export interface Terrain {
@@ -26,6 +36,8 @@ export interface Terrain {
   isFrozen: boolean;
   /** Nothing but water around, as on a boat. */
   isAtSea: boolean;
+  /** Usually none. Where there are more, they take turns by day. */
+  landmarks?: Sight[];
 }
 
 export function isScene(value: string): value is Scene {
@@ -41,6 +53,8 @@ export function withScene(terrain: Terrain | null, scene: Scene): Terrain {
     cover: "fields",
     trees: scene === "plains" ? "broad" : "fir",
     ...terrain,
+    // On land that is made up it would stand in the wrong place.
+    landmarks: scene === terrain?.scene ? terrain.landmarks : [],
     ...(scene === "desert" ? { cover: "bare" } : {}),
     hasSnow: scene === "mountains",
     isAtSea: false,

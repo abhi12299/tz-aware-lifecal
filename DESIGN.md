@@ -71,7 +71,7 @@ Retain the altitude-based morning and evening interpolation. Use these anchors i
 
 ## Landscapes in Live sky
 
-Measurements decide the land, never the name of a place. Heights give its shape: coast, plains, hills, mountains or desert. Rain and warmth give what grows on it: bare ground, dry grass, savanna, fields, forest or tundra, and ice where it never thaws. Any shape can meet any climate. A town stands near a big city, palms where it is warm all year, snow on high peaks. If the lookup fails, the land is the ordinary hills in this same style, so a failure never looks like one.
+Measurements decide the land, never the name of a place. A landmark is the one thing that belongs to a place alone, and it changes nothing about the land it stands in. Heights give its shape: coast, plains, hills, mountains or desert. Rain and warmth give what grows on it: bare ground, dry grass, savanna, fields, forest or tundra, and ice where it never thaws. Any shape can meet any climate. A town stands near a big city, palms where it is warm all year, snow on high peaks. If the lookup fails, the land is the ordinary hills in this same style, so a failure never looks like one.
 
 ### One picture, one light
 
@@ -124,15 +124,27 @@ Only woods and fields put dark trees along the near edge. On open land nothing s
 - A town in hills, mountains, desert or by the sea is a small ribbon, lower than the land around it. Towers never stand above peaks. In the desert it lies in the gap beside the dune. By the sea a wall along the water carries every house.
 - Lit windows follow the hour: about 4 in 10 at half past seven in the evening, 1 in 20 at three in the morning. A dark wet or foggy day has a few.
 - The railway belongs to cities that reach 24 km out or more, except old ones. The train has four cars, stands clear of the flats, is not there every hour, and stops for the night. It is a drawing, not a timetable.
-- No famous buildings. They compete with the Sun, promise a view that may be wrong, and make ordinary places second best.
 
 - A single tree needs a dark footprint and roots, or it floats. Its shadow fades with the air, as the tree does.
+
+### Landmarks
+
+A place with a landmark is the same calm picture with one thing in it that people there know. A place without one is not second best: it looks exactly as it would if there were no landmarks at all.
+
+- One for each picture. Where a city has two, they take turns by day.
+- Draw a thing by what makes it known, in its true proportions, with no more detail than the houses beside it have. If it could be any tower or dome, leave it out.
+- Taller things are drawn taller, but by the logarithm of their height: 60 units for a gate, 138 for the highest tower. A wide one stays within 216 units unless its drawing asks for more. A mountain reaches 112 at most, and gets smaller and paler with distance.
+- It stands where it belongs: in the gap between the blocks, at the end of the town by the sea, out in the water, on the crest of a hill, in the sand, or behind all the land. Blocks, trees and the railway make room and keep lower beside it.
+- Never mirror one. The land flips, the statue's arm and the tower's lean do not.
+- It takes its light from the Sun or Moon like every wall. At night it is lit about as much as in life, by lamps that stand on the ground, and a quarter of that from 1 to 6. What has no lights is a dark shape. Never let one shine brighter than the Moon.
+- The Sun and Moon may set behind it. Planets step to its side, and the trail, star lines and meteors stop 8 units short of it, or they look like part of it.
+- Treat the sacred places of every faith alike: the same light, the same detail, no signs or writing. Leave out sites that are contested, or that the people they belong to do not want shown.
 
 ### Speed
 
 One dot for each pixel of the phone, and only from the top of the land down. The server packs the pictures inside the drawing with zlib. Keep loops over dots free of new arrays, take noise from the table, look at waves every third dot, and give no colour to slopes that others hide.
 
-The land costs time and bytes. On the same 11 scenes and machine, Live sky with cut silhouettes took 144 ms and 712 KB for each picture, and with this land it takes 185 ms and 869 KB. Do not let it grow from there. Measure the two versions in turns, because runs at different times on a busy machine differ by more than the change.
+The land costs time and bytes. On the same 11 scenes and machine, Live sky with cut silhouettes took 144 ms and 712 KB for each picture, and with this land it takes 185 ms and 869 KB. A landmark adds about 15 ms and 10 KB, and nothing where there is none. Do not let it grow from there. Measure the two versions in turns, because runs at different times on a busy machine differ by more than the change.
 
 ## Festivals and occasions in Live sky
 

@@ -1,3 +1,4 @@
+import type { Landmark, Stand } from "../landmark";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { channels, clamp, mix } from "../svg";
@@ -182,12 +183,17 @@ export function drawCoast(
     source,
     style,
     isAtSea,
+    landmark,
+    place,
   }: {
     light: Light;
     source: Source | null;
     /** The town along the shore, if this is a big city. */
     style: Style | null;
     isAtSea: boolean;
+    landmark: Landmark | null;
+    /** Draws it, once all that is behind it is there. */
+    place: (stand: Stand) => void;
   },
 ) {
   const { look, canvas } = view;
@@ -199,7 +205,11 @@ export function drawCoast(
     isMirrored ? { from: 1000 - b, to: 1000 - a } : { from: a, to: b };
   const town = style && !isAtSea ? span(640, 1000) : null;
   drawSea(view, light, { source, town: town && [town.from, town.to] });
-  if (isAtSea) return;
+  if (isAtSea) return place({ x: 500, foot: 5, away: 0.3 });
+  const { ground, isInWater, isBySea, isAcross } = landmark?.drawing ?? {};
+  const half = landmark?.half ?? 0;
+  // Mountains rise behind the shore, and some things stand out in the water.
+  if (ground) place({ x: isMirrored ? 540 : 430, foot: 4, away: 0 });
 
   // The far headland drops to the sea in two uneven steps.
   const tall = 0.85 + 0.3 * hash(seed, 1, 80);
@@ -225,19 +235,35 @@ export function drawCoast(
     top: (x) => far(x) * tall * flat,
     turf: 1,
   });
+  const isAfloat = isInWater && isBySea && !ground;
+  const isAshore = landmark && !ground && !isAfloat;
   if (town && style) {
-    drawBlocks(view, { style, ...town, size: 0.72, foot: 2.5, beyond: 0.12 });
+    // A slim tower stands among the others, anything else at the end of them.
+    const isSlim = isAshore && !isInWater && half < 44;
+    const x = side(isSlim ? 716 : 644 - half);
+    const quay = isAshore && !isSlim ? half * 2 + 10 : 0;
+    drawBlocks(view, {
+      style,
+      ...town,
+      size: 0.72,
+      foot: 2.5,
+      beyond: 0.12,
+      open: isSlim && [x - half - 4, x + half + 4],
+    });
     // A wall along the water, for all of it to stand on.
     const stone = under([176, 170, 160], view.lamp, 0.25, 0.75);
     const { horizon, k } = view;
     canvas.box(
-      town.from - 4,
+      town.from - 4 - (isMirrored ? 0 : quay),
       horizon - 0.6 * k,
-      town.to + 4,
+      town.to + 4 + (isMirrored ? quay : 0),
       horizon + 4 * k,
       stone,
       land,
     );
+    if (isAshore && isInWater) place({ x, foot: 3.4, away: 0.34 });
+    else if (isAshore)
+      place({ x, foot: 0.6, away: 0.34, shore: 4, deep: isSlim ? 0 : 30 });
     drawWood(view, land, {
       foot: () => 0.5,
       size: 5,
@@ -245,7 +271,40 @@ export function drawCoast(
       seed: seed + 82,
       ...town,
     });
+    // Houses and trees go on up to its side, so that it belongs to the town.
+    if (quay)
+      drawWood(view, land, {
+        foot: () => 0.5,
+        size: 6,
+        count: 9,
+        seed: seed + 86,
+        ...span(618, 664),
+      });
+  } else if (isAshore) {
+    // Low green land runs out from the headland for it to stand on.
+    const x = side(610);
+    const bank = curve(
+      [
+        [606 - half - 130, -8],
+        [606 - half - 60, 2],
+        [606 - half - 20, 5],
+        [1000, 6],
+      ],
+      isMirrored,
+    );
+    drawShore(view, { z: 5, deep: 1.4, top: bank, turf: 1 });
+    place({ x, foot: 2, away: 0.3 });
+    if (look.cover !== "tundra" && !isBySea)
+      drawWood(view, veilFor(view, 0.4, 10), {
+        foot: () => 4,
+        size: 6,
+        count: 26,
+        seed: seed + 83,
+        ...span(610 - half - 40, 1000),
+      });
   }
+  if (isAfloat)
+    place({ x: side(isAcross ? 690 - half : 500), foot: 6, away: 0.3 });
 
   const hook = curve(
     [

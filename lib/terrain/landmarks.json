@@ -1,0 +1,476 @@
+{
+  "Q245347": {
+    "latitude": 28.612863888,
+    "longitude": 77.229305555,
+    "height": 42,
+    "rise": null
+  },
+  "Q187635": {
+    "latitude": 28.524355,
+    "longitude": 77.185248,
+    "height": 72.5,
+    "rise": null
+  },
+  "Q9141": {
+    "latitude": 27.175,
+    "longitude": 78.041944444,
+    "height": 73,
+    "rise": null
+  },
+  "Q864862": {
+    "latitude": 18.921836,
+    "longitude": 72.834705,
+    "height": 26,
+    "rise": 10
+  },
+  "Q739641": {
+    "latitude": 22.58527,
+    "longitude": 88.34694,
+    "height": 85,
+    "rise": null
+  },
+  "Q1771696": {
+    "latitude": 17.36160692,
+    "longitude": 78.47465723,
+    "height": 48.7,
+    "rise": null
+  },
+  "Q836531": {
+    "latitude": 26.924,
+    "longitude": 75.82672,
+    "height": null,
+    "rise": null
+  },
+  "Q180422": {
+    "latitude": 31.62,
+    "longitude": 74.876667,
+    "height": null,
+    "rise": null
+  },
+  "Q3595166": {
+    "latitude": 9.9658,
+    "longitude": 76.2421,
+    "height": null,
+    "rise": null
+  },
+  "Q283257": {
+    "latitude": 12.979693,
+    "longitude": 77.590658,
+    "height": null,
+    "rise": null
+  },
+  "Q1424358": {
+    "latitude": 9.919722222,
+    "longitude": 78.119444444,
+    "height": null,
+    "rise": null
+  },
+  "Q1587164": {
+    "latitude": 13.03388889,
+    "longitude": 80.26972222,
+    "height": null,
+    "rise": null
+  },
+  "Q330872": {
+    "latitude": 31.588055555,
+    "longitude": 74.309444444,
+    "height": 53.75,
+    "rise": null
+  },
+  "Q500983": {
+    "latitude": 33.729722222,
+    "longitude": 73.037222222,
+    "height": 90,
+    "rise": null
+  },
+  "Q497536": {
+    "latitude": 23.762222222,
+    "longitude": 90.378611111,
+    "height": 155,
+    "rise": null
+  },
+  "Q889902": {
+    "latitude": 27.721389,
+    "longitude": 85.361944,
+    "height": 36,
+    "rise": null
+  },
+  "Q272153": {
+    "latitude": 7.956944444,
+    "longitude": 80.759722222,
+    "height": 180,
+    "rise": 349
+  },
+  "Q464535": {
+    "latitude": 16.79833333,
+    "longitude": 96.14944444,
+    "height": 112,
+    "rise": null
+  },
+  "Q724970": {
+    "latitude": 13.743688888,
+    "longitude": 100.488919444,
+    "height": null,
+    "rise": null
+  },
+  "Q43473": {
+    "latitude": 13.4125,
+    "longitude": 103.866666666,
+    "height": null,
+    "rise": 65
+  },
+  "Q190128": {
+    "latitude": 20.9,
+    "longitude": 107.2,
+    "height": null,
+    "rise": null
+  },
+  "Q83063": {
+    "latitude": 3.157777777,
+    "longitude": 101.711666666,
+    "height": 452.0192898,
+    "rise": null
+  },
+  "Q548679": {
+    "latitude": 1.2825,
+    "longitude": 103.86,
+    "height": null,
+    "rise": null
+  },
+  "Q145151": {
+    "latitude": -6.175388888,
+    "longitude": 106.827138888,
+    "height": 137,
+    "rise": 4
+  },
+  "Q1484": {
+    "latitude": 13.256666666,
+    "longitude": 123.685,
+    "height": null,
+    "rise": 2447
+  },
+  "Q125445": {
+    "latitude": 39.8822,
+    "longitude": 116.4066,
+    "height": null,
+    "rise": null
+  },
+  "Q212610": {
+    "latitude": 40.43801667,
+    "longitude": 116.5619,
+    "height": null,
+    "rise": null
+  },
+  "Q798826": {
+    "latitude": 40.35428,
+    "longitude": 116.00649,
+    "height": null,
+    "rise": null
+  },
+  "Q223207": {
+    "latitude": 31.241669444,
+    "longitude": 121.494716666,
+    "height": 468,
+    "rise": 29
+  },
+  "Q214855": {
+    "latitude": 22.279166666,
+    "longitude": 114.161388888,
+    "height": 367.4,
+    "rise": null
+  },
+  "Q83101": {
+    "latitude": 25.033611111,
+    "longitude": 121.564722222,
+    "height": 508,
+    "rise": null
+  },
+  "Q69134": {
+    "latitude": 37.551216,
+    "longitude": 126.988276,
+    "height": 236.83,
+    "rise": 506.7
+  },
+  "Q183536": {
+    "latitude": 35.658611111,
+    "longitude": 139.745555555,
+    "height": 399.6,
+    "rise": null
+  },
+  "Q39231": {
+    "latitude": 35.360555555,
+    "longitude": 138.7275,
+    "height": null,
+    "rise": 3777.24
+  },
+  "Q1046403": {
+    "latitude": 34.980555555,
+    "longitude": 135.747777777,
+    "height": null,
+    "rise": null
+  },
+  "Q191763": {
+    "latitude": 34.29577,
+    "longitude": 132.320105,
+    "height": null,
+    "rise": null
+  },
+  "Q12495": {
+    "latitude": 25.197222222,
+    "longitude": 55.274166666,
+    "height": 829.8,
+    "rise": null
+  },
+  "Q656743": {
+    "latitude": 24.711389,
+    "longitude": 46.674444,
+    "height": 302,
+    "rise": null
+  },
+  "Q1335640": {
+    "latitude": 29.39,
+    "longitude": 48.003055555,
+    "height": 187,
+    "rise": null
+  },
+  "Q1140026": {
+    "latitude": 35.699722222,
+    "longitude": 51.338055555,
+    "height": 45,
+    "rise": 1183
+  },
+  "Q37200": {
+    "latitude": 29.97915,
+    "longitude": 31.13422,
+    "height": 146.7,
+    "rise": 95
+  },
+  "Q41346": {
+    "latitude": 33.607341666,
+    "longitude": -7.632561111,
+    "height": null,
+    "rise": null
+  },
+  "Q683632": {
+    "latitude": 13.905277777,
+    "longitude": -4.555555555,
+    "height": 16,
+    "rise": null
+  },
+  "Q788084": {
+    "latitude": -20.250833333,
+    "longitude": 44.418333333,
+    "height": null,
+    "rise": null
+  },
+  "Q7296": {
+    "latitude": -3.066666666,
+    "longitude": 37.359166666,
+    "height": null,
+    "rise": 5895
+  },
+  "Q213360": {
+    "latitude": -33.96216,
+    "longitude": 18.41352,
+    "height": null,
+    "rise": 1055
+  },
+  "Q243": {
+    "latitude": 48.858296,
+    "longitude": 2.294479,
+    "height": 330,
+    "rise": null
+  },
+  "Q20892": {
+    "latitude": 48.635833333,
+    "longitude": -1.510277777,
+    "height": null,
+    "rise": 17
+  },
+  "Q41225": {
+    "latitude": 51.50067,
+    "longitude": -0.12457,
+    "height": 96,
+    "rise": 17
+  },
+  "Q39671": {
+    "latitude": 51.178888888,
+    "longitude": -1.826111111,
+    "height": null,
+    "rise": null
+  },
+  "Q82425": {
+    "latitude": 52.516272222,
+    "longitude": 13.377722222,
+    "height": 26,
+    "rise": null
+  },
+  "Q4176": {
+    "latitude": 50.941388888,
+    "longitude": 6.958333333,
+    "height": 157,
+    "rise": null
+  },
+  "Q12012965": {
+    "latitude": 51.88861,
+    "longitude": 4.63472,
+    "height": null,
+    "rise": null
+  },
+  "Q136661": {
+    "latitude": 52.473889,
+    "longitude": 4.816389,
+    "height": null,
+    "rise": null
+  },
+  "Q1374": {
+    "latitude": 45.976388888,
+    "longitude": 7.658611111,
+    "height": null,
+    "rise": 1043
+  },
+  "Q10285": {
+    "latitude": 41.890277777,
+    "longitude": 12.492222222,
+    "height": 48,
+    "rise": null
+  },
+  "Q39054": {
+    "latitude": 43.72301,
+    "longitude": 10.396624,
+    "height": 58.36,
+    "rise": 210
+  },
+  "Q48435": {
+    "latitude": 41.40369,
+    "longitude": 2.17433,
+    "height": 172.5,
+    "rise": 46
+  },
+  "Q215003": {
+    "latitude": 38.691388888,
+    "longitude": -9.215833333,
+    "height": 35,
+    "rise": null
+  },
+  "Q10288": {
+    "latitude": 37.971527,
+    "longitude": 23.726601,
+    "height": 13.72,
+    "rise": null
+  },
+  "Q80541": {
+    "latitude": 41.0053851,
+    "longitude": 28.9768247,
+    "height": 64,
+    "rise": null
+  },
+  "Q129846": {
+    "latitude": 55.7525,
+    "longitude": 37.623055555,
+    "height": 47.5,
+    "rise": null
+  },
+  "Q830054": {
+    "latitude": 50.452777777,
+    "longitude": 30.514444444,
+    "height": null,
+    "rise": null
+  },
+  "Q271466": {
+    "latitude": 64.141944444,
+    "longitude": -21.926944444,
+    "height": 74,
+    "rise": null
+  },
+  "Q9202": {
+    "latitude": 40.689209166,
+    "longitude": -74.044425277,
+    "height": 47,
+    "rise": null
+  },
+  "Q54109": {
+    "latitude": 38.889722222,
+    "longitude": -77.009166666,
+    "height": 88,
+    "rise": null
+  },
+  "Q29294": {
+    "latitude": 41.878611,
+    "longitude": -87.635833,
+    "height": 442.1,
+    "rise": null
+  },
+  "Q2027162": {
+    "latitude": 38.624611111,
+    "longitude": -90.184972222,
+    "height": 192.024378,
+    "rise": null
+  },
+  "Q7987055": {
+    "latitude": 36.99,
+    "longitude": -110.083,
+    "height": null,
+    "rise": 260.9093136
+  },
+  "Q44440": {
+    "latitude": 37.819722222,
+    "longitude": -122.478611111,
+    "height": 227.3812476,
+    "rise": null
+  },
+  "Q5317": {
+    "latitude": 47.6204,
+    "longitude": -122.3491,
+    "height": 184,
+    "rise": null
+  },
+  "Q134883": {
+    "latitude": 43.642752777,
+    "longitude": -79.387147222,
+    "height": 553.3,
+    "rise": null
+  },
+  "Q928541": {
+    "latitude": 19.426944444,
+    "longitude": -99.1675,
+    "height": null,
+    "rise": null
+  },
+  "Q1128327": {
+    "latitude": 20.682888888,
+    "longitude": -88.568611111,
+    "height": 24,
+    "rise": null
+  },
+  "Q79961": {
+    "latitude": -22.951915648,
+    "longitude": -43.210464122,
+    "height": 30.1,
+    "rise": 67
+  },
+  "Q4155889": {
+    "latitude": -15.799722222,
+    "longitude": -47.864166666,
+    "height": null,
+    "rise": null
+  },
+  "Q3448354": {
+    "latitude": -27.125833333,
+    "longitude": -109.276944444,
+    "height": null,
+    "rise": null
+  },
+  "Q45178": {
+    "latitude": -33.857058,
+    "longitude": 151.214897,
+    "height": 67,
+    "rise": 15
+  },
+  "Q722125": {
+    "latitude": -36.848472222,
+    "longitude": 174.762305555,
+    "height": 328,
+    "rise": null
+  }
+}

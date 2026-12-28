@@ -79,3 +79,15 @@ export function cityAt({ latitude, longitude }: Place): City | null {
   }
   return best;
 }
+
+/** How far the city around a place reaches, or 0 in the country. */
+export function reachAt({ latitude, longitude }: Place): number {
+  let [best, near] = [0, 1];
+  for (const [lat, lon, reach] of CITIES) {
+    const north = (latitude - lat) * 111;
+    const east = (longitude - lon) * 111 * Math.cos((latitude * Math.PI) / 180);
+    const share = Math.hypot(north, east) / reach;
+    if (share < near) [best, near] = [reach, share];
+  }
+  return best;
+}
