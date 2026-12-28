@@ -9,16 +9,22 @@ import {
   NEAR_SHADE,
   type Near,
   type NearPlace,
+  type Outline,
   type Words,
 } from "./near";
+import { type Crown, edgeOf, growPersimmon, type Persimmon } from "./persimmon";
 import { type View, veilFor } from "./view";
 
 type Corner = [x: number, y: number];
 
 /**
  * A corner of a Korean yard, close to us: a low white wall under a small roof of
- * tiles, and before it a wide wooden bench that people sit on. A tree stands
- * behind the wall. What is on it is small enough to be on a table.
+ * tiles, and before it a wide wooden bench that people sit on. A persimmon tree
+ * stands behind the wall, and one branch of it reaches over to our side.
+ *
+ * The tree goes far up into the sky, so the yard stands where no planet and no
+ * name is. If both sides have one, the tree has a lower crown, and at last the
+ * whole yard is lower. No leaf is ever left out.
  */
 export interface Court extends Near {
   /** A point so many metres to our right, above our eyes and away from us. */
@@ -27,13 +33,31 @@ export interface Court extends Near {
   plaster: Corner[];
   tiles: Corner[];
   bench: Corner[];
-  /** The top of the wall, behind which the tree comes up. */
-  ridge: number;
+  tree: Persimmon;
+  /** How much snow lies, from 0 to 1. */
+  white: number;
 }
+
+/** How the yard can stand, the best way first, and how much lower in metres. */
+const STANDS: (Crown & { low: number })[] = [
+  { full: [1, 1, 1], drop: 0, low: 0 },
+  { full: [0.6, 0.6, 0.6], drop: 0, low: 0 },
+  { full: [1, 0.6, 0], drop: 4, low: 0 },
+  { full: [0, 0.6, 1], drop: 4, low: 0 },
+  { full: [1, 0, 0], drop: 24, low: 0 },
+  { full: [0.2, 0.2, 0.2], drop: 8, low: 0 },
+  { full: [0, 0, 0], drop: 24, low: 0 },
+  { full: [0, 0, 0], drop: 40, low: 0 },
+  { full: [0, 0, 0], drop: 40, low: 0.12 },
+  { full: [0, 0, 0], drop: 40, low: 0.24 },
+];
+type Stand = (typeof STANDS)[number];
+/** Where the two lanterns hang, how far off, and the end of their tassels. */
+export const HANG = { across: [744, 820], away: 4.6, end: -68 };
 
 /** The wall, in metres: its left end, how far it is, and its heights. */
 const WALL = { right: 1.44, away: 6, deep: 0.3 };
-const HIGH = { ridge: 0.3, eave: 0.12, stones: -0.52 };
+const HIGH = { ridge: 0.3, eave: 0.12, stones: -0.44 };
 const EAVE = { out: 0.2, side: 0.1 };
 const TILE = { gap: 0.17, round: 0.047 };
 /** The bench: its left side, its two long edges, and how thick its boards are. */
@@ -41,7 +65,7 @@ export const BENCH = {
   right: 1.05,
   near: 2.95,
   far: 4.3,
-  up: -0.47,
+  up: -0.42,
   thick: 0.09,
 };
 
@@ -51,20 +75,57 @@ const STONE: Rgb = [178, 164, 146];
 const CLAY: Rgb = [98, 102, 110];
 const WOOD: Rgb = [178, 126, 80];
 
-export const court: NearPlace<Court> = { busy: [690, 1000], draw: drawCourt };
+/** Its left end below the tiles, and that of its tiles. */
+const FROM = { wall: 697, tiles: 677 };
 
-function drawCourt(view: View, words: Words | null): Court {
-  const { canvas, lamp, look, horizon, k } = view;
-  const veil = veilFor(view, NEAR_AIR, 150);
-  const metre = LENS / BENCH.far;
-  const from = 697;
-  // Under long words on a short screen all of it is a little higher.
-  const down = downFor(view, words, { from, metre, down: -BENCH.up });
-  const lift = -BENCH.up - down;
+export const court: NearPlace<Court> = {
+  busy: [690, 1000],
+  draw: (view, words) => drawCourt(view, words, STANDS[0]),
+  heights: STANDS.map((stand) => ({
+    outline(view, words): Outline {
+      const { tree, ridge } = placesFor(view, words, stand);
+      return edgeOf(tree, FROM.tiles, ridge - 10 * view.k);
+    },
+    draw: (view, words) => drawCourt(view, words, stand),
+  })),
+};
+
+/** Where all of it is, if it stands like that. */
+function placesFor(
+  view: Pick<View, "horizon" | "k">,
+  words: Words | null,
+  stand: Stand,
+) {
+  const { horizon, k } = view;
+  const metre = (LENS * k) / HANG.away;
+  // Lanterns may not hang into long words, so there is only so much room.
+  const isLong = words !== null && words.right + 14 > HANG.across[0] - 32;
+  const room = isLong
+    ? Math.max(0, (words.top - 10 - horizon) / k + HANG.end)
+    : Number.POSITIVE_INFINITY;
+  const drop = Math.min(stand.drop, room);
+  const low = Math.min(stand.low, ((room - drop) * k) / metre);
+  // Under long words on a short screen the bench is a little higher.
+  const down = downFor(view, words, {
+    from: FROM.wall,
+    metre: LENS / BENCH.far,
+    down: low - BENCH.up,
+  });
+  const lift = low - BENCH.up - down;
   const at: Court["at"] = (right, up, away) => [
     500 + (LENS * right) / away,
-    horizon - (LENS * k * (up + (up < 0 ? lift : 0))) / away,
+    horizon - (LENS * k * (up - low + (up < 0 ? lift : 0))) / away,
   ];
+  const ridge = at(0, HIGH.ridge, WALL.away + WALL.deep / 2)[1];
+  const sunk = { horizon: horizon + low * metre, k, ridge };
+  const tree = growPersimmon(sunk, { ...stand, drop }, HANG.across);
+  return { at, down, ridge, tree };
+}
+
+function drawCourt(view: View, words: Words | null, stand: Stand): Court {
+  const { canvas, lamp, look, horizon, k } = view;
+  const veil = veilFor(view, NEAR_AIR, 150);
+  const { at, down, ridge, tree } = placesFor(view, words, stand);
   const to = 1010;
   const bottom = (horizon / 0.665) * NEAR_SHADE[1] + 4;
   const left = Math.max(0, -lamp.right);
@@ -111,20 +172,20 @@ function drawCourt(view: View, words: Words | null): Court {
   );
   const tiles = drawTiles(view, at, to);
   const bench = drawBench(view, at, to, bottom);
-  const ridge = at(right, HIGH.ridge, away + deep / 2)[1];
   return {
-    from,
+    from: FROM.wall,
     to,
     foot: bench[2][1],
     metre: (LENS * k) / BENCH.near,
     down,
-    high: { from: 677, to, top: ridge },
+    high: { from: FROM.tiles, to, top: ridge },
     words,
     at,
     plaster,
     tiles,
     bench,
-    ridge,
+    tree,
+    white: look.white,
   };
 
   /** Its small roof. We see the slope toward us, and its end. */
