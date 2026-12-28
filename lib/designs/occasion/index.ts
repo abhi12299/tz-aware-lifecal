@@ -4,14 +4,13 @@ import type { Near, NearPlace } from "../land/near";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
-import { blazeOf, drawBonfire } from "./bonfire";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
+import { holi } from "./holi";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf, mirrored } from "./lights";
 import { party } from "./party";
-import { drawPowder } from "./powder";
 import type { Taken } from "./room";
-import type { Festive, Layer, Scene } from "./scene";
+import type { Festive, Scene } from "./scene";
 import { drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
 import { drawTree, shadowOf } from "./tree";
@@ -59,26 +58,12 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
           ]
         : [],
   },
-  colors: {
-    draw({ evening, taken, altitude, isDark, isDay, isEve, isFalling }) {
-      const layers: Layer[] = [];
-      if (isEve && isDark)
-        layers.push({
-          defs: glowOf(evening, "#ff9a4a") + blazeOf(evening),
-          land: drawBonfire(evening),
-        });
-      if (isDay && altitude >= 3 && !isFalling) {
-        const powder = drawPowder({ ...evening, taken });
-        if (powder) layers.push({ defs: powder.defs, land: powder.body });
-      }
-      return layers;
-    },
-  },
+  colors: holi,
 };
 
 /** The place close to us that its main thing is on. */
-export const placeOf = (now: OccasionNow) =>
-  FESTIVE[now.custom]?.place?.(now) ?? null;
+export const placeOf = (now: OccasionNow, minute: number) =>
+  FESTIVE[now.custom]?.place?.(now, minute) ?? null;
 
 /** Whether people are up late, so that more windows are lit. */
 export const isLate = ({ custom }: OccasionNow) =>
@@ -89,6 +74,8 @@ interface Drawn {
   /** Goes behind the land, and on it. */
   sky: string;
   land: string;
+  /** Goes over the shade that the words stand on. */
+  over: string;
   /** The fireworks there are at this moment. */
   fireworks: Firework[];
 }
@@ -192,13 +179,14 @@ export function drawOccasion({
     },
   };
   const layers = FESTIVE[custom]?.draw(scene) ?? [];
-  if (!layers.some(({ sky, land }) => sky || land)) return null;
-  const all = (of: "defs" | "sky" | "land") =>
+  if (!layers.some(({ sky, land, over }) => sky || land || over)) return null;
+  const all = (of: "defs" | "sky" | "land" | "over") =>
     layers.map((layer) => layer[of] ?? "").join("");
   return {
     defs: all("defs"),
     sky: all("sky"),
     land: all("land"),
+    over: all("over"),
     fireworks: layers.flatMap((layer) => layer.fireworks ?? []),
   };
 }

@@ -10,6 +10,8 @@ export interface Layer {
   defs?: string;
   sky?: string;
   land?: string;
+  /** Goes over the shade that the words stand on, for what has to shine there. */
+  over?: string;
   fireworks?: Firework[];
 }
 
@@ -48,8 +50,11 @@ export interface Scene {
 
 /** How a holiday is drawn. Each one has a file of its own. */
 export interface Festive {
-  /** The place close to us that its main thing is on, if there is one. */
-  place?: (now: OccasionNow) => NearPlace | null;
+  /**
+   * The place close to us that its main thing is on, if there is one. It can be
+   * another one later in the day, which is given in minutes since midnight.
+   */
+  place?: (now: OccasionNow, minute: number) => NearPlace | null;
   /** Whether more windows than usual are lit. */
   isLate?: boolean;
   /** From behind to the front. */
