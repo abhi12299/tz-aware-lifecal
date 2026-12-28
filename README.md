@@ -77,13 +77,13 @@ If Open-Meteo is down, or has not answered in 1.5 seconds, and there is no recen
 
 The land under Live sky follows the place. No place has a drawing of its own: every place on Earth is measured the same way, and the land is worked out from that, dot by dot, and lit by the Sun or Moon where they really stand.
 
-- **Shape** comes from the heights at 49 points up to 28 km around, from Open-Meteo (Copernicus DEM). Sea or a big lake nearby means coast; how much the land rises and falls tells plains, hills and mountains apart.
+- **Shape** comes from the heights at 49 points up to 28 km around, from Open-Meteo (Copernicus DEM), or from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS if that is down or busy. Sea or a big lake nearby means coast; how much the land rises and falls tells plains, hills and mountains apart.
 - **What grows there** comes from the usual rain and warmth of each month over many years, from [NASA POWER](https://power.larc.nasa.gov/), or from the last two years at Open-Meteo if that is down. They are corrected for the height of the place. `lib/terrain/climate.ts` turns them into bare ground, dry grass, savanna, fields, forest or tundra, roughly after Köppen, and into ice where it never thaws. It cannot see what people did: where the climate allows both woods and farms, it draws both.
 - **Towns** stand in and around the big cities listed in `lib/terrain/cities.ts`, 289 of them from GeoNames (CC BY 4.0). The buildings go by the part of the world: flats, offices or old houses. The largest ones on flat land have a raised railway.
 
 The same kind of land differs from place to place: half are mirrored, and hills, trees and roofs follow the coordinates.
 
-Each place is looked up once and kept for 90 days. The first picture at a new place waits up to 2.5 seconds for it. If it is late or fails, the land is ordinary hills in the same style. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose the shape yourself.
+Each place is looked up once and kept for 90 days. The first picture at a new place waits up to 3.5 seconds for it. If it is late or fails, the land is ordinary hills in the same style. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose the shape yourself.
 
 ## Where the Sun, Moon and planets come from
 

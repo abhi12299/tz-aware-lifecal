@@ -3,11 +3,14 @@ import { firstGood } from "@/lib/first-good";
 import { storedCopy } from "@/lib/stored-copy";
 import { cityAt } from "./cities";
 import { type Climate, climateAt, coverFrom, isIcy } from "./climate";
+import { heightsFromTiles } from "./height-tiles";
 import type { Scene, Terrain } from "./terrain";
 
 const TIMEOUT = 10_000;
 /** How long a phone waits the first time it is at a new place. */
-const PATIENCE = 2500;
+const PATIENCE = 3500;
+/** What Open-Meteo gets before the height maps are asked as well. */
+const HEAD_START = 1500;
 /** Land hardly changes, so an answer is kept for a season. */
 const FRESH = 90 * 24 * 3_600_000;
 
@@ -22,7 +25,7 @@ const RINGS = [
 const WITHIN_9 = 1 + 8 + 12;
 const WITHIN_16 = WITHIN_9 + 14;
 
-function pointsAround({ latitude, longitude }: Place): Place[] {
+export function pointsAround({ latitude, longitude }: Place): Place[] {
   const shrink = Math.max(0.05, Math.cos((latitude * Math.PI) / 180));
   return [
     { latitude, longitude },
@@ -112,8 +115,7 @@ function numbers(values: unknown, count: number): number[] {
   return list;
 }
 
-async function loadHeights(place: Place): Promise<number[]> {
-  const points = pointsAround(place);
+async function loadHeights(points: Place[]): Promise<number[]> {
   const list = (key: keyof Place) =>
     points.map((point) => point[key].toFixed(3)).join(",");
   const { elevation } = await get(
@@ -174,11 +176,18 @@ export async function getTerrain(place: Place): Promise<Terrain | null> {
     (degrees) => Math.round(degrees * 10) / 10,
   );
   const rounded = { latitude, longitude };
+  const points = pointsAround(rounded);
   const survey = await storedCopy(
     ["survey", String(latitude), String(longitude)],
     async () => {
       const [heights, climate] = await Promise.all([
-        loadHeights(rounded),
+        firstGood(
+          [
+            ["Open-Meteo heights", () => loadHeights(points)],
+            ["AWS heights", () => heightsFromTiles(points)],
+          ],
+          HEAD_START,
+        ),
         firstGood([
           ["NASA POWER", () => loadPower(rounded)],
           ["Open-Meteo climate", () => loadRecent(rounded)],
