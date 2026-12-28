@@ -562,7 +562,10 @@ export function drawLand(options: LandOptions): {
     // On the left it is the same as in a mirror, but for the light.
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
-    const hasSea = spots.sea !== null;
+    const { sea } = spots;
+    const hasSea = sea !== null;
+    const middle = isFlipped ? 150 : 850;
+    const isInSea = hasSea && middle > sea.from && middle < sea.to;
     const edge = feet;
     const woodAt = edge && ((x: number) => edge(isFlipped ? 1000 - x : x));
     const own = {
@@ -571,13 +574,19 @@ export function drawLand(options: LandOptions): {
       lamp,
       spots: undefined,
       hasSea,
+      isInSea,
       woodAt: woodAt ?? undefined,
     };
     const { draw } = close.heights?.[which] ?? close;
     const drawn = draw(own, options.words);
     spots.near = { place: close, near: drawn, isFlipped };
-    if (close.seen)
-      liftOut(canvas, view, near, close.seen(own, options.words), isFlipped);
+    if (close.seen) {
+      // So many dots across share it: four on a large screen, and two on bare
+      // sand, where one would see them.
+      const step = Math.round((hasSea && !isInSea ? 1.6 : 3.3) * scale);
+      const seen = close.seen(own, options.words);
+      liftOut(canvas, view, near, seen, isFlipped, Math.max(1, step));
+    }
     if (close.isLater) return;
     if (options.words && !close.isBehindWords)
       sinkBeside(layer, options.words, near);
@@ -645,6 +654,7 @@ function liftOut(
   shade: Rgb,
   seen: SeenIn,
   isFlipped: boolean,
+  step: number,
 ) {
   const { data, width, rows, scale } = canvas;
   const height = horizon / 0.665;
@@ -652,8 +662,7 @@ function liftOut(
   // The other side stays as it is.
   const from = isFlipped ? 0 : Math.floor(0.3 * width);
   const to = isFlipped ? Math.floor(0.7 * width) : width;
-  // It changes slowly, so a few dots of two rows share it: four on a large screen.
-  const step = Math.max(1, Math.round(3.3 * scale));
+  // It changes slowly, so two rows and a few dots share it.
   for (let row = top; row < rows; row += 2) {
     const y = canvas.y(row + 0.5);
     const sunk = ease(SHADE[0] * height, SHADE[1] * height, y);

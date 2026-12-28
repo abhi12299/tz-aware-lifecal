@@ -21,6 +21,8 @@ export interface View {
   spots?: Spots;
   /** Whether a place close to us has open water behind it. */
   hasSea?: boolean;
+  /** Whether it stands in that water itself, and not on the beach beside it. */
+  isInSea?: boolean;
   /** Where the trees behind it stand, in units below the horizon, if any do. */
   woodAt?: (x: number) => number;
 }
