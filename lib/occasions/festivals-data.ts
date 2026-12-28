@@ -62,40 +62,57 @@ const NAMED: Record<string, string> = {
 };
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
-/** One name for a timezone that has several, such as Asia/Calcutta. */
-const mainName = (timezone: string) =>
-  new Intl.DateTimeFormat("en", { timeZone: timezone }).resolvedOptions()
-    .timeZone;
-const countries = new Map<string, string | null>();
+const CODES = LETTERS.flatMap((a) => LETTERS.map((b) => a + b));
+/** The country of each timezone, as far as the codes have been looked at. */
+const countries = new Map<string, string>();
+let looked = 0;
+
+/** The timezones of a country. None for a code that no country has now. */
+function zonesOf(code: string): string[] {
+  // Codes of countries that are no more turn into those that came after.
+  const [name] = Intl.getCanonicalLocales(`und-${code}`);
+  if (name !== `und-${code}`) return [];
+  const locale = new Intl.Locale(name) as Intl.Locale & {
+    getTimeZones?: () => string[] | undefined;
+    timeZones?: string[];
+  };
+  return locale.getTimeZones?.() ?? locale.timeZones ?? [];
+}
 
 /**
  * The country a timezone belongs to, from the timezone database that comes with
  * the runtime. Null for one that has none, such as UTC.
  */
 export function countryOf(timezone: string): string | null {
-  const known = countries.get(timezone);
-  if (known !== undefined) return known;
-  const wanted = mainName(timezone);
-  const isIn = (code: string) => {
-    // Codes of countries that are no more turn into those that came after.
-    const [name] = Intl.getCanonicalLocales(`und-${code}`);
-    if (name !== `und-${code}`) return false;
-    const locale = new Intl.Locale(name) as Intl.Locale & {
-      getTimeZones?: () => string[] | undefined;
-      timeZones?: string[];
-    };
-    const zones = locale.getTimeZones?.() ?? locale.timeZones ?? [];
-    return zones.some((zone) => zone === timezone || zone === wanted);
-  };
-  const country =
-    LETTERS.flatMap((a) => LETTERS.map((b) => a + b)).find(isIn) ?? null;
-  countries.set(timezone, country);
-  return country;
+  // One name for a timezone that has several, such as Asia/Calcutta.
+  const { timeZone } = new Intl.DateTimeFormat("en", {
+    timeZone: timezone,
+  }).resolvedOptions();
+  const find = () => countries.get(timezone) ?? countries.get(timeZone);
+  // Each code takes a moment to look up, so that is only done once.
+  while (!find() && looked < CODES.length) {
+    const code = CODES[looked++];
+    for (const zone of zonesOf(code))
+      if (!countries.has(zone)) countries.set(zone, code);
+  }
+  return find() ?? null;
 }
 
-/** Reads the days out of a calendar file. Long lines go on after a space. */
+/**
+ * Reads the days out of a calendar file. Long lines go on after a space. Half a
+ * file is no good, since it would take the place of a whole one.
+ */
 export function readCalendar(file: string): Holiday[] {
-  const text = file.replace(/\r/g, "").replace(/\n[ \t]/g, "");
+  const text = file
+    .replace(/\r/g, "")
+    .replace(/\n[ \t]/g, "")
+    .trim();
+  const count = (line: string) => text.split(`\n${line}`).length;
+  const isWhole =
+    text.startsWith("BEGIN:VCALENDAR\n") &&
+    text.endsWith("\nEND:VCALENDAR") &&
+    count("BEGIN:VEVENT") === count("END:VEVENT");
+  if (!isWhole) throw new Error("not a whole calendar");
   const holidays = text
     .split("BEGIN:VEVENT")
     .slice(1)

@@ -10,7 +10,7 @@ import { drawPowder } from "./powder";
 import type { Taken } from "./room";
 import { drawBalloons, drawFireworks, drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
-import { drawTree } from "./tree";
+import { drawTree, shadowOf } from "./tree";
 
 interface Drawn {
   defs: string;
@@ -50,7 +50,6 @@ export function drawOccasion({
   minute: number;
   uid: string;
 }): Drawn | null {
-  if (!custom) return null;
   const k = height / 2174;
   const isFoggy = weather?.isFoggy ?? false;
   const falling = weather?.falling ?? null;
@@ -67,6 +66,7 @@ export function drawOccasion({
 
   const isDry = !isFoggy && !falling;
   const isTown = spots.houses.length > 0;
+  const isLivedIn = isTown || spots.square !== null;
   const day = { ...sky, sunX: sun.x, hour };
   const parts: { defs: string; sky?: string; land?: string }[] = [];
   const fly = (drawing: ReturnType<typeof drawKites>) => {
@@ -76,8 +76,7 @@ export function drawOccasion({
     // A village beyond the fields has a few as well.
     const most = isTown ? count : Math.min(2, count);
     if (sun.altitude > -6 || !isDry || most === 0) return;
-    if (isTown || spots.square)
-      fly(drawFireworks({ ...sky, minute, count: most }));
+    if (isLivedIn) fly(drawFireworks({ ...sky, minute, count: most }));
   };
 
   const strength = ease(-0.5, -7, sun.altitude);
@@ -112,7 +111,8 @@ export function drawOccasion({
       drawStrands(evening, "lanterns", { most: 1 }),
       glowOf(evening, "#ff7a4a") + paperOf(evening),
     );
-  if (custom === "tree" && (isDark || isDay)) put(drawTree(evening));
+  if (custom === "tree" && (isDark || isDay))
+    put(drawTree(evening), glowOf(evening) + shadowOf(evening));
   if (custom === "colors") {
     if (isEve && isDark)
       put(drawBonfire(evening), glowOf(evening, "#ff9a4a") + blazeOf(evening));
@@ -124,10 +124,10 @@ export function drawOccasion({
   if (custom === "party") {
     if (isDark) {
       put(drawStrands(evening, "bulbs"));
-      fireworks(partyFireworks(minute));
+      fireworks(partyFireworks(minute, isEve));
     } else {
       put(drawStrands(evening, "flags"), "");
-      if (sun.altitude >= 3 && isDry) fly(drawBalloons(day));
+      if (sun.altitude >= 3 && isDry && isLivedIn) fly(drawBalloons(day));
     }
   }
   if (parts.length === 0) return null;
@@ -136,9 +136,9 @@ export function drawOccasion({
   return { defs: all("defs"), sky: all("sky"), land: all("land") };
 }
 
-/** Most of them go up at midnight, and some all evening on both days. */
-function partyFireworks(minute: number): number {
-  if (minute >= 23 * 60 + 50) return 6;
+/** Most of them go up as the year begins, and some all evening on both days. */
+function partyFireworks(minute: number, isEve: boolean): number {
+  if (isEve && minute >= 23 * 60 + 50) return 6;
   if (minute < 60) return 6;
   if (minute < 120) return 2;
   return minute >= 12 * 60 ? 3 : 0;

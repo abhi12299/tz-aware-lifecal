@@ -33,6 +33,8 @@ const DRAWINGS: {
   names: RegExp;
   /** Only in this country, where others use the name for a day of their own. */
   country?: string;
+  /** Only on this day, where other days have the same name. */
+  day?: string;
   /** Also where it is not a day off. */
   isForAll?: boolean;
 }[] = [
@@ -52,7 +54,8 @@ const DRAWINGS: {
   {
     custom: "party",
     names:
-      /^(?:Western |International )?(New Year)(?:'s Day| Day)?(?: \(regional holiday\))?$/,
+      /^(?:Western |International )?(New Year)(?:'s)?(?: Day)?(?: Holiday)?(?: \(regional holiday\))?$/,
+    day: "01-01",
     isForAll: true,
   },
 ];
@@ -64,8 +67,9 @@ export function festivalsFrom(
 ): Festival[] {
   return holidays.flatMap(({ date, name, isPublic }) => {
     const plain = name.replace(/[’´]/g, "'");
-    for (const { custom, names, country: only, isForAll } of DRAWINGS) {
+    for (const { custom, names, country: only, day, isForAll } of DRAWINGS) {
       if ((only && only !== country) || !(isPublic || isForAll)) continue;
+      if (day && !date.endsWith(day)) continue;
       const found = plain.match(names)?.slice(1).find(Boolean);
       if (found) return [{ date, name: found, custom }];
     }

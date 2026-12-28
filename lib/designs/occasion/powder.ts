@@ -16,11 +16,11 @@ const POWDERS = [
 /** Where each handful goes up, next to the middle of the place, and how high. */
 const THROWN: [aside: number, high: number][] = [
   [-8, 1.25],
-  [58, 0.95],
-  [-74, 1.05],
-  [124, 1.15],
-  [-146, 0.8],
-  [184, 0.72],
+  [40, 0.95],
+  [-84, 1.05],
+  [126, 1.15],
+  [-132, 0.8],
+  [172, 0.72],
 ];
 
 /**

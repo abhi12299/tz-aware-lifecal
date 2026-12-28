@@ -1118,6 +1118,12 @@ export const live: Design = {
         haze: mist?.strength ?? 0,
         sun: { altitude: sun.altitude, x: sunAt.x },
       });
+    /**
+     * Its place is free once the Sun and Moon stand still. Until then they could
+     * pass behind it, so it only comes when they have arrived.
+     */
+    const putOut = (drawing = "") =>
+      motion && drawing ? `<g class="${uid}festive">${drawing}</g>` : drawing;
     /** The dotted way of the Sun by day, or of the Moon at night, as lines. */
     function ways(): [Point, Point][] {
       if (!isDay && !isMoonDrawn) return [];
@@ -1282,6 +1288,10 @@ ${drawn?.style ?? ""}
       : "";
 
     if (festive) defs.push(festive.defs);
+    if (festive && motion)
+      defs.push(
+        `<style>.${uid}festive{animation:${uid}appear .8s ease-out 3s both}@keyframes ${uid}appear{from{opacity:0}}</style>`,
+      );
     defs.push(
       land.defs,
       `<radialGradient id="${uid}sunglow">${HALO.map(([offset, opacity]) => `<stop offset="${offset}" stop-color="${light.sun}" stop-opacity="${opacity}"/>`).join("")}</radialGradient>`,
@@ -1306,7 +1316,7 @@ ${planetLayer}
 ${cometLayer}
 ${drawn?.veil ?? ""}
 ${labels.drawn.join("")}
-${festive?.sky ?? ""}${land.land}${festive?.land ? `<g${motion ? ` class="${uid}land"` : ""}>${festive.land}</g>` : ""}
+${putOut(festive?.sky)}${land.land}${putOut(festive?.land)}
 ${drawn?.front ?? ""}
 <rect y="${n(height * SCRIM_TOP)}" width="${WIDTH}" height="${n(height * (1 - SCRIM_TOP))}" fill="url(#${uid}scrim)"/>
 ${details}`;

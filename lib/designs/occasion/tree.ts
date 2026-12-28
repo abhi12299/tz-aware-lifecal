@@ -88,17 +88,21 @@ function beforeHouse({ houses }: Spots, { x, foot, tall }: Square): number {
   );
 }
 
+/** The soft shadow at the foot of a tree that was set up. */
+export const shadowOf = ({ uid }: Evening) =>
+  `<radialGradient id="${uid}shadow"><stop offset="0" stop-color="#0b1418" stop-opacity=".5"/><stop offset="1" stop-color="#0b1418" stop-opacity="0"/></radialGradient>`;
+
 /** Baubles, which show by day while the lights are off. */
-const BAUBLES = ["#d2473a", "#e8b54a", "#e9e2d2", "#d2473a", "#4a86b8"];
+const BAUBLES = ["#d8412f", "#f1e8d4", "#e8b54a", "#d8412f", "#f1e8d4"];
 
 function setTree(evening: Evening, square: Square): string {
-  const { spots, near, strength, seed, air } = evening;
+  const { spots, near, strength, seed, air, uid } = evening;
   const { foot, isStreet } = square;
   const tall = square.tall * (isStreet ? 1.62 : 1.45);
   // Next to small houses it stands before one of them, not before the sky.
   const x = isStreet ? square.x : beforeHouse(spots, { ...square, tall });
   const top = foot - tall;
-  const wide = tall * 0.6;
+  const wide = tall * 0.7;
   // Five rows of branches, each hanging over the next.
   const rows = [0.24, 0.43, 0.62, 0.81, 0.98];
   const side = (way: number) =>
@@ -114,14 +118,17 @@ function setTree(evening: Evening, square: Square): string {
     mix(mix(day, air, 0.1), mix(near, night, 0.72), strength);
   const half = (way: number, color: string) =>
     `<path d="M${n(x)} ${n(top - 1)}L${side(way)}L${n(x)} ${n(foot - 0.05 * tall)}Z" fill="${color}"/>`;
+  // It stands on the ground, in a shadow of its own.
+  const shade = 0.34 - 0.14 * strength;
   const shape =
+    `<ellipse cx="${n(x)}" cy="${n(foot + 0.05 * tall)}" rx="${n(wide * 0.62)}" ry="${n(tall * 0.055)}" fill="url(#${uid}shadow)" fill-opacity="${n(shade / 0.34)}"/>` +
     `<path d="M${n(x)} ${n(foot - 0.06 * tall)}V${n(foot + 0.05 * tall)}" stroke="${paint("#5d4634", "#1c1a1c")}" stroke-width="${n(0.07 * tall)}"/>` +
-    half(-1, paint("#3b7a50", "#1d4030")) +
-    half(1, paint("#27593e", "#173326"));
+    half(-1, paint("#3f8a55", "#1d4030")) +
+    half(1, paint("#1f4a34", "#152f23"));
   const baubles = Array.from({ length: isStreet ? 16 : 8 }, (_, i) => {
     const t = ((i + 0.7) / (isStreet ? 16 : 8)) ** 0.7;
     const way = Math.sin(i * 2.4 + hash(i, 8, seed));
-    return `<circle cx="${n(x + way * wide * 0.42 * t)}" cy="${n(top + 2 + t * 0.88 * tall)}" r="${n(tall * 0.026)}" fill="${mix(BAUBLES[i % BAUBLES.length], air, 0.1)}"/>`;
+    return `<circle cx="${n(x + way * wide * 0.42 * t)}" cy="${n(top + 2 + t * 0.88 * tall)}" r="${n(tall * 0.034)}" fill="${mix(BAUBLES[i % BAUBLES.length], air, 0.1)}"/>`;
   });
   const peak = { x, y: top - 1 };
   const around = isStreet ? { peak } : {};
