@@ -13,6 +13,7 @@ import { kitefest, kites } from "./kites";
 import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
 import { lunar } from "./lunar";
+import { nauryz } from "./nauryz";
 import { party } from "./party";
 import type { Taken } from "./room";
 import type { Festive, Scene, When } from "./scene";
@@ -29,6 +30,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   lanterns: lunar,
   colors: holi,
   pumpkin: halloween,
+  tents: nauryz,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
