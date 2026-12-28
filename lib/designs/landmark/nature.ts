@@ -2,7 +2,7 @@ import { noise2, type Rgb } from "../land/canvas";
 import type { Ground } from "../land/relief";
 import { ease } from "../noise";
 import { clamp } from "../svg";
-import type { Mason, Paint, Ring } from "./kit";
+import type { Mason, Paint } from "./kit";
 import { dim, FRONT, tint } from "./parts";
 import { both, smooth, spread } from "./shapes";
 import type { Drawing, Setting } from "./types";
@@ -185,85 +185,75 @@ export const matterhorn: Drawing = {
   wide: 3600,
   room: 420,
   isPeak: true,
-  draw(m) {
-    /** From shares of its width and of its height above the glaciers. */
-    const at = ([x, y]: [number, number]): [number, number] => [
-      (x - 50) * 23,
-      480 + y * 15,
-    ];
-    const left: Ring = [
-      [-22, -32],
-      [-8, -10],
-      [4, 5],
-      [13, 16],
-      [22, 28],
-      [30, 45],
-      [37, 61],
-      [40, 65],
-      [43.6, 83],
-      [47, 96.5],
-      [49, 99.4],
-      [52.4, 100],
-    ];
-    const ridge: Ring = [
-      [52.4, 100],
-      [51.6, 91],
-      [50, 82],
-      [48.4, 74],
-      [47.6, 62],
-      [45, 50],
-      [43.4, 36],
-      [40, 18],
-      [37, 2],
-      [30, -32],
-    ];
-    const right: Ring = [
-      [52.4, 100],
-      [55, 97],
-      [56.6, 90],
-      [58.6, 82],
-      [62, 76.6],
-      [65, 71],
-      [67, 62],
-      [71, 56],
-      [78, 45],
-      [87, 28],
-      [98, 10],
-      [112, -8],
-      [128, -32],
-    ];
-    const rock: Rgb = [150, 134, 124];
-    /** Snow on ledges that dip to one side, and in the gullies between them. */
-    const face =
-      (dip: number, share: number, seed: number) =>
-      (x: number, y: number, into: Rgb) => {
-        const bed = y + dip * x;
-        const crack = noise2((x - dip * y * 0.4) / 46, y / 330, seed);
-        dim(into, 0.74 + 0.46 * crack);
-        const ledge =
-          0.5 * noise2(x / 420, bed / 74, seed + 1) +
-          0.3 * noise2(x / 120, bed / 34, seed + 2) +
-          0.2 * crack;
-        const lies = ease(share, share + 0.07, ledge);
-        // Below the rock it is all snow and ice.
-        const ice = ease(640, 420, y + 260 * (ledge - 0.5));
-        paint(into, SNOW, Math.max(lies * 0.9, ice));
-        return undefined;
-      };
-    const all = (points: Ring) => points.map(at);
-    m.fill([[...all(left), ...all(ridge).slice(1)]], {
-      color: rock,
-      turn: -0.95,
-      tilt: 0.34,
-      open: 0.86,
-      skin: face(-0.5, 0.56, 24),
-    });
-    m.fill([[...all(ridge), ...all(right).slice(1).reverse()]], {
-      color: [132, 122, 122],
-      turn: 0.85,
-      tilt: 0.3,
-      open: 0.74,
-      skin: face(0.42, 0.49, 34),
+  ground(at) {
+    // Its outline to the left and to the right, by metres from the summit.
+    const left = along([
+      [0, 1980],
+      [80, 1965],
+      [130, 1890],
+      [205, 1730],
+      [285, 1470],
+      [350, 1400],
+      [510, 1160],
+      [700, 900],
+      [905, 720],
+      [1110, 555],
+      [1390, 370],
+      [1900, 210],
+      [2900, 40],
+      [4200, -500],
+    ]);
+    const right = along([
+      [0, 1980],
+      [60, 1930],
+      [100, 1830],
+      [145, 1710],
+      [225, 1625],
+      [290, 1545],
+      [335, 1410],
+      [430, 1320],
+      [590, 1155],
+      [800, 900],
+      [1050, 630],
+      [1370, 400],
+      [1900, 230],
+      [2900, 40],
+      [4200, -500],
+    ]);
+    return massif(at, 1980, {
+      front: 2200,
+      back: 900,
+      steps: 130,
+      height(x, z, fine) {
+        // Seen from above it is a square with a corner, the ridge, toward us.
+        const aside = x + 0.2 * Math.max(0, -z);
+        const r = Math.abs(aside) + 0.8 * Math.abs(z);
+        // The ridge itself stays a clean edge, and so do the slopes at its foot.
+        const cut =
+          ease(60, 700, r) *
+          (1 - 0.8 * ease(850, 1350, r)) *
+          (0.25 + 0.75 * ease(0, 190, Math.abs(aside)));
+        const fall = (z + 0.55 * Math.abs(aside)) / 1500;
+        // Gullies that run down each face, and the ledges across them.
+        const gully = noise2(aside / 105 + fall, fall * 2.2, 24) - 0.5;
+        const ledge = noise2(aside / 700, r / 88, 27) - 0.5;
+        return (
+          (aside < 0 ? left(r) : right(r)) +
+          cut * (150 * gully + 60 * ledge) +
+          cut * 130 * rough(x, z, 420, 30, fine, 5)
+        );
+      },
+      color(x, z, h, slope, into) {
+        const grain = noise2(x / 120, z / 120, 33) - 0.5;
+        // One face looks at the morning Sun, the other hardly sees it.
+        const isDark = x + 0.2 * Math.max(0, -z) > 0;
+        paint(into, [150, 134, 122]);
+        // Snow lies wherever it is not too steep, and it is all ice below.
+        const lies = ease(1.75, 1.15, slope + 0.5 * grain);
+        const ice = ease(700, 420, h + 340 * grain);
+        paint(into, SNOW, Math.max((isDark ? 0.7 : 0.92) * lies, ice));
+        dim(into, (isDark ? 0.64 + 0.3 * ice : 1) * (1 + 0.24 * grain));
+      },
     });
   },
 };

@@ -117,6 +117,7 @@ const minaret = (
 export const tajMahal: Drawing = {
   tall: 74.5,
   wide: 100,
+  isAlone: true,
   // It has no lights of its own, but its marble catches those of the sky.
   flood: { color: [176, 190, 255], power: 0.3 },
   draw(m) {

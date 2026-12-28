@@ -13,7 +13,9 @@ const ROOM = 216;
 const LATE = [1, 6];
 
 /** Units that a mountain may reach, so that there is some sky left above it. */
-const PEAK = 112;
+const MOUNTAIN = 112;
+/** One that has to rise out of a range may reach a little more. */
+const PEAK = 136;
 
 /** A landmark as it comes in one picture. */
 export interface Landmark {
@@ -56,7 +58,8 @@ function upFor({ height, away }: Sight, drawing: Drawing) {
     (room * tall) / wide,
   );
   // One sees a mountain from far away, and it gets smaller on the way.
-  return isMountain(drawing) ? Math.min(up, PEAK) * (1 - 0.4 * away) : up;
+  const most = drawing.isPeak ? PEAK : MOUNTAIN;
+  return isMountain(drawing) ? Math.min(up, most) * (1 - 0.4 * away) : up;
 }
 
 /** The landmark in view on a day of the year, if there is one. */

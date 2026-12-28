@@ -20,9 +20,11 @@ export interface Drawing {
   isAcross?: boolean;
   /** Stands on the top of a hill, if there is one. */
   isOnHill?: boolean;
+  /** Nothing high may be built around it, so the town there stays low. */
+  isAlone?: boolean;
   /** Stands out in the open sand, in front of the town. */
   isInSand?: boolean;
-  /** A mountain that is drawn in outline, behind all the land there is. */
+  /** A mountain that rises out of a range, with others on both sides of it. */
   isPeak?: boolean;
   /** Metres of rock or pedestal under what the source has measured. */
   base?: number;

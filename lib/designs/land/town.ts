@@ -469,12 +469,14 @@ export interface Site {
   beyond?: number;
   /** Ground that is left open for a landmark, in units across. */
   open?: [from: number, to: number] | null | false;
+  /** Nothing high is built there, so that the landmark has the sky. */
+  isLow?: boolean;
 }
 
 export function drawBlocks(view: View, site: Site) {
   const { look } = view;
   const { style, from = 0, to = 1000, size = 1, foot = 62, beyond = 0 } = site;
-  const { open } = site;
+  const { open, isLow } = site;
   const { isMirrored } = look;
   const spread = (to - from) / 1000;
   const small = Math.min(1, spread ** 0.5 * size);
@@ -539,7 +541,7 @@ export function drawBlocks(view: View, site: Site) {
       left: at,
       wide: wide * spread,
       // Next to a landmark they keep a little lower.
-      up: up * vary * small * (open ? 0.8 : 1) - base,
+      up: (isLow ? 18 + 0.2 * up : up * (open ? 0.8 : 1)) * vary * small - base,
       foot: small < 1 ? foot : isNear ? 66 : 20,
       away,
       end: isMirrored ? -end : end,
@@ -558,7 +560,7 @@ export function drawBlocks(view: View, site: Site) {
 }
 
 /** The rest of the city, on and on, nearly lost in the air. */
-export function drawFarCity(view: View, style: Style) {
+export function drawFarCity(view: View, style: Style, isLow = false) {
   const { look } = view;
   const middle = look.isMirrored ? 450 : 550;
   for (const [away, count, tall, salt] of [
@@ -570,7 +572,7 @@ export function drawFarCity(view: View, style: Style) {
       const pick = (n: number) => hash(i, n, look.seed + salt);
       const left = -20 + (i / count) * 1060 + 8 * pick(1);
       const gather = Math.exp(-(((left - middle) / 120) ** 2));
-      const peak = style === "old" ? 0.3 : 0.35 + 1.5 * gather;
+      const peak = style === "old" || isLow ? 0.3 : 0.35 + 1.5 * gather;
       drawBlock(view, veil, {
         left,
         wide: (9 + 17 * pick(3)) * (1 - 0.4 * gather),

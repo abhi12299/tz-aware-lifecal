@@ -116,7 +116,7 @@ type Drawing = { defs: string; body: string } | null;
  * place that is clear for all of them there are fewer.
  */
 export function drawKites(options: Air & Day): Drawing {
-  const { taken, k, seed, sunX, uid } = options;
+  const { taken, landmark, k, seed, sunX, uid } = options;
   const isFlipped = hash(seed, 3, 740) < 0.5;
   const way = isFlipped ? -1 : 1;
   const spread = Math.min(1, k + 0.1);
@@ -132,12 +132,18 @@ export function drawKites(options: Air & Day): Drawing {
     { x: x - way * 14, y: y + 40 * k },
     { x: x - way * 62, y: y + 62 * k },
   ];
+  /** Or it would look tied to the top of a landmark. */
+  const isOverLandmark = ({ x, y }: Point) =>
+    !!landmark &&
+    x > landmark.from - 14 &&
+    x < landmark.to + 14 &&
+    y + 26 * k > taken.skyline(x - 14, x + 14);
   const isStringFree = (at: Point) => {
     const [a, b, c] = string(at);
     return Array.from({ length: 24 }, (_, i) => (i + 1) / 24).every((t) => {
       const x = (1 - t) ** 2 * a.x + 2 * t * (1 - t) * b.x + t * t * c.x;
       const y = (1 - t) ** 2 * a.y + 2 * t * (1 - t) * b.y + t * t * c.y;
-      return isFree(taken, { x, y }, 1);
+      return isFree(taken, { x, y }, 1) && !isOverLandmark({ x, y });
     });
   };
   for (const count of [3, 2, 1]) {

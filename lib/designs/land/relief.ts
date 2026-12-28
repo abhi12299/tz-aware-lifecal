@@ -53,19 +53,27 @@ export interface Relief {
 
 /**
  * The same land, but whatever stands above the eye reaches only a share as
- * high. It bends softly, or a line would show at the level of the horizon.
+ * high, which may differ from one side of the screen to the other. It bends
+ * softly, or a line would show at the level of the horizon.
  */
-export function lowered(ground: Ground, share: number): Ground {
-  const { eye, height, color, trees } = ground;
+export function lowered(
+  ground: Ground,
+  shareAt: (across: number) => number,
+): Ground {
+  const { eye, wide, height, color, trees } = ground;
   const soft = eye * 0.3;
-  const more = (1 - share) * soft;
-  const bend = (h: number) => {
+  const across = (x: number, z: number) => 500 + (x / z) * wide;
+  const bend = (h: number, x: number, z: number) => {
     const up = h - eye;
-    return up > 0 ? eye + share * up + more * (1 - Math.exp(-up / soft)) : h;
+    if (up <= 0) return h;
+    const share = shareAt(across(x, z));
+    return eye + share * up + (1 - share) * soft * (1 - Math.exp(-up / soft));
   };
   // Snow and woods stay where they would be on the whole of it.
-  const whole = (h: number) => {
+  const whole = (h: number, x: number, z: number) => {
     if (h <= eye) return h;
+    const share = shareAt(across(x, z));
+    const more = (1 - share) * soft;
     let up = (h - eye) / share;
     for (let i = 0; i < 4; i++) {
       const gone = Math.exp(-up / soft);
@@ -77,11 +85,11 @@ export function lowered(ground: Ground, share: number): Ground {
   };
   return {
     ...ground,
-    height: (x, z, fine) => bend(height(x, z, fine)),
-    color: (x, z, h, slope, into) => color(x, z, whole(h), slope, into),
+    height: (x, z, fine) => bend(height(x, z, fine), x, z),
+    color: (x, z, h, slope, into) => color(x, z, whole(h, x, z), slope, into),
     trees: trees && {
       ...trees,
-      grow: (x, z, h) => trees.grow(x, z, whole(h)),
+      grow: (x, z, h) => trees.grow(x, z, whole(h, x, z)),
     },
   };
 }

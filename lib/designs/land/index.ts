@@ -239,13 +239,14 @@ export function drawLand(options: LandOptions): {
     spots.houses = spots.houses.filter((h) => h.right < from || h.left > to);
     spots.trees = spots.trees.filter(({ x }) => x < from || x > to);
   };
-  const { isInWater, isOnHill, isInSand } = landmark?.drawing ?? {};
+  const { isInWater, isOnHill, isInSand, isPeak, isAlone } =
+    landmark?.drawing ?? {};
   const half = landmark ? landmark.half + 12 : 0;
   // A mountain stands behind everything else, and the land before it keeps low.
   const isBehind = landmark !== null && isMountain(landmark.drawing);
   const isNear = landmark !== null && !isBehind;
-  if (isBehind && scene !== "coast")
-    place({ x: side(scene === "desert" ? 645 : 560), foot: 4, away: 0 });
+  const peakAt = side(scene === "desert" ? 645 : 560);
+  if (isBehind && scene !== "coast") place({ x: peakAt, foot: 4, away: 0 });
 
   if (scene === "coast") {
     drawCoast(view, {
@@ -260,9 +261,13 @@ export function drawLand(options: LandOptions): {
   } else if (scene === "plains" && style) {
     if (hasRailway) meet(634, 46, 38, -32);
     else meet(612, 58, 40, -6);
-    drawFarCity(view, style);
+    drawFarCity(view, style, isAlone);
     const x = side(hasRailway ? 590 : 565);
-    drawBlocks(view, { style, open: isNear && [x - half, x + half] });
+    drawBlocks(view, {
+      style,
+      open: isNear && [x - half, x + half],
+      isLow: isAlone,
+    });
     if (isNear) {
       // Low trees and lawns around its foot. A railway would hide that.
       const foot = hasRailway ? -3 : 13;
@@ -338,7 +343,16 @@ export function drawLand(options: LandOptions): {
       isFrozen && scene !== "mountains"
         ? ice(look)
         : { mountains, hills, desert, plains: hills }[scene](look);
-    const ground = landmark ? lowered(whole, isBehind ? 0.3 : 0.62) : whole;
+    // A peak has its range on both sides, and only a pass before it.
+    const isInRange = isPeak && scene === "mountains";
+    const share = isBehind ? 0.3 : 0.62;
+    const ground = landmark
+      ? lowered(whole, (x) =>
+          isInRange
+            ? share + 0.42 * ease(60, 300, Math.abs(x - peakAt))
+            : share,
+        )
+      : whole;
     // What is behind the land has to be there first.
     const land = isBehind ? canvas.layer() : canvas;
     if (scene === "desert" && style) {
