@@ -4,6 +4,7 @@ import { storedCopy } from "@/lib/stored-copy";
 import { cityAt } from "./cities";
 import { type Climate, climateAt, coverFrom, isIcy } from "./climate";
 import { heightsFromTiles } from "./height-tiles";
+import { getSights } from "./landmarks";
 import type { Scene, Terrain } from "./terrain";
 
 const TIMEOUT = 10_000;
@@ -177,6 +178,7 @@ export async function getTerrain(place: Place): Promise<Terrain | null> {
   );
   const rounded = { latitude, longitude };
   const points = pointsAround(rounded);
+  const sights = getSights(rounded);
   const survey = await storedCopy(
     ["survey", String(latitude), String(longitude)],
     async () => {
@@ -199,5 +201,8 @@ export async function getTerrain(place: Place): Promise<Terrain | null> {
   );
   // What was measured is kept, not what it means, so that better rules reach
   // every place at once.
-  return survey && terrainFrom(rounded, survey);
+  if (!survey) return null;
+  const terrain = terrainFrom(rounded, survey);
+  const landmarks = await sights;
+  return landmarks.length ? { ...terrain, landmarks } : terrain;
 }

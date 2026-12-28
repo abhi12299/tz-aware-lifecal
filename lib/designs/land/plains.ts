@@ -16,6 +16,18 @@ const EARTH: Rgb = [160, 128, 94];
 /** A pond gives back the sky. */
 const POND: Rgb = [206, 220, 232];
 
+/** A place in the fields that is kept clear for what stands there. */
+export interface Clearing {
+  from: number;
+  to: number;
+  /** Draws it, once all that is behind it is there. */
+  draw: () => void;
+}
+
+/** Whether a tree there would hide it. */
+const isClear = (clearing: Clearing | null, x: number) =>
+  clearing && x > clearing.from - 16 && x < clearing.to + 16;
+
 /**
  * Strips of crops that open out like a fan toward us, so that flat land has a
  * near and a far without any lines running to a point. Where nobody can farm it
@@ -174,7 +186,7 @@ function drawRiver(view: View) {
 }
 
 /** Forest without an end, seen across the tops of its trees, and its river. */
-function drawCanopy(view: View) {
+function drawCanopy(view: View, clearing: Clearing | null) {
   const { seed, trees, isMirrored } = view.look;
   const isFir = trees === "fir";
   const wood = (foot: number, size: number, away: number, count: number) =>
@@ -191,6 +203,7 @@ function drawCanopy(view: View) {
   wood(4, 4.4, 0.8, 260);
   wood(9, 6, 0.62, 210);
   wood(16, 8.5, 0.46, 160);
+  clearing?.draw();
   wood(27, 12, 0.32, 120);
   wood(43, 16, 0.2, 90);
   drawRiver(view);
@@ -206,12 +219,12 @@ function drawCanopy(view: View) {
 }
 
 /** Grass to the horizon, with as many trees as the rain allows. */
-function drawGrassland(view: View) {
+function drawGrassland(view: View, clearing: Clearing | null) {
   const { look } = view;
   const { seed, cover, isMirrored } = look;
   const side = (x: number) => (isMirrored ? 1000 - x : x);
   drawFields(view);
-  if (cover === "tundra") return;
+  if (cover === "tundra") return clearing?.draw();
   const isSavanna = cover === "savanna";
   const thin = isSavanna ? 0.45 : 0.86;
   const row = (away: number, foot: number, size: number, count: number) =>
@@ -220,10 +233,11 @@ function drawGrassland(view: View) {
       size,
       count,
       seed: seed + foot,
-      gap: () => thin,
+      gap: (x) => (foot > 10 && isClear(clearing, x) ? 1 : thin),
     });
   row(0.85, 3, 7, 110);
   row(0.6, 8, 9, 60);
+  clearing?.draw();
   row(0.35, 20, 13, isSavanna ? 26 : 12);
   // Where winters are hard nothing tall stands alone on the open steppe.
   if (look.trees === "fir") return;
@@ -243,16 +257,16 @@ function drawGrassland(view: View) {
       tall * (0.92 + 0.16 * hash(seed, 9, i)),
       seed + 4 + i,
     );
-  if (isSavanna) oak(705, 17, 56, 0.32, 2);
+  if (isSavanna && !clearing) oak(705, 17, 56, 0.32, 2);
   oak(305, 27, isSavanna ? 112 : 84, 0.2, 1);
 }
 
 /** Fields under a wide sky, one spreading tree, and a hedge close to us. */
-export function drawPlains(view: View) {
+export function drawPlains(view: View, clearing: Clearing | null) {
   const { look } = view;
   const { seed, isMirrored } = look;
-  if (look.cover === "forest") return drawCanopy(view);
-  if (!isWooded(look.cover)) return drawGrassland(view);
+  if (look.cover === "forest") return drawCanopy(view, clearing);
+  if (!isWooded(look.cover)) return drawGrassland(view, clearing);
   const side = (x: number) => (isMirrored ? 1000 - x : x);
   drawFields(view);
   const belt = veilFor(view, 0.85, 8);
@@ -271,6 +285,7 @@ export function drawPlains(view: View) {
     seed: seed + 2,
     gap: (x) => (side(x) < 250 ? 0.1 : side(x) > 860 ? 0.2 : 1),
   });
+  clearing?.draw();
   const mid = veilFor(view, 0.3, 40);
   drawWood(view, mid, {
     foot: (x) => 22 + 0.03 * side(x),

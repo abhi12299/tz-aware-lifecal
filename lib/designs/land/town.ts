@@ -455,11 +455,14 @@ export interface Site {
   foot?: number;
   /** Farther away than the plan has it. */
   beyond?: number;
+  /** Ground that is left open for a landmark, in units across. */
+  open?: [from: number, to: number] | null | false;
 }
 
 export function drawBlocks(view: View, site: Site) {
   const { look } = view;
   const { style, from = 0, to = 1000, size = 1, foot = 62, beyond = 0 } = site;
+  const { open } = site;
   const { isMirrored } = look;
   const spread = (to - from) / 1000;
   const small = Math.min(1, spread ** 0.5 * size);
@@ -475,10 +478,12 @@ export function drawBlocks(view: View, site: Site) {
     const [left, wide, up, away, end, color] = p;
     // The ones that run off the screen have no place in a small town.
     if (small < 1 && (left < 0 || left + wide > 1000)) continue;
+    const at = place(left, wide);
+    if (open && at < open[1] && at + wide * spread > open[0]) continue;
     const seed = look.seed * 31 + i;
     const vary = 0.86 + 0.28 * hash(i, 5, look.seed);
     const isNear = away < 0.45;
-    if (style === "old" && wasAway > 0.42 && away <= 0.42) {
+    if (style === "old" && !open && wasAway > 0.42 && away <= 0.42) {
       const veil = veilFor(view, 0.42 + beyond, 26);
       spire(
         view,
@@ -519,9 +524,10 @@ export function drawBlocks(view: View, site: Site) {
           ? 11.4 - 14 * Math.max(0, away - 0.18)
           : 5) * Math.max(0.36, small);
     drawBlock(view, veil, {
-      left: place(left, wide),
+      left: at,
       wide: wide * spread,
-      up: up * vary * small - base,
+      // Next to a landmark they keep a little lower.
+      up: up * vary * small * (open ? 0.8 : 1) - base,
       foot: small < 1 ? foot : isNear ? 66 : 20,
       away,
       end: isMirrored ? -end : end,
@@ -595,10 +601,13 @@ export function drawRibbon(
     away: number;
     /** No trees among the houses. */
     isBare?: boolean;
+    /** Where a landmark stands, and what draws it once it is its turn. */
+    open?: [from: number, to: number] | null | false;
+    between?: () => void;
   },
 ) {
   const { look, awake } = view;
-  const { from, to, foot, tall, away, isBare } = site;
+  const { from, to, foot, tall, away, isBare, open, between } = site;
   const middle = from + (to - from) * (0.35 + 0.3 * hash(look.seed, 4, 4));
   for (let row = 0; row < 4; row++) {
     const base = foot - (3 - row) * tall * 0.17;
@@ -618,10 +627,14 @@ export function drawRibbon(
       const wall = WALLS[Math.floor(pick(4) * WALLS.length)];
       // The ground under it is not level.
       const rise = 5 * Math.sin(left / 38 + row) - 9 * (1 - end);
+      // Behind a landmark there is sky, and in front of it only low roofs.
+      const isOpen = open && left > open[0] - 24 && left < open[1];
+      if (isOpen && row < 2) continue;
+      const share = isOpen ? 0.3 : open ? 0.8 : 1;
       drawBlock({ ...view, awake: awake * 0.8 }, veil, {
         left,
         wide: style === "towers" ? 8 + 8 * pick(3) : 11 + 10 * pick(3),
-        up: tall * high * end - base - rise,
+        up: tall * high * end * share - base - rise,
         foot: base + rise + 3,
         away,
         end: pick(5) < 0.5 ? -1 : 1,
@@ -641,7 +654,8 @@ export function drawRibbon(
         from,
         to,
       });
-    if (style === "old" && row === 1) {
+    if (row === 1) between?.();
+    if (style === "old" && row === 1 && !open) {
       spire(view, veil, middle + 40, tall * 0.95 - base, -base, 3.4);
       dome(
         view,
@@ -694,15 +708,15 @@ export function drawLamps(
 const CONCRETE: Rgb = [204, 196, 184];
 
 /** A raised railway, out of the trees on the left and past us. */
-export function drawMetro(view: View, train: number | null) {
+export function drawMetro(view: View, train: number | null, lower = 0) {
   const { canvas, lamp, darkness, horizon, k, look } = view;
   const { scale } = canvas;
   const near = (x: number) => clamp((x - 180) / 820, 0, 1);
   // Units above the horizon. It bends back behind the trees on the left.
   const up = (x: number) =>
-    x < 300
+    (x < 300
       ? 27 - 13 * ((300 - x) / 300) ** 1.6
-      : 27 - 21 * ((x - 300) / 700) ** 1.15;
+      : 27 - 21 * ((x - 300) / 700) ** 1.15) - lower;
   const veil = veilFor(view, 0.12, 100);
   const lip = under(
     blend(CONCRETE, SNOW, look.white),

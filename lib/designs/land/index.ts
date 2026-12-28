@@ -1,5 +1,12 @@
 import { cityAt } from "@/lib/terrain/cities";
 import type { Terrain } from "@/lib/terrain/terrain";
+import {
+  drawLandmark,
+  drawPool,
+  isMountain,
+  landmarkIn,
+  type Stand,
+} from "../landmark";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { pngLink } from "../png";
@@ -10,7 +17,7 @@ import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
 import { drawPlains } from "./plains";
-import { drawRelief } from "./relief";
+import { drawRelief, lowered } from "./relief";
 import {
   drawBlocks,
   drawFarCity,
@@ -123,6 +130,8 @@ export function drawLand(options: LandOptions): {
   style: string;
   /** The highest the land reaches between two places across. */
   skyline: (from: number, to?: number) => number;
+  /** Where a landmark stands, from side to side, if one does. */
+  landmark: [from: number, to: number] | null;
 } {
   const { height, scale, light, latitude, longitude, darkness, haze } = options;
   const { sun, moon, hour, day, motion, uid } = options;
@@ -175,23 +184,69 @@ export function drawLand(options: LandOptions): {
     awake: awakeAt(hour),
   };
 
+  const landmark = landmarkIn(terrain, day);
+  const side = (x: number) => (isMirrored ? 1000 - x : x);
+  let stands: [from: number, to: number] | null = null;
+  const place = (stand: Stand) => {
+    if (!landmark) return;
+    drawLandmark(view, landmark, stand, hour);
+    stands = [stand.x - landmark.half, stand.x + landmark.half];
+  };
+  const { isInWater, isOnHill, isInSand } = landmark?.drawing ?? {};
+  const half = landmark ? landmark.half + 12 : 0;
+  // A mountain stands behind everything else, and the land before it keeps low.
+  const isBehind = landmark !== null && isMountain(landmark.drawing);
+  const isNear = landmark !== null && !isBehind;
+  if (isBehind && scene !== "coast")
+    place({ x: side(scene === "desert" ? 690 : 560), foot: 4, away: 0 });
+
   if (scene === "coast")
     drawCoast(view, {
       light,
       source: sun.up > 0 ? sun : moon,
       style,
       isAtSea: terrain.isAtSea,
+      landmark,
+      place,
     });
   else if (scene === "plains" && style) {
     drawFarCity(view, style);
-    drawBlocks(view, { style });
+    const x = side(hasRailway ? 590 : 565);
+    drawBlocks(view, { style, open: isNear && [x - half, x + half] });
+    if (isNear) {
+      // Low trees and lawns around its foot. A railway would hide that.
+      const foot = hasRailway ? -3 : 13;
+      const lawn = (at: number, size: number, salt: number) =>
+        drawWood(view, veilFor(view, 0.42, 20), {
+          foot: () => at,
+          size,
+          count: 60,
+          seed: seed + salt,
+          from: x - half - 60,
+          to: x + half + 60,
+          isDense: true,
+        });
+      lawn(hasRailway ? 1 : 8, 8, 60);
+      if (isInWater)
+        drawPool(view, { x, half: half + 70, foot: foot + 1, deep: 34 });
+      place({ x, foot, away: 0.3 });
+      if (hasRailway && !isInWater) lawn(3, 6, 61);
+    }
+    // Trees and tracks keep low in front of it.
+    const dip = (at: number) =>
+      isNear
+        ? (isInWater ? 24 : 17) * Math.exp(-(((at - x) / (half + 24)) ** 4))
+        : 0;
     if (hasRailway) {
       drawLowTown(view);
       drawLamps(view, 9, () => 44, seed + 90);
-      drawMetro(view, trainAt(hour, day));
+      const train = trainAt(hour, day);
+      if (isNear)
+        drawMetro(view, train && train < 500 ? train - 232 : train, 15);
+      else drawMetro(view, train);
     } else {
       drawWood(view, veilFor(view, 0.24, 60), {
-        foot: (x) => 24 + 6 * Math.sin(x / 57),
+        foot: (x) => 24 + 6 * Math.sin(x / 57) + dip(x),
         size: 14,
         count: 74,
         seed: seed + 70,
@@ -207,30 +262,67 @@ export function drawLand(options: LandOptions): {
       color: [66, 84, 44],
       isDense: true,
     });
-  } else if (scene === "plains" && !isFrozen) drawPlains(view);
-  else {
+  } else if (scene === "plains" && !isFrozen) {
+    const x = side(600);
+    drawPlains(
+      view,
+      isNear
+        ? {
+            from: x - half,
+            to: x + half,
+            draw() {
+              if (isInWater)
+                drawPool(view, { x, half: half * 1.7, foot: 24, deep: 26 });
+              place({ x, foot: 24, away: 0.26, deep: 22 });
+            },
+          }
+        : null,
+    );
+  } else {
     // Where trees stand close together, they also frame the view.
     const isWild = scene !== "desert" && !isFrozen && isWooded(look.cover);
-    const ground =
+    const whole =
       isFrozen && scene !== "mountains"
         ? ice(look)
         : { mountains, hills, desert, plains: hills }[scene](look);
+    const ground = landmark ? lowered(whole, isBehind ? 0.3 : 0.62) : whole;
+    // What is behind the land has to be there first.
+    const land = isBehind ? canvas.layer() : canvas;
     if (scene === "desert" && style) {
       // The town lies in the gap behind the great dune.
-      drawRelief(view, { ...ground, near: 4.2 });
+      drawRelief({ ...view, canvas: land }, { ...ground, near: 4.2 });
+      if (isBehind) canvas.over(land);
       const [from, to] = isMirrored ? [210, 540] : [460, 790];
       const site = { foot: 15, tall: 62, away: 0.5, isBare: true };
-      drawRibbon(view, style, { from, to, ...site });
+      const isTown = isNear && !isInSand;
+      const x = side(620);
+      drawRibbon(view, style, {
+        from,
+        to,
+        ...site,
+        open: isTown && [x - half, x + half],
+        between: () => isTown && place({ x, foot: 12, away: 0.42 }),
+      });
+      if (isInSand) place({ x: side(640), foot: 19, away: 0.3 });
       const front = canvas.layer();
       drawRelief({ ...view, canvas: front }, { ...ground, far: 4.2 });
       canvas.over(front);
     } else {
-      const relief = drawRelief(view, ground);
-      if (!isFrozen) plantSlopes(view, ground, relief);
+      const relief = drawRelief({ ...view, canvas: land }, ground);
+      if (!isFrozen) plantSlopes({ ...view, canvas: land }, ground, relief);
+      if (isBehind) canvas.over(land);
     }
+    if (isNear && isOnHill) {
+      // On the crest of the hill behind the town.
+      const x = side(630);
+      const crest = canvas.y(canvas.skyline()[Math.round(x * scale)]);
+      place({ x, foot: (crest - horizon) / view.k + 6, away: 0.34 });
+    }
+    const isBelow = isNear && !isOnHill;
     if (scene !== "desert" && style) {
       const foot = scene === "mountains" ? 40 : 34;
       const [from, to] = isMirrored ? [250, 690] : [310, 750];
+      const x = side(545);
       drawRibbon(view, style, {
         from,
         to,
@@ -238,6 +330,8 @@ export function drawLand(options: LandOptions): {
         tall: 54,
         away: scene === "mountains" ? 0.24 : 0.36,
         isBare: isFrozen,
+        open: isBelow && [x - half, x + half],
+        between: () => isBelow && place({ x, foot: foot - 8, away: 0.3 }),
       });
       if (isWild) {
         const veil = veilFor(view, 0.3, foot + 16);
@@ -251,6 +345,22 @@ export function drawLand(options: LandOptions): {
         });
         drawLamps(view, 9, () => foot, seed + 90);
       }
+    } else if (isBelow && !style) {
+      // Alone in the valley, with a few trees around its foot.
+      const x = side(575);
+      if (isInWater)
+        drawPool(view, { x, half: half * 1.6, foot: 19, deep: 24 });
+      place({ x, foot: 18, away: 0.24, deep: 20 });
+      if (isWild)
+        drawWood(view, veilFor(view, 0.24, 50), {
+          foot: (x) => 27 + 4 * Math.sin(x / 23),
+          size: 9,
+          count: 40,
+          seed: seed + 72,
+          from: x - half - 90,
+          to: x + half + 90,
+          kind: look.trees,
+        });
     }
     if (isWild) {
       const kind = look.trees;
@@ -302,5 +412,6 @@ export function drawLand(options: LandOptions): {
       for (let x = a; x <= b; x++) best = Math.min(best, tops[x]);
       return (top + best) / scale;
     },
+    landmark: isNear ? stands : null,
   };
 }

@@ -51,6 +51,41 @@ export interface Relief {
   zoom: number;
 }
 
+/**
+ * The same land, but whatever stands above the eye reaches only a share as
+ * high. It bends softly, or a line would show at the level of the horizon.
+ */
+export function lowered(ground: Ground, share: number): Ground {
+  const { eye, height, color, trees } = ground;
+  const soft = eye * 0.3;
+  const more = (1 - share) * soft;
+  const bend = (h: number) => {
+    const up = h - eye;
+    return up > 0 ? eye + share * up + more * (1 - Math.exp(-up / soft)) : h;
+  };
+  // Snow and woods stay where they would be on the whole of it.
+  const whole = (h: number) => {
+    if (h <= eye) return h;
+    let up = (h - eye) / share;
+    for (let i = 0; i < 4; i++) {
+      const gone = Math.exp(-up / soft);
+      up -=
+        (share * up + more * (1 - gone) - (h - eye)) /
+        (share + (more / soft) * gone);
+    }
+    return eye + Math.max(0, up);
+  };
+  return {
+    ...ground,
+    height: (x, z, fine) => bend(height(x, z, fine)),
+    color: (x, z, h, slope, into) => color(x, z, whole(h), slope, into),
+    trees: trees && {
+      ...trees,
+      grow: (x, z, h) => trees.grow(x, z, whole(h)),
+    },
+  };
+}
+
 /** Room kept above the highest peak, for the trees on it. */
 const HEADROOM = 24;
 /** Units by which a slope counts as seen though others stand before it. */
