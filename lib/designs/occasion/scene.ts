@@ -24,6 +24,9 @@ export interface Scene {
   /** All that is in the sky, also high up. */
   taken: Taken;
   sky: Air & Day;
+  /** Where it is, for what differs from one country or region to the next. */
+  timezone: string;
+  latitude: number;
   /** Height of the Sun in degrees. */
   altitude: number;
   /** Minutes since midnight. */
@@ -31,6 +34,8 @@ export interface Scene {
   /** Whether it is the day itself, and whether it is only the evening before. */
   isDay: boolean;
   isEve: boolean;
+  /** Whether that is the evening after instead. */
+  isAfter: boolean;
   /** Whether lights are on. */
   isDark: boolean;
   /** Whether nothing falls and there is no fog. */
@@ -57,7 +62,14 @@ export interface Scene {
 /** What decides whether a holiday has anything to show at a moment. */
 export type When = Pick<
   Scene,
-  "altitude" | "minute" | "isDay" | "isEve" | "isDark" | "isDry" | "isFalling"
+  | "altitude"
+  | "minute"
+  | "isDay"
+  | "isEve"
+  | "isAfter"
+  | "isDark"
+  | "isDry"
+  | "isFalling"
 >;
 
 /** How a holiday is drawn. Each one has a file of its own. */

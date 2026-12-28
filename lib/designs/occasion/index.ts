@@ -33,7 +33,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
 
 /** Hours and weather, as far as they matter for what people put out. */
 function whenAt(
-  { isDay, isEve }: OccasionNow,
+  { isDay, isEve, isAfter }: OccasionNow,
   { altitude, minute, weather }: Moment,
 ): When {
   const falling = weather?.falling ?? null;
@@ -42,6 +42,7 @@ function whenAt(
     minute,
     isDay,
     isEve,
+    isAfter,
     isDark: strengthAt(altitude) >= 0.03,
     isDry: !weather?.isFoggy && !falling,
     isFalling: falling !== null,
@@ -105,6 +106,8 @@ export function drawOccasion({
   weather,
   sun,
   minute,
+  timezone,
+  latitude,
   uid,
 }: {
   occasion: OccasionNow;
@@ -119,6 +122,8 @@ export function drawOccasion({
   sun: { altitude: number; x: number };
   /** Minutes since midnight. */
   minute: number;
+  timezone: string;
+  latitude: number;
   uid: string;
 }): Drawn | null {
   const k = height / 2174;
@@ -159,6 +164,8 @@ export function drawOccasion({
     evening,
     taken,
     sky: { ...sky, sunX: sun.x, hour },
+    timezone,
+    latitude,
     ...when,
     isFlying: sun.altitude >= 3 && isDry && spots.isHome,
     onNear<T extends Near>(

@@ -224,6 +224,8 @@ export interface OccasionNow {
   isDay: boolean;
   /** Only the evening before or after the main one. */
   isEve: boolean;
+  /** Which of the two: whether it is the one after. */
+  isAfter: boolean;
 }
 
 /**
@@ -269,6 +271,7 @@ export function occasionsAt({
         ? on === today + 1 && minutes >= PARTY_FROM
         : isKept && evening !== on;
     if (!isDay && !isEve && !isKept) return [];
+    const isAfter = isEve && evening > on;
     const order = [
       custom === "none",
       isWorldwide,
@@ -278,7 +281,10 @@ export function occasionsAt({
       !isLocal,
     ].map((one) => (one ? 1 : 0));
     return [
-      { now: { name: isDay ? name : null, custom, isDay, isEve }, order },
+      {
+        now: { name: isDay ? name : null, custom, isDay, isEve, isAfter },
+        order,
+      },
     ];
   });
   const first = (a: number[], b: number[]) => {
