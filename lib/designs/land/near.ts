@@ -54,6 +54,12 @@ export interface NearPlace<T extends Near = Near> {
    * all of them: 1 for a trifle, 3 for as much as the Sun behind it.
    */
   minds?: (side: Side) => number;
+  /**
+   * For hours in which it should not go to and fro: it keeps to its side as long
+   * as one of its heights has room there, and this is the first that it takes.
+   * Null in all other hours.
+   */
+  steady?: (sun: Source) => number | null;
   draw: (view: View, words: Words | null) => T;
   /**
    * For a high one that keeps clear of planets and names: the heights that it
@@ -171,6 +177,7 @@ export function findRoom(
   taken: Box[],
   landmark: Spots["landmark"],
   isLeft: boolean,
+  steady: number | null = null,
 ): { isFlipped: boolean; height: number } {
   const start = outlines[0][0][0];
   const isBefore = (isFlipped: boolean) =>
@@ -180,15 +187,28 @@ export function findRoom(
     (a, b) => Number(isBefore(a)) - Number(isBefore(b)),
   );
   const isOneFree = isBefore(sides[0]) !== isBefore(sides[1]);
-  const spots = outlines.flatMap((outline, height) =>
-    (isOneFree ? sides.slice(0, 1) : sides).map((isFlipped) => {
-      const hits = taken.filter(([left, , right, bottom]) => {
+  const ways = outlines.flatMap((outline, height) => {
+    // Only one that reaches farther to the middle can meet a landmark there.
+    const all: Box[] =
+      landmark && outline[0][0] < start
+        ? [...taken, [landmark.from, 0, landmark.to, landmark.foot]]
+        : taken;
+    return (isOneFree ? sides.slice(0, 1) : sides).map((isFlipped) => {
+      const hits = all.filter(([left, , right, bottom]) => {
         const [a, b] = isFlipped ? [1000 - right, 1000 - left] : [left, right];
         return bottom + GAP > topOf(outline, a, b);
       });
       return { isFlipped, height, hits: hits.length };
-    }),
-  );
+    });
+  });
+  const spots =
+    steady === null
+      ? ways
+      : sides.flatMap((side) =>
+          ways.filter(
+            ({ isFlipped, height }) => isFlipped === side && height >= steady,
+          ),
+        );
   // Without any room it is the lowest of those that hide the least.
   return spots.reduce((best, one) =>
     one.hits < best.hits ||

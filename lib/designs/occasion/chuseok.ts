@@ -42,7 +42,7 @@ const outline = (corners: [x: number, y: number][]) =>
 
 /** All that is there. The table is taken in when anything falls. */
 function drawCorner(evening: Evening, near: Court, isWet: boolean): string {
-  const { tree, white } = near;
+  const { tree, white, words } = near;
   const metre = (LENS * evening.k) / HANG.away;
   const lanterns = tree.holds.map(([x, y], i) => ({
     x,
@@ -52,7 +52,7 @@ function drawCorner(evening: Evening, near: Court, isWet: boolean): string {
   }));
   return (
     drawLight(evening, near, lanterns, metre) +
-    drawPersimmon(evening, tree, white) +
+    drawPersimmon(evening, tree, white, words) +
     lanterns.map((one) => drawSilk(evening, one, metre, white)).join("") +
     (isWet ? "" : drawTable(evening, near))
   );
