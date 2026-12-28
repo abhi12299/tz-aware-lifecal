@@ -1,5 +1,6 @@
 import { hash } from "../land/canvas";
 import { LENS } from "../land/near";
+import type { Spots } from "../land/spots";
 import { n } from "../svg";
 import { isFree, type Point } from "./room";
 import type { Air, Day, Drawing } from "./sky";
@@ -11,6 +12,8 @@ export interface Lantern extends Point {
   color: string;
   /** How bright it is, from 0 to 1. */
   strength: number;
+  /** The roof that it has just left. */
+  roof?: number;
 }
 
 /** How big one is, in metres. */
@@ -44,17 +47,62 @@ const DRIFT: [away: number, across: number, up: number][] = [
   [120, 0.91, 0.5],
 ];
 
+/** The one that has just left a roof in the town. */
+const LEAVING = 8;
+
+/** A place close above a flat roof of the town, where it can be seen whole. */
+function overRoof(
+  { taken, k, seed, hour }: Air & Day,
+  { houses, landmark }: Spots,
+  radius: number,
+): (Point & { roof: number }) | null {
+  const turn = Math.floor(hour);
+  const spots = houses
+    .filter(
+      ({ isFlat, left, right, floor, air }) =>
+        // Beside smaller houses it would look like a giant.
+        isFlat && air < 0.7 && right - left > 3 * radius && floor * 3 > radius,
+    )
+    .flatMap(({ left, right, top }, i) =>
+      [0.24, 0.5, 0.76].map((share, j) => ({
+        x: left + (right - left) * share,
+        top,
+        pick: hash(3 * i + j, turn, seed + 790),
+      })),
+    )
+    .sort((a, b) => a.pick - b.pick);
+  for (const { x, top } of spots) {
+    const land = taken.skyline(x - radius, x + radius);
+    // Something else stands there, or something nearer hides that roof.
+    if (Math.abs(land - top) > 2.5 * k) continue;
+    if (landmark && x > landmark.from - 40 && x < landmark.to + 40) continue;
+    const p = { x, y: land - radius - 2.5 * k };
+    if (isFree(taken, p, radius + 9, 1.5 * radius)) return { ...p, roof: land };
+  }
+  return null;
+}
+
 /** Lanterns that rise over the roofs, each where the sky has room for it. */
 export function placeLanterns(
-  { taken, landmark, height, k, seed, hour }: Air & Day,
+  sky: Air & Day,
+  spots: Spots,
   count: number,
-  strength: number,
 ): Lantern[] {
+  const { taken, landmark, height, k, seed, hour } = sky;
   const turn = Math.floor(hour);
   const isMirrored = hash(seed, 3, 760) < 0.5;
   const placed: Lantern[] = [];
-  DRIFT.slice(0, count).forEach(([away, across, up], i) => {
-    const radius = ((TALL / 2) * LENS * k) / away;
+  const all = DRIFT.slice(0, count).map(([away, across, up], i) => ({
+    ...{ across, up, i },
+    radius: ((TALL / 2) * LENS * k) / away,
+  }));
+  const leaving = all[LEAVING] && overRoof(sky, spots, all[LEAVING].radius);
+  if (leaving) {
+    const { radius } = all[LEAVING];
+    placed.push({ ...leaving, radius, color: PAPER, strength: 1 });
+  }
+  all.forEach(({ radius, across, up, i }) => {
+    if (leaving && i === LEAVING) return;
     const x = 1000 * (isMirrored ? 1 - across : across);
     let best: Point | null = null;
     let least = Number.POSITIVE_INFINITY;
@@ -87,7 +135,7 @@ export function placeLanterns(
       ...best,
       radius,
       color: PAPER,
-      strength: strength * (1 - (0.5 * i) / DRIFT.length),
+      strength: 1 - (0.5 * i) / DRIFT.length,
     });
   });
   return placed;
@@ -134,10 +182,21 @@ export function drawLanterns(
     // Far off only its light can be seen. Close by there are seams and a flame.
     `<g id="${uid}lantern"><circle cy="6" r="98" fill="url(#${uid}air)"/><path d="${SHAPE}" fill="url(#${uid}paper)"/><ellipse cy="26" rx="25" ry="27" fill="url(#${uid}heart)"/></g>` +
     `<g id="${uid}seams"><path d="M-9 48C-11 20 -15 0 -14 -21C-13 -38 -6 -49 0 -50C6 -49 13 -38 14 -21C15 0 11 20 9 48" fill="none" stroke="#a8461c" stroke-opacity=".34" stroke-width="1.6"/><ellipse cy="48" rx="23" ry="4.6" fill="#7a3414"/><ellipse cy="47.4" rx="20" ry="3" fill="#ffe9ae"/><path d="M0 45C-6 41 -5 34 0 25C5 34 6 41 0 45Z" fill="#fffef4"/></g>`;
-  const body = all.map(({ x, y, radius, strength }, i) => {
+  const body = all.map(({ x, y, radius, strength, roof }, i) => {
     const turn = lean * (0.6 + 0.8 * hash(i, 8, seed));
     const use = (id: string) => `<use href="#${uid}${id}"/>`;
-    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)}) scale(${n(radius / 50)})" opacity="${n(strength)}">${use("lantern")}${radius > 9 ? use("seams") : ""}</g>`;
+    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)}) scale(${n(radius / 50)})" opacity="${n(strength)}">${use("lantern")}${radius > 9 || roof ? use("seams") : ""}</g>`;
   });
   return { defs, body: body.reverse().join("") };
+}
+
+/** The light of the one that has just left, along the edge of its roof. */
+export function drawRoofLight({ uid }: Air & Day, all: Lantern[]): string {
+  return all
+    .filter(({ roof }) => roof)
+    .map(
+      ({ x, radius, roof = 0, strength }) =>
+        `<clipPath id="${uid}roof"><path d="M0 ${n(roof)}H1000V${n(roof + 9)}H0Z"/></clipPath><ellipse clip-path="url(#${uid}roof)" cx="${n(x)}" cy="${n(roof)}" rx="${n(1.9 * radius)}" ry="7" fill="url(#${uid}air)" fill-opacity="${n(strength)}"/>`,
+    )
+    .join("");
 }

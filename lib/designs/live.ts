@@ -512,7 +512,7 @@ export const live: Design = {
       hour: minute / 60,
       day: dayOfYear,
       hasOccasion: occasion !== null,
-      near: occasion && placeOf(occasion, minute),
+      near: occasion && placeOf(occasion, moment),
       words: weather && {
         right: 500 + textWidth(lead, LEAD) / 2,
         top:
