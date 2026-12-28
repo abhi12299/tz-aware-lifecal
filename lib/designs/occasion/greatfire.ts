@@ -1,11 +1,20 @@
 import { hash, noise2 } from "../land/canvas";
-import type { Cove } from "../land/cove";
 import { ease } from "../noise";
 import { pngLink } from "../png";
 import { channels, clamp, colorAt, mix, n } from "../svg";
 import { type Evening, light } from "./lights";
 import { lightOn, paint } from "./paint";
 import { isFree } from "./room";
+
+/** Where a fire burns, and what it is on. */
+export interface Hearth {
+  x: number;
+  foot: number;
+  /** Units of a metre. A smaller fire has a smaller one. */
+  metre: number;
+  /** Whether it is on a rock in the water, or else on grass. */
+  isAfloat: boolean;
+}
 
 /** Sizes in metres. The wood is piled up like a tent, higher than a house. */
 const PILE = { wide: 5.4, tall: 6.6, log: 0.26 };
@@ -32,8 +41,9 @@ const HEAT: [number, string][] = [
   [0.7, "#ffcf62"],
   [1, "#fff4cb"],
 ];
-const TONES = Array.from({ length: 65 }, (_, i) =>
-  channels(colorAt(HEAT, i / 64)),
+const STEPS = 24;
+const TONES = Array.from({ length: STEPS + 1 }, (_, i) =>
+  channels(colorAt(HEAT, i / STEPS)),
 );
 
 /** How far it has burnt. It is lit while the Sun may still be up. */
@@ -45,31 +55,37 @@ export function burningAt(hour: number): { flames: number; embers: number } {
   };
 }
 
-/** The heat of the fire at a place, from 0 where there is none to 1. */
-function heatAt(salt: number, share: number) {
+/** The heat across one row of the fire: 0 where there is none, up to 1. */
+type Row = (across: number) => number;
+
+/** The fire row by row, `up` metres over its foot. Null above it. */
+function rowsOf(salt: number, share: number) {
   const tall = FLAMES * share;
-  return (across: number, up: number): number => {
-    if (up < 0 || up >= tall) return 0;
+  return (up: number): Row | null => {
+    if (up < 0 || up >= tall) return null;
     const wind =
       0.006 * up * up + 0.09 * up * (noise2(up * 0.24 + salt, 3, 5) - 0.5);
-    let dark = 1;
-    for (let i = 0; i < TONGUES.length; i++) {
-      const [from, high, wide] = TONGUES[i];
+    const own: [at: number, half: number][] = [];
+    TONGUES.forEach(([from, high, wide], i) => {
       const t = up / (high * share);
-      if (t >= 1) continue;
+      if (t >= 1) return;
       const turn = noise2(up * 0.32 + salt, i * 5 + 0.5, 9) - 0.5;
-      const at =
-        from * (1 - 0.3 * t) + wind + 1.9 * turn * Math.min(1, t * 1.6);
-      const half = wide * (0.75 + 0.8 * t) * (1 - t) ** 0.85;
-      const off = Math.abs(across - at);
-      if (off < half) dark *= 1 - 0.92 * (1 - off / half);
-    }
-    if (dark === 1) return 0;
-    const hole =
-      0.6 * noise2(across * 1.1 + salt, up * 0.24, 7) +
-      0.4 * noise2(across * 2.6, up * 0.6 + salt, 8);
-    const t = up / tall;
-    return Math.max(0, 1 - dark - 0.05 - (0.18 + 0.52 * t) * hole);
+      own.push([
+        from * (1 - 0.3 * t) + wind + 1.9 * turn * Math.min(1, t * 1.6),
+        wide * (0.75 + 0.8 * t) * (1 - t) ** 0.85,
+      ]);
+    });
+    const holes = 0.18 + (0.52 * up) / tall;
+    return (across) => {
+      let dark = 1;
+      for (const [at, half] of own) {
+        const off = Math.abs(across - at);
+        if (off < half) dark *= 1 - 0.92 * (1 - off / half);
+      }
+      if (dark === 1) return 0;
+      const hole = noise2(across * 1.3 + salt, up * 0.28, 7);
+      return Math.max(0, 0.95 - dark - holes * hole);
+    };
   };
 }
 
@@ -78,97 +94,129 @@ interface Picture {
   y: number;
   wide: number;
   tall: number;
-  /** The heat and the opacity at a place in it. */
-  at: (x: number, y: number) => [heat: number, cover: number];
+  /** For each row, what the heat and the opacity are at a place across. */
+  row: (y: number) => ((x: number) => [heat: number, cover: number]) | null;
 }
 
-function picture({ x, y, wide, tall, at }: Picture, k: number): string {
+function picture({ x, y, wide, tall, row }: Picture, k: number): string {
   const scale = 1.206 / Math.max(0.8, k);
   const [columns, rows] = [Math.round(wide * scale), Math.round(tall * scale)];
   const pixels = new Uint8ClampedArray(columns * rows * 4);
-  for (let py = 0; py < rows; py++)
+  for (let py = 0; py < rows; py++) {
+    const at = row((py + 0.5) / scale);
+    if (!at) continue;
     for (let px = 0; px < columns; px++) {
-      const [heat, cover] = at((px + 0.5) / scale, (py + 0.5) / scale);
-      if (cover <= 0) continue;
+      const [heat, cover] = at((px + 0.5) / scale);
+      if (cover < 0.02) continue;
       const o = (py * columns + px) * 4;
-      const tone = TONES[Math.round(64 * clamp(heat, 0, 1))];
+      const tone = TONES[Math.round(STEPS * clamp(heat, 0, 1))];
       for (let c = 0; c < 3; c++) pixels[o + c] = tone[c];
-      pixels[o + 3] = 255 * cover;
+      // In steps that nobody sees, which keeps the picture small.
+      pixels[o + 3] = Math.round(cover * 16) * 15.9;
     }
+  }
   return `<image x="${n(x)}" y="${n(y)}" width="${n(columns / scale)}" height="${n(rows / scale)}" href="${pngLink(columns, rows, pixels)}"/>`;
 }
 
 /**
- * The great fire of midsummer, on a flat rock in a lake, and all that it does
- * to the water. By day the wood stands there ready, or what is left of it.
+ * The great fire of midsummer and what its light does to the water or grass. By
+ * day the wood stands there ready, or what is left of it.
  */
-export function drawLakeFire(
+export function drawGreatFire(
   evening: Evening,
-  cove: Cove,
+  hearth: Hearth,
   { isBurnt, isDry }: { isBurnt: boolean; isDry: boolean },
 ): string {
   const { seed, k, uid, hour } = evening;
-  const { rock, far } = cove;
-  const { x, foot, metre: m } = rock;
+  const { x, foot, metre: m, isAfloat } = hearth;
   const { flames, embers } =
     isDry && !isBurnt ? burningAt(hour) : { flames: 0, embers: 0 };
   const isOver = isBurnt || (hour < 12 && flames < 0.05);
-  if (isOver && isDry) return ashes(evening, cove, embers);
-  if (flames < 0.05) return pile(evening, cove, 0);
+  const ground = isAfloat ? rock(evening, hearth) : trodden(hearth);
+  if (isOver && isDry) return ground + ashes(evening, hearth, embers);
+  if (flames < 0.05) return ground + pile(evening, hearth, 0);
 
   const share = 0.3 + 0.7 * flames;
-  const heat = heatAt(seed % 97, share);
-  const [half, high] = [6.2 * m, (FLAMES * share + 0.5) * m];
+  const rows = rowsOf(seed % 97, share);
+  const [half, high] = [5 * m, (FLAMES * share + 0.3) * m];
   const fire = picture(
     {
       ...{ x: x - half, y: foot - high, wide: 2 * half, tall: high },
-      at(px, py) {
+      row(py) {
         const up = (high - py) / m;
-        const hot = heat((px - half) / m, up);
+        const row = rows(up);
+        if (!row) return null;
         const t = up / (FLAMES * share);
-        const cover = clamp(hot * 6, 0, 1) * ease(-0.1, 0.8, up);
-        return [hot * (1.3 - 0.6 * t), cover * (1 - 0.15 * t)];
+        const end = ease(-0.1, 0.8, up) * (1 - 0.15 * t);
+        return (px) => {
+          const hot = row((px - half) / m);
+          return [hot * (1.3 - 0.6 * t), clamp(hot * 6, 0, 1) * end];
+        };
       },
     },
     k,
   );
-  // Water turns the picture upside down, and waves break it into bars.
-  const line = foot + 1.1 * m + 3 * k;
-  const deep = 74 * k;
-  const mirror = picture(
-    {
-      ...{ x: x - half, y: line, wide: 2 * half, tall: deep },
-      at(px, py) {
-        const wave = noise2(px / 26, (py / k) * (0.62 - 0.002 * py), 17) - 0.5;
-        const own = 0.25 + (0.85 * py) / deep;
-        const at = (px - half) / m + 3.4 * wave * own;
-        const up = (py / m) * 1.02 + 1.6;
-        // It is drawn out in length, so that a bright path leads toward us.
-        const body = heat(at * (1 - 0.2 * own), up * 0.72);
-        const path = 0.4 * Math.exp(-((at / 1.9) ** 2)) * (1 - py / deep);
-        const hot = Math.max(body, path);
-        const bars = ease(-0.3, 0.16, wave + 0.24 * (1 - own));
-        const end = ease(0, 3 * k, py) * ease(deep, 0.35 * deep, py);
-        return [0.72 * hot, clamp(hot * 3.4, 0, 0.86) * bars * end];
-      },
-    },
-    k,
-  );
-  const glow = (cx: number, cy: number, rx: number, ry: number, by: number) =>
-    `<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" fill="url(#${uid}fire)" fill-opacity="${n(by * share)}"/>`;
+  const glow = (cy: number, rx: number, ry: number, by: number) =>
+    `<ellipse cx="${n(x)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" fill="url(#${uid}fire)" fill-opacity="${n(by * share)}"/>`;
   return (
-    // On the woods behind it, on the water, and on its rock.
-    glow(x, far - 9 * k, 92, 30 * k, 0.55) +
-    glow(x, line + 6 * k, 128, 30 * k, 0.75) +
-    glow(x, foot + 2 * k, 1.05 * rock.half, 7 * k, 1) +
-    mirror +
-    smoke(evening, cove, share) +
-    pile(evening, cove, flames) +
+    (isAfloat
+      ? glow(foot + 7 * k, 96, 13 * k, 0.6) + mirror(evening, hearth, share)
+      : glow(foot + 6 * k, 104, 24 * k, 0.9)) +
+    ground +
+    glow(foot + 1.5 * k, 34, 6 * k, 1) +
+    smoke(evening, hearth, share) +
+    pile(evening, hearth, flames) +
     fire +
-    pile(evening, cove, flames, true) +
-    sparks({ ...evening, strength: 1 }, cove, share)
+    pile(evening, hearth, flames, true) +
+    sparks({ ...evening, strength: 1 }, hearth, share)
   );
 }
+
+/** Water turns the fire upside down, and waves break it into bars. */
+function mirror(
+  { seed, k }: Evening,
+  { x, foot, metre: m }: Hearth,
+  share: number,
+): string {
+  const rows = rowsOf(seed % 97, share);
+  const half = 5 * m;
+  const deep = 72 * k;
+  return picture(
+    {
+      ...{ x: x - half, y: foot + 1.2 * m, wide: 2 * half, tall: deep },
+      row(py) {
+        const own = 0.25 + (0.85 * py) / deep;
+        // It is drawn out in length, so that a bright path leads toward us.
+        const row = rows(0.72 * ((py / m) * 1.02 + 1.6));
+        const end = ease(0, 3 * k, py) * ease(deep, 0.3 * deep, py);
+        const line = (py / k) * (0.62 - 0.002 * py);
+        return (px) => {
+          const wave = noise2(px / 26, line, 17) - 0.5;
+          const at = (px - half) / m + 3.4 * wave * own;
+          const path = 0.4 * Math.exp(-((at / 1.9) ** 2)) * (1 - py / deep);
+          const hot = Math.max(row?.(at * (1 - 0.2 * own)) ?? 0, path);
+          const bars = ease(-0.3, 0.16, wave + 0.24 * (1 - own));
+          return [0.72 * hot, clamp(hot * 3.4, 0, 0.86) * bars * end];
+        };
+      },
+    },
+    k,
+  );
+}
+
+/** A flat rock in the water, bright on top and dark where it is wet. */
+function rock(evening: Evening, { x, foot, metre: m }: Hearth): string {
+  const { horizon } = evening;
+  const tone = (color: string, lit: number, open: number) =>
+    paint(evening, color, horizon, { lit, open });
+  const at = (dx: number, dy: number) => `${n(x + dx * m)} ${n(foot + dy * m)}`;
+  const line = `M${at(-6.1, 1.1)}Q${at(-5.6, 0.2)} ${at(-4, 0.05)}Q${at(-2, -0.32)} ${at(0.4, -0.2)}T${at(4.2, 0)}Q${at(5.8, 0.25)} ${at(6.3, 1.1)}`;
+  return `<ellipse cx="${n(x)}" cy="${n(foot + 1.25 * m)}" rx="${n(7 * m)}" ry="${n(0.55 * m)}" fill="#0b1626" fill-opacity=".4"/><path d="${line}Q${at(0, 1.9)} ${at(-6.1, 1.1)}Z" fill="${tone("#6f675f", 0.12, 0.55)}"/><path d="M${at(-5.2, 0.5)}Q${at(-4.6, 0.1)} ${at(-3.6, 0)}Q${at(-1.6, -0.3)} ${at(0.6, -0.18)}T${at(4.2, 0.04)}Q${at(5.2, 0.2)} ${at(5.4, 0.55)}Q${at(1.4, 0.75)} ${at(-5.2, 0.5)}Z" fill="${tone("#9c9288", 0.4, 0.85)}"/>`;
+}
+
+/** Bare earth around the wood, so that the grass does not burn. */
+const trodden = ({ x, foot, metre: m }: Hearth) =>
+  `<ellipse cx="${n(x)}" cy="${n(foot + 0.2 * m)}" rx="${n(5 * m)}" ry="${n(0.75 * m)}" fill="#2a2116" fill-opacity=".5"/>`;
 
 export const fireOf = ({ uid, air }: Evening) =>
   `<radialGradient id="${uid}fire"><stop offset="0" stop-color="#ffad52" stop-opacity=".72"/><stop offset=".4" stop-color="#ff8a35" stop-opacity=".32"/><stop offset="1" stop-color="#ff7a2c" stop-opacity="0"/></radialGradient><radialGradient id="${uid}smoke"><stop offset="0" stop-color="${mix("#8a7a7c", air, 0.35)}" stop-opacity=".3"/><stop offset="1" stop-color="${air}" stop-opacity="0"/></radialGradient>`;
@@ -176,11 +224,11 @@ export const fireOf = ({ uid, air }: Evening) =>
 /** Trunks that lean on each other like the poles of a tent. */
 function pile(
   evening: Evening,
-  { rock: { x, foot, metre } }: Cove,
+  { x, foot, metre }: Hearth,
   flames: number,
   isFront = false,
 ): string {
-  const { seed } = evening;
+  const { seed, horizon } = evening;
   const { wide, tall, log } = PILE;
   const count = isFront ? 8 : 21;
   return `<g fill="none" stroke-linecap="round">${Array.from(
@@ -200,7 +248,7 @@ function pile(
         x: x + (-0.16 * side + 0.16 * (a - 0.5)) * (wide / 2) * metre,
         y: foot - tall * (isFront ? 0.5 + 0.28 * b : 0.82 + 0.24 * b) * metre,
       };
-      const bark = paint(evening, mix("#8a6848", "#c2a27a", c), foot, {
+      const bark = paint(evening, mix("#8a6848", "#c2a27a", c), horizon, {
         lit: lightOn(evening, side < 0 ? -1 : 1),
       });
       const color = mix(bark, isFront ? "#3a190d" : "#7a3312", 0.92 * flames);
@@ -210,8 +258,11 @@ function pile(
 }
 
 /** Sparks that rise with the hot air, fewer and smaller the higher they are. */
-function sparks(evening: Evening, { rock }: Cove, share: number): string {
-  const { x, foot, metre } = rock;
+function sparks(
+  evening: Evening,
+  { x, foot, metre }: Hearth,
+  share: number,
+): string {
   return Array.from({ length: 26 }, (_, i) => {
     const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, evening.seed + 880));
     const up = (7 + 16 * a ** 1.3) * share;
@@ -225,9 +276,12 @@ function sparks(evening: Evening, { rock }: Cove, share: number): string {
   }).join("");
 }
 
-function smoke(evening: Evening, { rock }: Cove, share: number): string {
+function smoke(
+  evening: Evening,
+  { x, foot, metre }: Hearth,
+  share: number,
+): string {
   const { seed, taken, uid } = evening;
-  const { x, foot, metre } = rock;
   return Array.from({ length: 9 }, (_, i) => {
     const t = i / 8;
     const r = (1.8 + 3 * t) * metre;
@@ -241,11 +295,14 @@ function smoke(evening: Evening, { rock }: Cove, share: number): string {
 }
 
 /** What is left the next day: ash, a few black trunks, and a thread of smoke. */
-function ashes(evening: Evening, { rock }: Cove, embers: number): string {
-  const { seed } = evening;
-  const { x, foot, metre: m } = rock;
-  const ash = paint(evening, "#8c8683", foot, { lit: 0.4 });
-  const coal = paint(evening, "#2e2724", foot);
+function ashes(
+  evening: Evening,
+  { x, foot, metre: m }: Hearth,
+  embers: number,
+): string {
+  const { seed, horizon } = evening;
+  const ash = paint(evening, "#a39c98", horizon, { lit: 0.4 });
+  const coal = paint(evening, "#2e2724", horizon);
   const logs = Array.from({ length: 9 }, (_, i) => {
     const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, seed + 900));
     const from = x + (2 * a - 1) * 2.4 * m;

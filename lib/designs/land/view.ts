@@ -19,6 +19,8 @@ export interface View {
   awake: number;
   /** Where houses and trees came to stand, if somebody wants to know. */
   spots?: Spots;
+  /** Whether a place close to us has open water behind it. */
+  hasSea?: boolean;
 }
 
 /**

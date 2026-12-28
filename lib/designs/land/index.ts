@@ -527,13 +527,14 @@ export function drawLand(options: LandOptions): {
   // We stand on a house ourselves, so there can be one more anywhere on land.
   if (spots?.isHome && options.near) {
     const place = options.near;
-    const isFlipped = isNearLeft(spots, sun, moon, place.busy);
+    const isFlipped = isNearLeft(spots, sun, moon, place, view);
     const long = Math.round(NEAR_SHADE[1] * height * scale) - top;
     const layer = canvas.longLayer(long);
     // On the left it is the same as in a mirror, but for the light.
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
-    const own = { ...view, canvas: layer, lamp, spots: undefined };
+    const hasSea = spots.sea !== null;
+    const own = { ...view, canvas: layer, lamp, spots: undefined, hasSea };
     spots.near = { place, near: place.draw(own, options.words), isFlipped };
     if (options.words && !place.isBehindWords)
       sinkBeside(layer, options.words, near);

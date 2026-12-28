@@ -1,8 +1,11 @@
 import { hash } from "../land/canvas";
-import { mix, n } from "../svg";
+import { mix } from "../svg";
 import type { Evening } from "./lights";
 import { lightOn, paint } from "./paint";
 import type { Point } from "./room";
+
+/** One place behind the point is enough for things as small as these. */
+const n = (value: number) => String(Math.round(value * 10) / 10);
 
 /** What they wear: the upper part, the lower part, and whether it is a dress. */
 const CLOTHES: [top: string, low: string, isDress: boolean][] = [

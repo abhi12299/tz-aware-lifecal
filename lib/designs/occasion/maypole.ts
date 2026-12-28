@@ -1,9 +1,12 @@
 import { hash } from "../land/canvas";
 import type { Meadow } from "../land/meadow";
-import { clamp, mix, n } from "../svg";
+import { clamp, mix } from "../svg";
 import type { Evening } from "./lights";
 import { paint } from "./paint";
 import type { Point } from "./room";
+
+/** One place behind the point is enough for things as small as these. */
+const n = (value: number) => String(Math.round(value * 10) / 10);
 
 /** Sizes in metres. */
 const POLE = {
@@ -21,6 +24,30 @@ const LEAVES = ["#41682a", "#6f9c3a", "#a3c558"];
 const PETALS = ["#ffffff", "#ffd63f", "#f2719f", "#6f86ee"];
 /** What lamps on the grass make of all that. */
 const WARM = "#ffb45e";
+
+/** Points all over the pole, to see what it stands before. */
+export function outlineOf(metre: number, { x, y }: Point): Point[] {
+  const { tall, bar, wreath } = POLE;
+  const { radius, below } = wreath;
+  const middle = bar.up - below - radius;
+  const side = [
+    [0.5 * bar.half, (tall + bar.up) / 2],
+    [0.5 * bar.half, bar.up],
+    [bar.half, bar.up],
+    ...Array.from({ length: 8 }, (_, i) => {
+      const turn = (i * Math.PI) / 4;
+      return [
+        bar.half + 1.2 * radius * Math.cos(turn),
+        middle + 1.2 * radius * Math.sin(turn),
+      ];
+    }),
+  ];
+  return [
+    ...[1, 0.85, 0.7, 0.5, 0.3].map((up) => [0, up * tall]),
+    ...side,
+    ...side.map(([across, up]) => [-across, up]),
+  ].map(([across, up]) => ({ x: x + across * metre, y: y - up * metre }));
+}
 
 /** Dots of one colour as one line, which keeps the picture small. */
 const dots = (all: Point[], color: string, size: number) =>
@@ -116,8 +143,8 @@ export function drawMaypole(
   const tone = (color: string, lit: number) =>
     mix(
       paint(evening, color, y - 60, { lit, open: 0.98 }),
-      mix(color, WARM, 0.3),
-      0.72 * strength * clamp(lit + 0.3, 0, 1),
+      mix(mix(color, "#ffffff", 0.22), WARM, 0.32),
+      clamp(1.15 * strength * (0.35 + lit), 0, 0.92),
     );
   const base = tone(LEAVES[0], 0.12);
   const line = (d: string, wide: number) =>

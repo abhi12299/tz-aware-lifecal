@@ -37,7 +37,21 @@ export interface NearPlace<T extends Near = Near> {
   busy: readonly [from: number, to: number];
   /** Whether its walls may go on behind long words. */
   isBehindWords?: boolean;
+  /**
+   * What speaks against one side for this place alone, next to what counts for
+   * all of them: 1 for a trifle, 3 for as much as the Sun behind it.
+   */
+  minds?: (side: Side) => number;
   draw: (view: View, words: Words | null) => T;
+}
+
+/** One of the two sides, as a place looks at it before it is drawn. */
+export interface Side {
+  spots: Spots;
+  sun: Source;
+  view: Pick<View, "horizon" | "k">;
+  /** Where something is there that is at `x` on the right side. */
+  at: (x: number) => number;
 }
 
 /** Such a place as it is in the picture. */
@@ -76,11 +90,13 @@ export function downFor(
  * neither the Sun nor the Moon as they come up or go down.
  */
 export function isNearLeft(
-  { landmark, trees }: Spots,
+  spots: Spots,
   sun: Source,
   moon: Source | null,
-  [from, to]: NearPlace["busy"],
+  { busy: [from, to], minds }: Pick<NearPlace, "busy" | "minds">,
+  view: Side["view"],
 ): boolean {
+  const { landmark, trees } = spots;
   const cost = (left: number, right: number) => {
     const meets = (a: number, b: number) => (b > left && a < right ? 1 : 0);
     let sum = landmark ? 4 * meets(landmark.from, landmark.to) : 0;
@@ -91,7 +107,11 @@ export function isNearLeft(
         sum += 3 * meets(disc.x - 75, disc.x + 75);
     return sum;
   };
-  return cost(1000 - to, 1000 - from) < cost(from, to);
+  const own = (at: Side["at"]) => minds?.({ spots, sun, view, at }) ?? 0;
+  return (
+    cost(1000 - to, 1000 - from) + own((x) => 1000 - x) <
+    cost(from, to) + own((x) => x)
+  );
 }
 
 /** Fills a shape with straight sides. */
