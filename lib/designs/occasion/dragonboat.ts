@@ -3,11 +3,12 @@ import { LENS, shadeAt } from "../land/near";
 import { ease } from "../noise";
 import { mix, n } from "../svg";
 import { drawDragonBoat, LONG } from "./dragon";
-import type { Evening } from "./lights";
+import { type Evening, glowOf, light } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
 import { drawRace } from "./race";
 import type { Point } from "./room";
 import type { Festive, Scene } from "./scene";
+import { shaded } from "./shade";
 import { above } from "./tabletop";
 
 /**
@@ -16,13 +17,26 @@ import { above } from "./tabletop";
  */
 export const dragonboat: Festive = {
   place: () => ledge,
-  draw: (scene) => [
-    scene.onNear(ledge, drawWall),
-    // The shade behind the words would take these, for they are low.
-    above(scene.onNear(ledge, drawHerbs)),
-    { over: isRacing(scene) ? drawRace(scene.evening) : "" },
-  ],
+  draw: (scene) => {
+    const strength = lampAt(scene.altitude);
+    const put = (draw: typeof drawWall) =>
+      scene.onNear(ledge, (evening, wall) =>
+        draw({ ...evening, strength }, wall),
+      );
+    const wall = put(drawWall);
+    return [
+      { defs: strength > 0 ? glowOf(scene.evening, "#ffa24c") : "" },
+      // The shade behind the words would make lit paper grey.
+      strength > 0 ? above(wall) : wall,
+      // It would take these by day as well, for they are low.
+      above(put(drawHerbs)),
+      { over: isRacing(scene) ? drawRace(scene.evening) : "" },
+    ];
+  },
 };
+
+/** The lamp in the boat is lit as the Sun goes down, before those in the town. */
+const lampAt = (altitude: number) => ease(1.5, -3, altitude);
 
 /** The races are on the day itself. Rain stops none of them, but thunder does. */
 const isRacing = ({ altitude, isDay, isDry, evening }: Scene) =>
@@ -55,7 +69,13 @@ function drawWall(evening: Evening, wall: Ledge): string {
   const middle = boat.x + (0.52 * LONG * metre) / 1000;
   return (
     outlines(evening, wall) +
-    shine(evening, wall, middle) +
+    shine(evening, wall) +
+    // Its light in the air, so that it stands out from the dark land behind.
+    light(
+      evening,
+      { x: middle - 0.06 * metre, y: boat.y - 0.18 * metre },
+      { color: "#ffa24c", wide: 0.1, glow: 0.6 * metre, dim: 0.75 },
+    ) +
     shadow(evening, { x: middle, y: boat.y }, 0.4 * LONG * 0.001 * metre) +
     shadow(evening, steamer, 1.04 * half) +
     drawSteamer(evening, steamer, metre, isDry) +
@@ -65,37 +85,50 @@ function drawWall(evening: Evening, wall: Ledge): string {
   );
 }
 
-/** The top of the wall and its front, to keep light and shadow on them. */
-function outlines({ uid }: Evening, wall: Ledge): string {
+/** The top of the wall, to keep shadows on it, and the light on the wall. */
+function outlines(evening: Evening, wall: Ledge): string {
+  const { uid, strength } = evening;
   const { to, foot, deep, post, metre } = wall;
-  const box = (from: number, y0: number, y1: number) =>
-    `M${n(from)} ${n(y0)}H${n(to)}V${n(y1)}H${n(from)}Z`;
+  const top = `<clipPath id="${uid}top"><path d="M${n(post.to)} ${n(foot - deep)}H${n(to)}V${n(foot)}H${n(post.to)}Z"/></clipPath>`;
+  if (strength === 0) return top;
+  const pool = (id: string, { x, y }: Point, across: number, down: number) =>
+    `<radialGradient id="${uid}${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${n(x)} ${n(y)}) scale(${n(across * metre)} ${n(down * metre)})"><stop offset="0" stop-color="#ffe6c2" stop-opacity=".84"/><stop offset=".4" stop-color="#e6bd97" stop-opacity=".56"/><stop offset="1" stop-color="#a9705a" stop-opacity="0"/></radialGradient>`;
+  const middle = post.to + 13 + (0.52 * LONG * metre) / 1000;
   return (
-    `<clipPath id="${uid}top"><path d="${box(post.to, foot - deep, foot)}"/></clipPath>` +
-    `<clipPath id="${uid}post"><path d="M${n(post.from - 20)} ${n(post.top - deep)}H${n(post.to + 7)}V${n(post.top + SLAB * metre)}H${n(post.to)}V${n(post.top + 0.4 * metre)}H${n(post.from)}V${n(post.top + SLAB * metre)}H${n(post.from - 7)}Z"/></clipPath>` +
-    `<clipPath id="${uid}front"><path d="${box(post.to, foot, foot + 0.6 * metre)}"/></clipPath>` +
-    `<radialGradient id="${uid}spill"><stop offset="0" stop-color="#ffc06a" stop-opacity=".95"/><stop offset=".5" stop-color="#ff9f48" stop-opacity=".46"/><stop offset="1" stop-color="#ff8f3c" stop-opacity="0"/></radialGradient>`
+    top +
+    pool("wall", { x: middle, y: foot }, 0.95, 0.4) +
+    // The head is above the post, and shines on it.
+    pool("post", { x: post.to + 0.14 * metre, y: post.top }, 0.62, 0.42)
   );
 }
 
-/** The light that comes through the paper, on the wall that the boat is on. */
-function shine(
-  { uid, strength }: Evening,
-  { foot, metre, post }: Ledge,
-  middle: number,
-): string {
-  const pool = (
-    clip: string,
-    [rx, ry]: [number, number],
+/**
+ * The light that comes through the paper, on the wall and the post. The slabs
+ * keep their edge and the shadow below them, so that one sees a wall.
+ */
+function shine({ uid, strength }: Evening, wall: Ledge): string {
+  if (strength === 0) return "";
+  const { to, foot, deep, post, metre } = wall;
+  const thick = SLAB * metre;
+  const lit = (
+    id: string,
+    [x0, x1]: [number, number],
+    [y0, y1]: [number, number],
     share: number,
-    [x, y] = [middle, foot],
   ) =>
-    `<ellipse clip-path="url(#${uid}${clip})" cx="${n(x)}" cy="${n(y)}" rx="${n(rx * metre)}" ry="${n(ry * metre)}" fill="url(#${uid}spill)" fill-opacity="${n(share * strength)}"/>`;
+    `<path d="M${n(x0)} ${n(y0)}H${n(x1)}V${n(y1)}H${n(x0)}Z" fill="url(#${uid}${id})" fill-opacity="${n(share * strength)}"/>`;
+  const front: [number, number] = [post.to, to];
+  const slab: [number, number] = [post.from - 7, post.to + 7];
+  const own: [number, number] = [post.from, post.to];
   return (
-    pool("top", [0.85, 0.12], 1) +
-    pool("front", [0.72, 0.2], 0.9) +
-    // The head shines on the post.
-    pool("post", [0.46, 0.3], 0.8, [post.to + 0.12 * metre, post.top])
+    lit("wall", front, [foot - deep, foot], 1) +
+    lit("wall", front, [foot, foot + thick], 0.76) +
+    lit("wall", front, [foot + thick, foot + 1.9 * thick], 0.4) +
+    lit("wall", front, [foot + 1.9 * thick, foot + 0.42 * metre], 0.62) +
+    lit("post", slab, [post.top - deep, post.top], 1) +
+    lit("post", slab, [post.top, post.top + thick], 0.8) +
+    lit("post", own, [post.top + thick, post.top + 1.7 * thick], 0.4) +
+    lit("post", own, [post.top + 1.7 * thick, post.top + 0.45 * metre], 0.62)
   );
 }
 
@@ -110,15 +143,20 @@ function shadow(evening: Evening, { x, y }: Point, half: number): string {
   );
 }
 
-/** A colour in the light of the hour, and in some of that of the boat. */
+/** A colour in the light of the hour, and after dark in that of the boat. */
 const toneOf =
   (evening: Evening, warm: number) =>
-  (color: string, y: number, lit = 1) =>
-    mix(
-      paint(evening, color, y, { lit: lit * lightOn(evening, 0) }),
-      mix(color, "#8a4a20", 0.42),
-      warm * evening.strength,
-    );
+  (color: string, y: number, lit = 1) => {
+    const { strength } = evening;
+    const plain = paint(evening, color, y, {
+      lit: lit * lightOn(evening, 0),
+    });
+    if (strength === 0) return plain;
+    // Sides in the shade get less of that light too.
+    const near = mix(color, "#4a1c14", lit < 1 ? 0.42 : 0.14);
+    const below = shaded(evening, plain, y, 1 - 0.6 * strength);
+    return mix(below, near, warm * strength);
+  };
 
 const shape = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const line = (d: string, stroke: string, wide: number) =>
@@ -190,7 +228,7 @@ function drawSteamer(
   metre: number,
   isOpen: boolean,
 ): string {
-  const tone = toneOf(evening, 0.5);
+  const tone = toneOf(evening, 0.8);
   const { wide, tall } = STEAMER;
   const half = wide / 2;
   const y = at.y - 0.05 * metre;
@@ -225,7 +263,7 @@ function drawSteamer(
 
 /** One that somebody has opened, so that the rice shows. */
 function drawPeeled(evening: Evening, at: Point, metre: number): string {
-  const tone = toneOf(evening, 0.6);
+  const tone = toneOf(evening, 0.9);
   const { y } = at;
   const inside = tone("#a9b36a", y, 1.5);
   const outside = tone("#6c7c3a", y);
@@ -287,9 +325,9 @@ function postTone(evening: Evening, { metre, post, words }: Ledge) {
       lit: lit * lightOn(evening, 0),
     });
     const close = ease(post.from - 0.1 * metre, post.to, x);
-    const warm = (0.5 + 0.34 * close) * strength;
-    const seen = mix(plain, mix(color, "#b8682e", 0.3), warm);
-    const low = ease(10 * k, 105 * k, y - horizon) * (0.5 - 0.26 * strength);
+    const warm = (0.62 + 0.3 * close) * strength;
+    const seen = mix(plain, mix(color, "#d8c23a", 0.1), warm);
+    const low = ease(10 * k, 105 * k, y - horizon) * (0.5 - 0.36 * strength);
     return mix(
       mix(seen, near, low),
       near,
