@@ -29,7 +29,7 @@ const THROWN: [aside: number, high: number][] = [
  * rises, and has loose grains around it. Smoke would have neither.
  */
 export function drawPowder({
-  spots: { square, seed },
+  spots: { square, seed, landmark, houses },
   taken,
   k,
   air,
@@ -49,17 +49,50 @@ export function drawPowder({
   const turn = Math.floor(hour);
   const size = square.tall / 38;
   const lean = hash(turn, 1, seed + 760) < 0.5 ? -1 : 1;
-  const body = THROWN.map(([aside, high], i) => {
-    const x =
-      square.x + (aside + 16 * (hash(i, turn, seed + 761) - 0.5)) * size;
-    const foot = square.foot - 4 * k;
+  const foot = square.foot - 4 * k;
+  const thrown = THROWN.map(([aside, high], i) => ({
+    x: square.x + (aside + 16 * (hash(i, turn, seed + 761) - 0.5)) * size,
+    high,
+    reach: 19 * high * size,
+  }));
+  const drift = lean * 15 * size;
+  const isBefore = ({ x, reach }: (typeof thrown)[number]) =>
+    !!landmark &&
+    x + Math.max(0, drift) + reach > landmark.from &&
+    x + Math.min(0, drift) - reach < landmark.to;
+  if (landmark && thrown.some(isBefore)) {
+    // They stay below its foot. Where there is no room for that, they all make
+    // way for it and go up on both sides.
+    const { from, to } = landmark;
+    const room = (foot - landmark.foot) / ((58 * k + 16) * size);
+    for (const one of thrown)
+      if (room >= 0.45) {
+        if (isBefore(one)) one.high = Math.min(one.high, room);
+      } else if (one.x < (from + to) / 2)
+        one.x = Math.min(
+          one.x - (to - from) / 2,
+          from - one.reach - Math.max(0, drift),
+        );
+      else
+        one.x = Math.max(
+          one.x + (to - from) / 2,
+          to + one.reach - Math.min(0, drift),
+        );
+  }
+  // A small town ends somewhere, and there may be water next to it.
+  const isInTown = (x: number) =>
+    square.isStreet ||
+    houses.length === 0 ||
+    (houses.some(({ left }) => left < x) &&
+      houses.some(({ right }) => right > x));
+  const body = thrown.map(({ x, high }, i) => {
     const tall = 58 * high * size * k;
     const at = (t: number) => ({
-      x: x + lean * 15 * size * t * t,
+      x: x + drift * t * t,
       y: foot - tall * (1 - (1 - t) ** 1.7),
     });
     const wide = (t: number) => (2.5 + 15 * t ** 0.9) * high * size;
-    if (x < 40 || x > 960) return "";
+    if (x < 40 || x > 960 || !isInTown(x)) return "";
     if (!isFree(taken, at(0.8), 1, wide(1) * 1.6)) return "";
     const roll = (j: number, salt: number) =>
       hash(i * 40 + j, turn, seed + salt);

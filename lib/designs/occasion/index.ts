@@ -54,7 +54,7 @@ export function drawOccasion({
   const isFoggy = weather?.isFoggy ?? false;
   const falling = weather?.falling ?? null;
   const hour = minute / 60;
-  const { seed } = spots;
+  const { seed, landmark } = spots;
   // Nothing is ever put higher than this, so what is up there does not matter.
   const top = 0.52 * height;
   const low = {
@@ -62,7 +62,7 @@ export function drawOccasion({
     stars: taken.stars.filter(({ y }) => y > top),
     lines: taken.lines.filter(([a, b]) => a.y > top || b.y > top),
   };
-  const sky = { taken: low, height, k, air, seed, uid };
+  const sky = { taken: low, landmark, height, k, air, seed, uid };
 
   const isDry = !isFoggy && !falling;
   const isTown = spots.houses.length > 0;

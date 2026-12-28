@@ -1,10 +1,12 @@
 import { hash } from "../land/canvas";
+import type { Spots } from "../land/spots";
 import { mix, n, WIDTH } from "../svg";
 import { isFree, type Point, type Taken } from "./room";
 
 /** The part of the sky these may use, just above the roofs. */
 interface Air {
   taken: Taken;
+  landmark: Spots["landmark"];
   height: number;
   /** Units of height for one unit of the design. */
   k: number;
@@ -247,7 +249,7 @@ const SHOW: [radius: number, across: number][] = [
 export function drawFireworks(
   options: Air & { minute: number; count: number },
 ): Drawing {
-  const { taken, height, k, seed, uid, minute, count } = options;
+  const { taken, landmark, height, k, seed, uid, minute, count } = options;
   // Others every ten minutes, like a show that goes on.
   const turn = Math.floor(minute / 10);
   const isMirrored = hash(turn, 5, seed + 750) < 0.5;
@@ -265,6 +267,15 @@ export function drawFireworks(
       // It stands beyond the land, so its lowest trails may sink behind that.
       const land = taken.skyline(p.x - radius, p.x + radius);
       if (p.y + radius * 0.6 > land) continue;
+      if (landmark) {
+        // But not behind a landmark, nor like a flower on top of a slim one.
+        const wide = landmark.to - landmark.from;
+        const gap =
+          Math.max(landmark.from - p.x, p.x - landmark.to) - 1.06 * radius;
+        const isAbove = p.y + 1.3 * radius + 6 * k < land;
+        if (wide < 260 && gap < 6 && !(isAbove && wide > 2.4 * radius))
+          continue;
+      }
       const isApart = placed.every(
         (other) =>
           Math.hypot(p.x - other.x, p.y - other.y) >

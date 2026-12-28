@@ -81,7 +81,7 @@ const middleOf = ({ left, right, top }: House): Point => ({
  */
 function findHolds(evening: Evening, kind: Strand, peak?: Point): Hold[] {
   const { spots, k } = evening;
-  const { houses, trees, square, clear } = spots;
+  const { houses, trees, square, clear, landmark } = spots;
   const rope = kind === "garland" ? ROPE / 2 : 0.5;
   const isOpen = (hold: Hold, own = houses.length) => {
     const { points, look } = marksOf(hold, kind, k);
@@ -97,8 +97,9 @@ function findHolds(evening: Evening, kind: Strand, peak?: Point): Hold[] {
   if (square?.isStreet) {
     // In a big city it goes from pole to pole over the street.
     const y = square.foot - 0.86 * square.tall;
+    const x = peak?.x ?? square.x;
     const pole = (aside: number, down: number) => ({
-      x: square.x + aside,
+      x: x + aside,
       y: y + down * k,
     });
     const middle = peak ?? pole(0, -3);
@@ -113,7 +114,8 @@ function findHolds(evening: Evening, kind: Strand, peak?: Point): Hold[] {
       { from: middle, to: pole(84, 2), ...both, isPeakRight: peak && false },
       { from: pole(-180, -1), to: pole(-92, 1), ...both },
       { from: pole(84, 2), to: pole(170, 0), ...both },
-    ].filter((hold) => isOpen(hold));
+      // The trees next to us would hide it at the sides.
+    ].filter((hold) => hold.from.x > 190 && hold.to.x < 810 && isOpen(hold));
   }
   // From one roof to another, over whatever is lower in between.
   const roofs = houses
@@ -127,6 +129,8 @@ function findHolds(evening: Evening, kind: Strand, peak?: Point): Hold[] {
       if (long < 52 || long > 105 || Math.abs(to.y - from.y) > 0.36 * long)
         continue;
       if (Math.max(from.y, to.y) + 4 * k > clear) continue;
+      // Not across the front of the landmark.
+      if (landmark && from.x < landmark.to && to.x > landmark.from) continue;
       holds.push({
         hold: { from, to, size: long / 100, air: Math.max(a.air, b.air) },
         own: b.i,

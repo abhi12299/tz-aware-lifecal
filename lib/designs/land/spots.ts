@@ -38,6 +38,19 @@ export interface Square {
 }
 
 /**
+ * The nearest place for something half as wide as that, where it would not be in
+ * front of the landmark. What is as wide as the view, like a bridge, is behind
+ * all the rest anyway.
+ */
+export function beside({ landmark }: Spots, x: number, half: number): number {
+  if (!landmark) return x;
+  const { from, to } = landmark;
+  if (x + half <= from || x - half >= to) return x;
+  const side = x < (from + to) / 2 ? from - half : to + half;
+  return Math.abs(side - x) < 150 ? side : x;
+}
+
+/**
  * What there is in a view that people could hang a light on. Things are listed
  * in the order they were drawn in, so a later one may hide an earlier one. Only
  * filled in on the days that need it.
@@ -49,6 +62,8 @@ export interface Spots {
   lamps: { x: number; y: number }[];
   /** Null where nobody lives in sight. */
   square: Square | null;
+  /** What the place is known for, from side to side, and where it ends below. */
+  landmark: { from: number; to: number; foot: number } | null;
   /** Above this line nothing nearer stands in front of the houses. */
   clear: number;
   /** Makes one place differ from the next, but a city is one place. */

@@ -1,5 +1,5 @@
 import { hash } from "../land/canvas";
-import type { Spots, Square, Tree } from "../land/spots";
+import { beside, type Spots, type Square, type Tree } from "../land/spots";
 import { mix, n } from "../svg";
 import { cluster, type Evening, type Look, light, stringColor } from "./lights";
 import type { Point } from "./room";
@@ -78,13 +78,18 @@ function taper(
 }
 
 /** The middle of the house closest to a square, if it is higher than a tree. */
-function beforeHouse({ houses }: Spots, { x, foot, tall }: Square): number {
-  const middles = houses
+function beforeHouse(
+  spots: Spots,
+  { x, foot, tall }: Square,
+  half: number,
+): number {
+  const middles = spots.houses
     .filter(({ top, right, left }) => top < foot - tall && right - left > 9)
-    .map(({ left, right }) => (left + right) / 2);
+    .map(({ left, right }) => (left + right) / 2)
+    .filter((at) => beside(spots, at, half) === at);
   return middles.reduce(
     (best, at) => (Math.abs(at - x) < Math.abs(best - x) ? at : best),
-    middles[0] ?? x,
+    middles[0] ?? beside(spots, x, half),
   );
 }
 
@@ -99,13 +104,16 @@ function setTree(evening: Evening, square: Square): string {
   const { spots, near, strength, seed, air, uid } = evening;
   const { foot, isStreet } = square;
   const tall = square.tall * (isStreet ? 1.62 : 1.45);
-  // Next to small houses it stands before one of them, not before the sky.
-  const x = isStreet ? square.x : beforeHouse(spots, { ...square, tall });
-  const top = foot - tall;
   const wide = tall * 0.7;
+  const half = wide / 2 + 6;
+  // Next to small houses it stands before one of them, not before the sky.
+  const x = isStreet
+    ? beside(spots, square.x, half)
+    : beforeHouse(spots, { ...square, tall }, half);
+  const top = foot - tall;
   // Five rows of branches, each hanging over the next.
   const rows = [0.24, 0.43, 0.62, 0.81, 0.98];
-  const side = (way: number) =>
+  const edge = (way: number) =>
     rows
       .flatMap((t, i) => {
         const half = (wide / 2) * t * way;
@@ -116,15 +124,15 @@ function setTree(evening: Evening, square: Square): string {
       .join("L");
   const paint = (day: string, night: string) =>
     mix(mix(day, air, 0.1), mix(near, night, 0.72), strength);
-  const half = (way: number, color: string) =>
-    `<path d="M${n(x)} ${n(top - 1)}L${side(way)}L${n(x)} ${n(foot - 0.05 * tall)}Z" fill="${color}"/>`;
+  const side = (way: number, color: string) =>
+    `<path d="M${n(x)} ${n(top - 1)}L${edge(way)}L${n(x)} ${n(foot - 0.05 * tall)}Z" fill="${color}"/>`;
   // It stands on the ground, in a shadow of its own.
   const shade = 0.34 - 0.14 * strength;
   const shape =
     `<ellipse cx="${n(x)}" cy="${n(foot + 0.05 * tall)}" rx="${n(wide * 0.62)}" ry="${n(tall * 0.055)}" fill="url(#${uid}shadow)" fill-opacity="${n(shade / 0.34)}"/>` +
     `<path d="M${n(x)} ${n(foot - 0.06 * tall)}V${n(foot + 0.05 * tall)}" stroke="${paint("#5d4634", "#1c1a1c")}" stroke-width="${n(0.07 * tall)}"/>` +
-    half(-1, paint("#3f8a55", "#1d4030")) +
-    half(1, paint("#1f4a34", "#152f23"));
+    side(-1, paint("#3f8a55", "#1d4030")) +
+    side(1, paint("#1f4a34", "#152f23"));
   const baubles = Array.from({ length: isStreet ? 16 : 8 }, (_, i) => {
     const t = ((i + 0.7) / (isStreet ? 16 : 8)) ** 0.7;
     const way = Math.sin(i * 2.4 + hash(i, 8, seed));

@@ -1,4 +1,5 @@
 import { hash } from "../land/canvas";
+import { beside } from "../land/spots";
 import { ease } from "../noise";
 import { n } from "../svg";
 import { type Evening, light } from "./lights";
@@ -36,10 +37,13 @@ export function drawBonfire(evening: Evening): string {
   const flames = hour < 12 ? 0 : 1 - ease(22.5, 24, hour);
   const embers = hour < 12 ? 1 - ease(0.5, 3, hour) : 1;
   if (embers < 0.05) return "";
-  const { x: middle, foot, tall, isStreet } = spots.square;
+  const { foot, tall, isStreet } = spots.square;
+  // In a street it burns far below the foot of a landmark.
+  const aside = (x: number) => (isStreet ? x : beside(spots, x, 0.9 * tall));
+  const middle = aside(spots.square.x);
   // Next to a street lamp it would look like a part of that.
   const x = [0, 26, -30, 52, -58, 78]
-    .map((aside) => middle + aside)
+    .map((step) => aside(middle + step))
     .reduce((best, at) => (gapAt(at) > gapAt(best) + 12 ? at : best));
   function gapAt(at: number) {
     return Math.min(60, ...spots.lamps.map((lamp) => Math.abs(lamp.x - at)));

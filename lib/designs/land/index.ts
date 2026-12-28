@@ -184,6 +184,7 @@ export function drawLand(options: LandOptions): {
         trees: [],
         lamps: [],
         square: null,
+        landmark: null,
         clear: 0,
         seed,
         isSolid,
@@ -230,7 +231,13 @@ export function drawLand(options: LandOptions): {
   const place = (stand: Stand) => {
     if (!landmark) return;
     drawLandmark(view, landmark, stand, hour);
-    stands = [stand.x - landmark.half, stand.x + landmark.half];
+    const [from, to] = [stand.x - landmark.half, stand.x + landmark.half];
+    stands = [from, to];
+    if (!spots || isMountain(landmark.drawing)) return;
+    spots.landmark = { from, to, foot: horizon + stand.foot * view.k };
+    // Nobody sees a light on what is behind it.
+    spots.houses = spots.houses.filter((h) => h.right < from || h.left > to);
+    spots.trees = spots.trees.filter(({ x }) => x < from || x > to);
   };
   const { isInWater, isOnHill, isInSand } = landmark?.drawing ?? {};
   const half = landmark ? landmark.half + 12 : 0;
