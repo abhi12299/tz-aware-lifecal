@@ -512,7 +512,7 @@ export const live: Design = {
       hour: minute / 60,
       day: dayOfYear,
       hasOccasion: occasion !== null,
-      near: occasion && placeOf(occasion),
+      near: occasion && placeOf(occasion, minute),
       words: weather && {
         right: 500 + textWidth(lead, LEAD) / 2,
         top:
@@ -1354,6 +1354,6 @@ ${labels.drawn.join("")}
 ${putOut(festive?.sky)}${land.land}${putOut(festive?.land)}
 ${drawn?.front ?? ""}
 <rect y="${n(height * SCRIM_TOP)}" width="${WIDTH}" height="${n(height * (1 - SCRIM_TOP))}" fill="url(#${uid}scrim)"/>
-${details}`;
+${putOut(festive?.over)}${details}`;
   },
 };

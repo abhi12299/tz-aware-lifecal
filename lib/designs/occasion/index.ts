@@ -4,70 +4,31 @@ import type { Near, NearPlace } from "../land/near";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
-import { blazeOf, drawBonfire } from "./bonfire";
+import { christmas } from "./christmas";
+import { diwali } from "./diwali";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
-import { drawLamps } from "./lamps";
-import { type Evening, glowOf, mirrored } from "./lights";
+import { halloween } from "./halloween";
+import { holi } from "./holi";
+import { kitefest, kites } from "./kites";
+import type { Lantern } from "./lanterns";
+import { type Evening, mirrored } from "./lights";
+import { lunar } from "./lunar";
 import { party } from "./party";
-import { drawPowder } from "./powder";
 import type { Taken } from "./room";
-import type { Festive, Layer, Scene, When } from "./scene";
-import { drawKites } from "./sky";
-import { drawStrands, paperOf } from "./strand";
-import { drawTree, shadowOf } from "./tree";
-
-const tree: Festive = {
-  isShown: ({ isDark, isDay }) => isDark || isDay,
-  draw: ({ evening }) => [
-    { defs: glowOf(evening) + shadowOf(evening), land: drawTree(evening) },
-  ],
-};
+import type { Festive, Scene, When } from "./scene";
 
 /** One drawing for each custom. Those without one only show their name. */
 const FESTIVE: Partial<Record<Custom, Festive>> = {
   party,
   mochi: party,
-  tree,
-  tree7: tree,
-  kites: {
-    isShown: ({ altitude, isDry }) => altitude >= 3 && isDry,
-    draw: ({ fly, sky }) => [fly(drawKites(sky))],
-  },
-  lamps: {
-    isShown: ({ isDark }) => isDark,
-    draw: ({ evening, isEve, minute, fireworks }) => [
-      { defs: glowOf(evening), land: drawLamps(evening) },
-      fireworks(
-        minute >= 720 ? (isEve ? 1 : 5) : minute < 60 && !isEve ? 2 : 0,
-      ),
-    ],
-  },
-  lanterns: {
-    isShown: ({ isDark }) => isDark,
-    draw: ({ evening }) => [
-      {
-        defs: glowOf(evening, "#ff7a4a") + paperOf(evening),
-        land: drawStrands(evening, "lanterns", { most: 1 }),
-      },
-    ],
-  },
-  colors: {
-    isShown: ({ altitude, isDark, isDay, isEve, isFalling }) =>
-      (isEve && isDark) || (isDay && altitude >= 3 && !isFalling),
-    draw({ evening, taken, altitude, isDark, isDay, isEve, isFalling }) {
-      const layers: Layer[] = [];
-      if (isEve && isDark)
-        layers.push({
-          defs: glowOf(evening, "#ff9a4a") + blazeOf(evening),
-          land: drawBonfire(evening),
-        });
-      if (isDay && altitude >= 3 && !isFalling) {
-        const powder = drawPowder({ ...evening, taken });
-        if (powder) layers.push({ defs: powder.defs, land: powder.body });
-      }
-      return layers;
-    },
-  },
+  tree: christmas,
+  tree7: christmas,
+  kites,
+  kitefest,
+  lamps: diwali,
+  lanterns: lunar,
+  colors: holi,
+  pumpkin: halloween,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
@@ -110,8 +71,8 @@ export const pickOccasion = (kept: OccasionNow[], moment: Moment) =>
   null;
 
 /** The place close to us that its main thing is on. */
-export const placeOf = (now: OccasionNow) =>
-  FESTIVE[now.custom]?.place?.(now) ?? null;
+export const placeOf = (now: OccasionNow, minute: number) =>
+  FESTIVE[now.custom]?.place?.(now, minute) ?? null;
 
 /** Whether people are up late, so that more windows are lit. */
 export const isLate = ({ custom }: OccasionNow) =>
@@ -122,8 +83,11 @@ interface Drawn {
   /** Goes behind the land, and on it. */
   sky: string;
   land: string;
-  /** The fireworks there are at this moment. */
+  /** Goes over the shade that the words stand on. */
+  over: string;
+  /** The fireworks there are at this moment, and the paper lanterns that fly. */
   fireworks: Firework[];
+  lanterns: Lantern[];
 }
 
 /**
@@ -211,11 +175,11 @@ export function drawOccasion({
     },
     fly: (drawing) =>
       drawing ? { defs: drawing.defs, sky: drawing.body } : {},
-    fireworks(count) {
+    fireworks(count, colors) {
       // A village beyond the fields has a few as well.
       const most = spots.houses.length > 0 ? count : Math.min(4, count);
       if (sun.altitude > -6 || !isDry || most === 0 || !spots.isHome) return {};
-      const show = { ...sky, minute, count: most };
+      const show = { ...sky, minute, count: most, colors };
       const fireworks = placeFireworks(show);
       return { ...scene.fly(drawFireworks(show, fireworks)), fireworks };
     },
@@ -223,13 +187,15 @@ export function drawOccasion({
   const festive = FESTIVE[custom];
   const isShown = festive && (festive.isShown?.(when) ?? true);
   const layers = isShown ? festive.draw(scene) : [];
-  if (!layers.some(({ sky, land }) => sky || land)) return null;
-  const all = (of: "defs" | "sky" | "land") =>
+  if (!layers.some(({ sky, land, over }) => sky || land || over)) return null;
+  const all = (of: "defs" | "sky" | "land" | "over") =>
     layers.map((layer) => layer[of] ?? "").join("");
   return {
     defs: all("defs"),
     sky: all("sky"),
     land: all("land"),
+    over: all("over"),
     fireworks: layers.flatMap((layer) => layer.fireworks ?? []),
+    lanterns: layers.flatMap((layer) => layer.lanterns ?? []),
   };
 }
