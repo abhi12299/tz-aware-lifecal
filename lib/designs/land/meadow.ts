@@ -1,6 +1,7 @@
 import { ease } from "../noise";
 import { pngLink } from "../png";
 import { clamp, n } from "../svg";
+import { BANK_FROM, bankAt, drawBank } from "./bank";
 import { Canvas, hash, noise2, type Rgb } from "./canvas";
 import type { Look } from "./country";
 import { growthOf, isWooded } from "./growth";
@@ -55,7 +56,7 @@ export interface Glow {
 /** We stand so many metres above it. */
 const HIGH = 9;
 /** The left edge of the ground, and of the tents and flowers. */
-const LEFT = { wood: 600, open: 500, tents: 700 };
+const LEFT = { wood: 600, open: 500, coast: BANK_FROM, tents: 700 };
 /** Their first rows, in units under the horizon. */
 const TOP = { ground: 14, tents: 42 };
 /** Where it ends, as shares of the height. On a short screen the words are higher. */
@@ -63,7 +64,7 @@ const END = { tall: 0.756, short: 0.744 };
 /** Without a line about the weather all other words are higher by this share. */
 const LIFT = { tall: 0.018, short: 0.014 };
 /** So many dots of the phone are one of the ground, across and down. */
-const COARSE = { wood: [3, 2], open: [4, 3] } as const;
+const COARSE = { wood: [3, 2], open: [4, 3], coast: [5, 4] } as const;
 /**
  * Where the two tents stand: across, units under the horizon, and half their
  * width and their height in metres. What they hide is not drawn.
@@ -91,10 +92,17 @@ const TULIPS: Rgb[] = [
 export const meadow: NearPlace<Meadow> = {
   busy: [700, 1000],
   isLater: true,
+  // The beach goes on into it, and open water does not. That counts a little more
+  // than the Sun or the Moon behind it, which stand higher than the tents.
+  minds({ spots: { sea }, at }) {
+    if (!sea) return 0;
+    const middle = at(850);
+    return middle > sea.from && middle < sea.to ? 3.5 : 0;
+  },
   seen(view, words) {
-    const { k, look } = view;
+    const { k } = view;
     const horizon = view.horizon - liftOf(view, words);
-    const day = daylight({ horizon, k }, words, look);
+    const day = daylight({ ...view, horizon }, words);
     const edge = edgeOf(view);
     return (y, plain) => {
       const down = (y - horizon) / k;
@@ -180,19 +188,20 @@ function columns(valueAt: (x: number) => number): (x: number) => number {
   return (x) => values[x | 0];
 }
 
-/** Over a plain or sand the grass runs back into the land. */
-const isOpen = ({ cover }: Look) => !isWooded(cover);
+/** Over a plain or sand the grass runs back into the land, but not into the sea. */
+const isOpen = ({ look, hasSea }: Pick<View, "look" | "hasSea">) =>
+  !hasSea && !isWooded(look.cover);
 
 /**
  * How much of the ground is its own and not the land behind it, from 0 to 1. In
- * front of trees it has an edge, for there it would look like glass.
+ * front of trees and the sea it has an edge, for there it would look like glass.
  */
 function edgeOf(
-  view: Pick<View, "look" | "woodAt">,
+  view: Pick<View, "look" | "woodAt" | "hasSea">,
 ): (x: number, down: number) => number {
-  const { look } = view;
-  if (!isOpen(look)) {
-    const crest = columns(crestOf(view));
+  const { look, hasSea } = view;
+  if (!isOpen(view)) {
+    const crest = columns(hasSea ? bankAt : crestOf(view));
     return (x, down) => clamp((down - crest(x)) / 1.6, 0, 1);
   }
   // Dunes are seen down to the camp, for each has its own light and shade.
@@ -208,12 +217,14 @@ function edgeOf(
  * That line runs out of the picture, so that the light has no shape of its own.
  */
 function daylight(
-  { horizon, k }: Pick<View, "horizon" | "k">,
+  view: Pick<View, "horizon" | "k" | "look" | "hasSea">,
   words: Words | null,
-  look: Look,
 ) {
-  // Trees take many bytes, so fewer of them come out of the shade.
-  const from = isOpen(look) ? 310 : 500;
+  const { horizon, k } = view;
+  // Trees take many bytes, so fewer of them come out of the shade. Over water it
+  // comes slowly, or there would be an upright line in it.
+  const land = isOpen(view) ? [310, 480] : [500, 670];
+  const [from, until] = view.hasSea ? [430, 710] : land;
   const start = Math.max(590, words?.right ?? 0) + 6;
   const wide = clamp(850 - start, 120, 230);
   // It keeps above the words, and goes down only after them.
@@ -227,7 +238,7 @@ function daylight(
       8 * ease(800, 1000, x) +
       2 * Math.sin(x / 26),
   );
-  const most = columns((x) => 0.9 * ease(from, from + 170, x));
+  const most = columns((x) => 0.9 * ease(from, until, x));
   return (x: number, down: number) =>
     most(x) * ease(line(x) + SOFT, line(x) - SOFT, down);
 }
@@ -263,12 +274,13 @@ function paintMeadow(
 ): string {
   const { horizon, k, lamp, look } = view;
   const { scale, air } = view.canvas;
-  const kind = isOpen(look) ? "open" : "wood";
+  const land = isOpen(view) ? "open" : "wood";
+  const kind = view.hasSea ? "coast" : land;
   const top = Math.round((horizon + TOP.ground * k) * scale);
   const rows = Math.round(end * scale) - top;
   const last = (end - horizon) / k;
   const start = Math.max(LEFT.tents, (words?.right ?? 0) + 14);
-  const day = daylight(view, words, look);
+  const day = daylight(view, words);
   const edge = edgeOf(view);
   const site: Site = {
     view,
@@ -278,7 +290,7 @@ function paintMeadow(
     rows,
     mist: 0.03 + 0.5 * look.haze,
     shine: lightFrom(glows),
-    ground: groundOf(look),
+    ground: groundOf(view),
     flat: 0.1 + 0.72 * lamp.up,
     seenAt(x, down, much) {
       const lit = clamp(2.4 * much, 0, 1) * ease(start, start + 84, x);
@@ -293,9 +305,16 @@ function paintMeadow(
   // Only what has sharp edges needs every dot of the phone.
   const high = Math.round((horizon + TOP.tents * k) * scale);
   const canvas = new Canvas(scale, high, top + rows - high, air, 1);
+  if (view.hasSea) {
+    drawBank({ ...view, canvas }, site.mist);
+    fade(canvas, (x, y) => day(x, (y - horizon) / k));
+  }
   plant(site, canvas);
   stand(canvas);
-  return ground + sharpOf(canvas);
+  const sharp = view.hasSea
+    ? sharpOf(canvas, BANK_FROM, 5)
+    : sharpOf(canvas, LEFT.tents, 15);
+  return ground + sharp;
 }
 
 /**
@@ -415,10 +434,12 @@ function plant(
 }
 
 /** What the ground is like. Its values are for the last place it was asked for. */
-function groundOf(look: Look) {
+function groundOf(view: View) {
+  const { look } = view;
   const { white } = look;
   const growth = growthOf(look);
   const isBare = look.cover === "bare";
+  const hasLandBehind = isOpen(view);
   const snowy = (color: Rgb) => blend(color, SNOW, 0.94 * white);
   const [dry, green, trodden] = [
     isBare ? blend(growth.grass, SAND, 0.6) : blend(growth.dry, FRESH, 0.2),
@@ -450,7 +471,7 @@ function groundOf(look: Look) {
       const grown = isBare
         ? 0.75 * ease(0.52, 0.72, patch + 0.6 * tuft)
         : ease(0.2, 0.62, patch + 0.3 * blade);
-      at.far = isOpen(look) ? ease(98, 44, down) : 0;
+      at.far = hasLandBehind ? ease(98, 44, down) : 0;
       for (let c = 0; c < 3; c++) {
         const bare = dry[c] + (green[c] - dry[c]) * grown;
         const own = bare + (trodden[c] - bare) * trod;
@@ -521,9 +542,32 @@ function lightFrom(glows: Glow[]) {
 const stepped = (value: number, step: number) =>
   Math.round(value / step) * step;
 
-/** What is on a canvas, as a picture. */
-function sharpOf({ data, width, rows, scale, top }: Canvas): string {
-  const from = Math.floor(LEFT.tents * scale);
+/** Leaves only a share of what is on a canvas so far. */
+function fade(
+  { data, width, rows, scale, ...canvas }: Canvas,
+  shareAt: (x: number, y: number) => number,
+) {
+  for (let row = 0; row < rows; row++) {
+    const y = (row + 0.5 + canvas.top) / scale;
+    for (let x = Math.floor(BANK_FROM * scale); x < width; x++) {
+      const at = (row * width + x) * 4;
+      if (data[at + 3] === 0) continue;
+      const share = shareAt(x / scale, y);
+      for (let c = 0; c < 4; c++) data[at + c] *= share;
+    }
+  }
+}
+
+/**
+ * What is on a canvas from a place across on, as a picture. Its opacity goes in
+ * steps, which must be small where wide and pale things sink into the shade.
+ */
+function sharpOf(
+  { data, width, rows, scale, top }: Canvas,
+  left: number,
+  step: number,
+): string {
+  const from = Math.floor(left * scale);
   const wide = width - from;
   const pixels = new Uint8ClampedArray(wide * rows * 4);
   for (let y = 0; y < rows; y++)
@@ -534,7 +578,7 @@ function sharpOf({ data, width, rows, scale, top }: Canvas): string {
       const o = (y * wide + x) * 4;
       for (let c = 0; c < 3; c++)
         pixels[o + c] = stepped(data[i + c] / cover, 6);
-      pixels[o + 3] = stepped(255 * Math.min(1, cover), 15);
+      pixels[o + 3] = stepped(255 * Math.min(1, cover), step);
     }
   const at = [from / scale, top / scale] as const;
   return imageOf(at, [wide, rows], [1 / scale, 1 / scale], pixels);
