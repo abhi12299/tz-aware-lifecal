@@ -46,7 +46,7 @@ export const barbecue: Festive = {
     {
       defs:
         glowOf(scene.evening, EMBER) +
-        tableDefs(scene.evening, "#ff9a4e") +
+        tableDefs(scene.nearby, "#ff9a4e") +
         coalDefs(scene.evening),
     },
     above(scene.onNear(balcony, drawTable)),

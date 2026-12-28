@@ -50,7 +50,7 @@ const wet = balconyFor([
  */
 export const midautumn: Festive = {
   place: (_now, _minute, { isFalling }) => (isFalling ? wet : dry),
-  draw({ evening: plain, altitude, isFalling, onNear, timezone }) {
+  draw({ nearby, altitude, isFalling, onNear, timezone }) {
     const kinds = kindsAt(timezone);
     // Under rain clouds the rabbit is lit well before the Sun goes down.
     const early = isFalling ? 0.85 * ease(14, 6, altitude) : 0;
@@ -58,7 +58,7 @@ export const midautumn: Festive = {
       ...one,
       strength: Math.max(one.strength, early),
     });
-    const evening = inGloom(plain);
+    const evening = inGloom(nearby);
     const draw = (own: Evening, place: Balcony) =>
       drawTable(inGloom(own), place, isFalling ? null : kinds);
     return [
