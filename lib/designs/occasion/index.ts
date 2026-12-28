@@ -77,16 +77,20 @@ const strengthAt = (altitude: number) => ease(-0.5, -7, altitude);
  * to show at that moment, or else the first.
  */
 export const pickOccasion = (kept: OccasionNow[], moment: Moment) =>
-  kept.find((now) => {
-    const festive = FESTIVE[now.custom];
-    return festive && (festive.isShown?.(whenAt(now, moment)) ?? true);
-  }) ??
-  kept[0] ??
-  null;
+  kept.find((now) => isShown(now, moment)) ?? kept[0] ?? null;
+
+/** Whether there is anything to see of it at that moment. */
+function isShown(now: OccasionNow, moment: Moment): boolean {
+  const festive = FESTIVE[now.custom];
+  if (!festive) return false;
+  return festive.isShown?.(whenAt(now, moment)) ?? true;
+}
 
 /** The place close to us that its main thing is on. */
-export const placeOf = (now: OccasionNow, minute: number) =>
-  FESTIVE[now.custom]?.place?.(now, minute) ?? null;
+export const placeOf = (now: OccasionNow, moment: Moment) =>
+  isShown(now, moment)
+    ? (FESTIVE[now.custom]?.place?.(now, moment.minute) ?? null)
+    : null;
 
 /** Whether people are up late, so that more windows are lit. */
 export const isLate = ({ custom }: OccasionNow) =>
@@ -199,8 +203,8 @@ export function drawOccasion({
     },
   };
   const festive = FESTIVE[custom];
-  const isShown = festive && (festive.isShown?.(when) ?? true);
-  const layers = isShown ? festive.draw(scene) : [];
+  const layers =
+    festive && isShown(occasion, moment) ? festive.draw(scene) : [];
   if (!layers.some(({ sky, land, over }) => sky || land || over)) return null;
   const all = (of: "defs" | "sky" | "land" | "over") =>
     layers.map((layer) => layer[of] ?? "").join("");
