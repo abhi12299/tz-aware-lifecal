@@ -44,6 +44,12 @@ export interface NearPlace<T extends Near = Near> {
    */
   isLater?: boolean;
   /**
+   * For one that is a part of the land behind it: how much of the land is to be
+   * seen in a row, from 0 in the shade that the words stand on to 1, for each
+   * point of the right side. It is told how much that is without the place.
+   */
+  seen?: (view: View, words: Words | null) => SeenIn;
+  /**
    * What speaks against one side for this place alone, next to what counts for
    * all of them: 1 for a trifle, 3 for as much as the Sun behind it.
    */
@@ -61,6 +67,7 @@ export interface NearPlace<T extends Near = Near> {
 }
 
 type Level = Pick<View, "horizon" | "k">;
+export type SeenIn = (y: number, plain: number) => (x: number) => number;
 
 /** One of the two sides, as a place looks at it before it is drawn. */
 export interface Side {

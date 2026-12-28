@@ -3,7 +3,7 @@ import { pngLink } from "../png";
 import { clamp, n } from "../svg";
 import { Canvas, hash, noise2, type Rgb } from "./canvas";
 import type { Look } from "./country";
-import { growthOf } from "./growth";
+import { growthOf, isWooded } from "./growth";
 import { blend } from "./light";
 import { LENS, type Near, type NearPlace, type Words } from "./near";
 import type { View } from "./view";
@@ -11,7 +11,8 @@ import type { View } from "./view";
 /**
  * A low rise in the land about seventy metres off, with new grass, or sand in a
  * desert. It is only nine metres below our eyes, so what is as large as a house
- * stands on it higher than the words. To the left it is lost in the shade.
+ * stands on it higher than the words. It is a part of the land: behind it the
+ * plain goes on, or trees stand, and the shade of the words begins lower there.
  */
 export interface Meadow extends Near {
   /** A place on it that is so many units below the horizon. */
@@ -53,15 +54,24 @@ export interface Glow {
 
 /** We stand so many metres above it. */
 const HIGH = 9;
-/** The left edge of the picture, and its first row in units under the horizon. */
-const LEFT = 676;
-const TOP = 42;
+/** The left edge of the ground, and of the tents and flowers. */
+const LEFT = { wood: 600, open: 500, tents: 700 };
+/** Their first rows, in units under the horizon. */
+const TOP = { ground: 14, tents: 42 };
 /** Where it ends, as shares of the height. On a short screen the words are higher. */
 const END = { tall: 0.756, short: 0.744 };
 /** Without a line about the weather all other words are higher by this share. */
 const LIFT = { tall: 0.018, short: 0.014 };
 /** So many dots of the phone are one of the ground, across and down. */
-const COARSE = { across: 3, down: 2 };
+const COARSE = { wood: [3, 2], open: [4, 3] } as const;
+/**
+ * Where the two tents stand: across, units under the horizon, and half their
+ * width and their height in metres. What they hide is not drawn.
+ */
+export const TENTS = {
+  large: { x: 868, down: 109, radius: 5, tall: 5 },
+  small: { x: 962, down: 97, radius: 3.1, tall: 3.7 },
+};
 /** A way that feet have made, from the door of the large tent toward us. */
 const WAY = { x: 856, down: 116, lean: -0.32, wide: 0.9 };
 
@@ -81,11 +91,28 @@ const TULIPS: Rgb[] = [
 export const meadow: NearPlace<Meadow> = {
   busy: [700, 1000],
   isLater: true,
+  seen(view, words) {
+    const { k, look } = view;
+    const horizon = view.horizon - liftOf(view, words);
+    const day = daylight({ horizon, k }, words, look);
+    const edge = edgeOf(view);
+    return (y, plain) => {
+      const down = (y - horizon) / k;
+      const isHidden = hiddenIn(down, k);
+      return (x) => {
+        if (isHidden(x)) return 0;
+        const light = day(x, down);
+        // The grass comes over it later, so only what that leaves is needed.
+        // Below the grass it is plain, and packs smaller.
+        const grass = light * edge(x, down);
+        return (Math.max(plain, light) - grass) / (1 - grass);
+      };
+    };
+  },
   draw(bare, words) {
     const { k } = bare;
     const height = bare.horizon / 0.665;
-    const size = k < 0.9 ? "short" : "tall";
-    const up = words ? 0 : LIFT[size] * height;
+    const up = liftOf(bare, words);
     const horizon = bare.horizon - up;
     const view = { ...bare, horizon };
     const spot = (x: number, down: number): Spot => ({
@@ -100,21 +127,112 @@ export const meadow: NearPlace<Meadow> = {
       foot,
       metre,
       down: HIGH,
-      high: { from: 800, to: 1010, top: horizon + TOP * k },
+      high: { from: 800, to: 1010, top: horizon + TOP.tents * k },
       words,
       spot,
       picture: (scenery) =>
-        paintMeadow(view, scenery, words, END[size] * height - up),
+        paintMeadow(view, scenery, words, END[sizeOf(k)] * height - up),
     };
   },
 };
 
-/** How far below the horizon its upper edge is. */
-const crestAt = (x: number) =>
-  81 +
-  2.4 * Math.sin(x / 31) +
-  1.2 * Math.sin(x / 11) +
-  16 * (Math.max(0, 780 - x) / 100) ** 2;
+const sizeOf = (k: number) => (k < 0.9 ? "short" : "tall");
+
+/** How much higher it is, as all words are without a line about the weather. */
+const liftOf = (
+  { horizon, k }: Pick<View, "horizon" | "k">,
+  words: Words | null,
+) => (words ? 0 : (LIFT[sizeOf(k)] * horizon) / 0.665);
+
+/**
+ * Where trees stand behind it, it goes back to their feet: so far below the
+ * horizon. To the left it falls away.
+ */
+const crestOf =
+  ({ woodAt }: Pick<View, "woodAt">) =>
+  (x: number) =>
+    Math.min(78, (woodAt?.(x) ?? 78) + 5) +
+    1.8 * Math.sin(x / 31) +
+    1.2 * Math.sin(x / 11) +
+    0.8 * Math.sin(x / 4.3) +
+    12 * (Math.max(0, 770 - x) / 100) ** 2;
+
+/**
+ * What the tents hide in a row, a little less than they really do: from where to
+ * where for each of them. These loops run for all of the ground, so all that can
+ * be is worked out once for a row or a column.
+ */
+function hiddenIn(down: number, k: number): (x: number) => boolean {
+  const half = ({ down: foot, radius, tall }: (typeof TENTS)["large"]) => {
+    const metre = foot / HIGH;
+    const up = (foot - down) / metre / tall;
+    if (up <= 0 || up >= 0.7) return -1;
+    return (up < 0.36 ? 0.88 : 0.58) * radius * metre * k;
+  };
+  const { large, small } = TENTS;
+  const [a, b] = [half(large), half(small)];
+  return (x) => Math.abs(x - large.x) < a || Math.abs(x - small.x) < b;
+}
+
+/** The values of something for each unit across. */
+function columns(valueAt: (x: number) => number): (x: number) => number {
+  const values = Float32Array.from({ length: 1024 }, (_, x) => valueAt(x));
+  return (x) => values[x | 0];
+}
+
+/** Over a plain or sand the grass runs back into the land. */
+const isOpen = ({ cover }: Look) => !isWooded(cover);
+
+/**
+ * How much of the ground is its own and not the land behind it, from 0 to 1. In
+ * front of trees it has an edge, for there it would look like glass.
+ */
+function edgeOf(
+  view: Pick<View, "look" | "woodAt">,
+): (x: number, down: number) => number {
+  const { look } = view;
+  if (!isOpen(look)) {
+    const crest = columns(crestOf(view));
+    return (x, down) => clamp((down - crest(x)) / 1.6, 0, 1);
+  }
+  // Dunes are seen down to the camp, for each has its own light and shade.
+  const back = look.cover === "bare" ? 48 : 20;
+  const uneven = columns((x) => 5 * Math.sin(x / 23) + 4 * Math.sin(x / 9));
+  const side = columns((x) => ease(505, 660, x));
+  return (x, down) => ease(back, back + 34, down + uneven(x)) * side(x);
+}
+
+/**
+ * How much is seen of the ground, from 0 in the shade to 1. The shade that the
+ * words stand on begins at one height beside them, and lower down at the tents.
+ * That line runs out of the picture, so that the light has no shape of its own.
+ */
+function daylight(
+  { horizon, k }: Pick<View, "horizon" | "k">,
+  words: Words | null,
+  look: Look,
+) {
+  // Trees take many bytes, so fewer of them come out of the shade.
+  const from = isOpen(look) ? 310 : 500;
+  const start = Math.max(590, words?.right ?? 0) + 6;
+  const wide = clamp(850 - start, 120, 230);
+  // It keeps above the words, and goes down only after them.
+  const above = words ? (words.top - horizon) / k - SOFT : 80;
+  const beside = clamp(above, 46, 70);
+  const line = columns(
+    (x) =>
+      46 +
+      (beside - 46) * ease(330, 620, x) +
+      (142 - beside) * ease(start + 6, start + wide, x) +
+      8 * ease(800, 1000, x) +
+      2 * Math.sin(x / 26),
+  );
+  const most = columns((x) => 0.9 * ease(from, from + 170, x));
+  return (x: number, down: number) =>
+    most(x) * ease(line(x) + SOFT, line(x) - SOFT, down);
+}
+/** Half the way from light to shade, in units of height. */
+const SOFT = 50;
 
 /** From how many units below the horizon plants are drawn, and to where. */
 const ROWS = [92, 168] as const;
@@ -124,6 +242,7 @@ interface Site {
   view: View;
   /** Its first column, first row and number of rows, in dots of the phone. */
   from: number;
+  coarse: readonly [across: number, down: number];
   top: number;
   rows: number;
   /** Share of the air's colour in front of it. */
@@ -144,13 +263,17 @@ function paintMeadow(
 ): string {
   const { horizon, k, lamp, look } = view;
   const { scale, air } = view.canvas;
-  const top = Math.round((horizon + TOP * k) * scale);
+  const kind = isOpen(look) ? "open" : "wood";
+  const top = Math.round((horizon + TOP.ground * k) * scale);
   const rows = Math.round(end * scale) - top;
   const last = (end - horizon) / k;
-  const start = Math.max(LEFT, (words?.right ?? 0) + 14);
+  const start = Math.max(LEFT.tents, (words?.right ?? 0) + 14);
+  const day = daylight(view, words, look);
+  const edge = edgeOf(view);
   const site: Site = {
     view,
-    from: Math.floor(LEFT * scale),
+    from: Math.floor(LEFT[kind] * scale),
+    coarse: COARSE[kind],
     top,
     rows,
     mist: 0.03 + 0.5 * look.haze,
@@ -158,25 +281,21 @@ function paintMeadow(
     ground: groundOf(look),
     flat: 0.1 + 0.72 * lamp.up,
     seenAt(x, down, much) {
-      const left = ease(800, 700, x);
-      // On the left even its upper edge dissolves, or it would be a cut-out.
-      const edge = clamp((down - crestAt(x)) / (1.6 + 30 * left), 0, 1);
-      const plain = 0.88 * ease(112, 178, down);
-      const lit = clamp(2.4 * much, 0, 1);
+      const lit = clamp(2.4 * much, 0, 1) * ease(start, start + 84, x);
       return (
-        edge *
-        ease(start, start + 84, x) *
-        Math.max(0.88 - plain, lit) *
+        edge(x, down) *
+        Math.max(day(x, down), lit) *
         (1 - ease(last - 50, last - 2, down))
       );
     },
   };
   const ground = paintGround(site, shade);
   // Only what has sharp edges needs every dot of the phone.
-  const canvas = new Canvas(scale, top, rows, air, 1);
+  const high = Math.round((horizon + TOP.tents * k) * scale);
+  const canvas = new Canvas(scale, high, top + rows - high, air, 1);
   plant(site, canvas);
   stand(canvas);
-  return ground + sharpOf(canvas, site);
+  return ground + sharpOf(canvas);
 }
 
 /**
@@ -184,23 +303,32 @@ function paintMeadow(
  * arrays are made in this loop, for it runs for all of the ground.
  */
 function paintGround(
-  { view, from, top, rows, mist, shine, ground, flat, seenAt }: Site,
+  { view, from, coarse, top, rows, mist, shine, ground, flat, seenAt }: Site,
   shade: Scenery["shade"],
 ): string {
   const { canvas, horizon, k, lamp } = view;
   const { scale, air } = canvas;
   const { sky, direct } = lamp;
-  const wide = Math.ceil((canvas.width - from) / COARSE.across);
-  const high = Math.ceil(rows / COARSE.down);
+  const wide = Math.ceil((canvas.width - from) / coarse[0]);
+  const high = Math.ceil(rows / coarse[1]);
   const pixels = new Uint8ClampedArray(wide * high * 4);
+  // Sand turns green in much light from the sky.
+  const skylight = view.look.cover === "bare" ? 0.06 : 0.28;
   for (let row = 0; row < high; row++) {
-    const y = (top + (row + 0.5) * COARSE.down) / scale;
+    const y = (top + (row + 0.5) * coarse[1]) / scale;
     const down = (y - horizon) / k;
-    if (down < 76) continue;
+    if (down < TOP.ground) continue;
     const away = (HIGH * LENS) / down;
+    const isHidden = hiddenIn(down, k);
     for (let column = 0; column < wide; column++) {
-      const dot = from + (column + 0.5) * COARSE.across;
+      const dot = from + (column + 0.5) * coarse[0];
       const x = dot / scale;
+      const o = (row * wide + column) * 4;
+      if (isHidden(x)) {
+        // The same as the dot before it, which packs to nothing.
+        pixels.copyWithin(o, o - 4, o);
+        continue;
+      }
       const across = ((x - 500) * HIGH) / down;
       shine.on(across, away);
       const seen = seenAt(x, down, shine.much);
@@ -208,32 +336,34 @@ function paintGround(
       ground.on(x, down, across, away);
       const { color, rough } = ground;
       const left = shade(x, y);
-      const lit = flat * rough * left;
-      const open = 0.62 * rough * (0.7 + 0.3 * left);
-      const o = (row * wide + column) * 4;
+      // Farther back it is as bright as the plain is.
+      const { far } = ground;
+      const lit = (flat + (0.08 + 0.1 * lamp.up) * far) * rough * left;
+      const open = (0.62 + skylight * far) * rough * (0.7 + 0.3 * left);
       const veiled = Math.min(canvas.width - 1, Math.floor(dot)) * 3;
       for (let c = 0; c < 3; c++) {
         const own =
           color[c] *
           (sky[c] * open + direct[c] * lit + 0.8 * shine.color[c] * rough);
-        pixels[o + c] = stepped(own + (air[veiled + c] - own) * mist, 3);
+        pixels[o + c] = stepped(own + (air[veiled + c] - own) * mist, 4);
       }
-      pixels[o + 3] = stepped(255 * seen, 3);
+      pixels[o + 3] = stepped(255 * seen, 5);
     }
   }
-  const { across, down } = COARSE;
   const at = [from / scale, top / scale] as const;
-  return imageOf(at, [wide, high], [across / scale, down / scale], pixels);
+  const size = [coarse[0] / scale, coarse[1] / scale] as const;
+  return imageOf(at, [wide, high], size, pixels);
 }
 
 /** Tufts of grass and the first tulips, each in the light where it stands. */
 function plant(
-  { view, rows, mist, shine, ground, flat, seenAt }: Site,
+  { view, mist, shine, ground, flat, seenAt }: Site,
   canvas: Canvas,
 ) {
   const { horizon, k, lamp, look } = view;
+  const { scale } = canvas;
   const { sky, direct } = lamp;
-  const veil = new Float32Array(rows).fill(mist);
+  const veil = new Float32Array(canvas.rows).fill(mist);
   /** Draws one between two heights in metres. */
   const grow = (
     { x, down }: Plant,
@@ -244,16 +374,28 @@ function plant(
   ) => {
     shine.on(((x - 500) * HIGH) / down, (HIGH * LENS) / down);
     const seen = seenAt(x, down, shine.much);
-    if (seen < 0.1) return;
+    if (seen < 0.1 || hiddenIn(down, k)(x)) return;
     const foot = horizon + down * k;
     const metre = (down / HIGH) * k;
-    const half = Math.max(0.42, (wide / 2) * metre);
-    const own = color.map(
-      (v, c) =>
-        v * (sky[c] * open + direct[c] * flat + 0.9 * shine.color[c] * open),
-    ) as Rgb;
-    const [y0, y1] = [foot - high * metre, foot - low * metre];
-    canvas.box(x - half, y0, x + half, y1, own, veil, seen);
+    const own = color.map((v, c) => {
+      const light =
+        sky[c] * open + direct[c] * flat + 0.9 * shine.color[c] * open;
+      return stepped(v * light, 12);
+    }) as Rgb;
+    // On whole dots they are sharp, and pack smaller.
+    const dots = (units: number) => Math.round(units * scale);
+    const left = dots(x);
+    const right = left + Math.max(1, dots(wide * metre));
+    const [top, end] = [dots(foot - high * metre), dots(foot - low * metre)];
+    canvas.box(
+      left / scale,
+      top / scale,
+      right / scale,
+      Math.max(top + 1, end) / scale,
+      own,
+      veil,
+      stepped(seen, 0.2),
+    );
   };
   // Only a little straw comes out of snow.
   const isWhite = look.white >= 0.5;
@@ -265,7 +407,7 @@ function plant(
   if (isWhite) return;
   // Tulips stand together in the grass, a few heads to a dot.
   const least = look.cover === "bare" ? 0.8 : 0.6;
-  for (const tulip of plantsOf(look, 760, 71)) {
+  for (const tulip of plantsOf(look, 600, 71)) {
     if (tulip.crowd < least) continue;
     const color = TULIPS[Math.floor(5 * tulip.kind)];
     grow(tulip, [0.13, 0.34], 0.09 + 0.04 * tulip.big, color, 0.95);
@@ -283,6 +425,7 @@ function groundOf(look: Look) {
     isBare ? SCRUB : blend(growth.grass, FRESH, 0.72),
     isBare ? SAND : EARTH,
   ].map(snowy);
+  const land = snowy(blend(growth.grass, growth.dry, 0.4));
   const color: Rgb = [0, 0, 0];
   const at = {
     color,
@@ -290,6 +433,8 @@ function groundOf(look: Look) {
     green,
     /** How bright it is there, around 1. */
     rough: 1,
+    /** How far it has become the open land behind it, from 0 to 1. */
+    far: 0,
     on(x: number, down: number, across: number, away: number) {
       const patch = noise2(across * 0.33 + 40, away * 0.16, 23);
       const tuft = noise2(x * 0.11, down * 0.4, 24) - 0.5;
@@ -305,9 +450,11 @@ function groundOf(look: Look) {
       const grown = isBare
         ? 0.75 * ease(0.52, 0.72, patch + 0.6 * tuft)
         : ease(0.2, 0.62, patch + 0.3 * blade);
+      at.far = isOpen(look) ? ease(98, 44, down) : 0;
       for (let c = 0; c < 3; c++) {
         const bare = dry[c] + (green[c] - dry[c]) * grown;
-        color[c] = bare + (trodden[c] - bare) * trod;
+        const own = bare + (trodden[c] - bare) * trod;
+        color[c] = own + (land[c] - own) * 0.8 * at.far;
       }
       at.rough = 1 + (isBare ? 0.2 : 0.5) * blade;
     },
@@ -334,7 +481,7 @@ const plantsOf = ({ seed }: Look, count: number, salt: number): Plant[] =>
     const [across, away] = [((x - 500) * HIGH) / down, (HIGH * LENS) / down];
     const crowd = noise2(across * 0.42 + 9, away * 0.2, seed + 5);
     return { x, down, kind, big, crowd };
-  }).filter(({ x, down }) => down >= crestAt(x) + 4);
+  });
 
 /** The light of lamps on the ground, for the last place it was asked for. */
 function lightFrom(glows: Glow[]) {
@@ -375,10 +522,8 @@ const stepped = (value: number, step: number) =>
   Math.round(value / step) * step;
 
 /** What is on a canvas, as a picture. */
-function sharpOf(
-  { data, width, rows, scale, top }: Canvas,
-  { from }: Site,
-): string {
+function sharpOf({ data, width, rows, scale, top }: Canvas): string {
+  const from = Math.floor(LEFT.tents * scale);
   const wide = width - from;
   const pixels = new Uint8ClampedArray(wide * rows * 4);
   for (let y = 0; y < rows; y++)

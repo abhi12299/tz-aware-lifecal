@@ -1,12 +1,21 @@
 import type { Rgb } from "../land/canvas";
 import { hash } from "../land/canvas";
-import { type Glow, type Meadow, meadow, type Spot } from "../land/meadow";
-import { channels, clamp, mix, n } from "../svg";
+import {
+  type Glow,
+  type Meadow,
+  meadow,
+  type Spot,
+  TENTS,
+} from "../land/meadow";
+import { channels, clamp, n as fine, mix } from "../svg";
 import { type Evening, glowOf, light } from "./lights";
 import { lightOn, paint } from "./paint";
 import { isFree, type Point } from "./room";
 import type { Festive, Layer } from "./scene";
 import { type Bulb, drawYurt, shadeOf, TILT, type Yurt } from "./yurt";
+
+/** A tenth of a unit is an eighth of a dot, and there are many numbers here. */
+const n = (value: number) => String(Math.round(value * 10) / 10);
 
 /** Sizes in metres. */
 const SIZE = {
@@ -22,18 +31,18 @@ const SIZE = {
 const SWING = { turn: 0.55, up: 0.5 };
 
 const LARGE: Yurt = {
-  radius: 5,
+  radius: TENTS.large.radius,
   wall: 2.15,
-  tall: 5,
+  tall: TENTS.large.tall,
   ring: 0.95,
   band: [182, 38, 34],
   count: 14,
   door: -0.2,
 };
 const SMALL: Yurt = {
-  radius: 3.1,
+  radius: TENTS.small.radius,
   wall: 1.85,
-  tall: 3.7,
+  tall: TENTS.small.tall,
   ring: 0.7,
   band: [30, 112, 128],
   count: 10,
@@ -42,8 +51,8 @@ const SMALL: Yurt = {
 
 /** Where things are: across, and units below the horizon. */
 const PLACE = {
-  large: [868, 109],
-  small: [962, 97],
+  large: [TENTS.large.x, TENTS.large.down],
+  small: [TENTS.small.x, TENTS.small.down],
   swing: [752, 99],
   left: [797, 113],
   middle: [932, 113],
@@ -203,7 +212,7 @@ function drawRing(evening: Evening, yurt: Yurt, { x, foot, metre }: Spot) {
   const lamp = { x, y: y - 0.1 * metre };
   return (
     `<path d="M${n(x - rx)} ${n(y)}Q${n(x)} ${n(y - 2 * rise)} ${n(x + rx)} ${n(y)}Z" fill="${inside}"/>` +
-    `<path d="M${n(x - rx)} ${n(y)}Q${n(x)} ${n(y - 2 * rise)} ${n(x + rx)} ${n(y)}${arcs}" fill="none" stroke="${wood}" stroke-width="${n(0.11 * metre)}"/>` +
+    `<path d="M${n(x - rx)} ${n(y)}Q${n(x)} ${n(y - 2 * rise)} ${n(x + rx)} ${n(y)}${arcs}" fill="none" stroke="${wood}" stroke-width="${fine(0.11 * metre)}"/>` +
     `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx * 1.04)}" ry="${n(ry * 1.3)}" fill="${wood}"/>` +
     (strength > 0
       ? light(evening, lamp, { wide: 0.1, glow: 2.1 * metre, dim: 0.8 })
@@ -224,7 +233,7 @@ function drawSmoke(evening: Evening, from: Point, metre: number): string {
     };
     const r = (0.42 + 0.85 * t) * metre;
     if (!isFree(taken, p, r)) return "";
-    return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r)}" fill="url(#${uid}steam)" fill-opacity="${n((0.8 - 0.62 * t) * (1 - 0.62 * strength))}"/>`;
+    return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r)}" fill="url(#${uid}steam)" fill-opacity="${fine((0.8 - 0.62 * t) * (1 - 0.62 * strength))}"/>`;
   }).join("");
 }
 
@@ -244,7 +253,7 @@ function pole(
   const shade = warm(paint(evening, color, a.y, lit(-way)), 0.22);
   const bright = warm(paint(evening, color, a.y, lit(way)), 0.6);
   const line = `M${n(a.x)} ${n(a.y)}L${n(b.x)} ${n(b.y)}`;
-  return `<path d="${line}" stroke="${shade}" stroke-width="${n(wide)}"/><path d="${line}" transform="translate(${n(0.22 * way * wide)} 0)" stroke="${bright}" stroke-width="${n(0.5 * wide)}"/>`;
+  return `<path d="${line}" stroke="${shade}" stroke-width="${fine(wide)}"/><path d="${line}" transform="translate(${fine(0.22 * way * wide)} 0)" stroke="${bright}" stroke-width="${fine(0.5 * wide)}"/>`;
 }
 
 const footShade = (x: number, y: number, metre: number, wide: number) =>
@@ -355,9 +364,9 @@ function drawSwing(evening: Evening, spot: Spot): string {
     `<ellipse cx="${n(shadow.x)}" cy="${n(shadow.y)}" rx="${n(0.95 * metre)}" ry="${n(0.15 * metre)}" fill="#16202a" fill-opacity=".26"/>` +
     far +
     pole(evening, at(-beam / 2, 0, tall), at(beam / 2, 0, tall), wide, wood) +
-    `<path d="${ropes}" fill="none" stroke="${rope}" stroke-width="${n(0.08 * metre)}"/>` +
-    `<path d="${line(left, right)}" stroke="${cloth}" stroke-width="${n(0.24 * metre)}"/>` +
-    `<path d="${line(left, right)}" transform="translate(0 ${n(0.13 * metre)})" stroke="${trim}" stroke-width="${n(0.08 * metre)}"/>` +
+    `<path d="${ropes}" fill="none" stroke="${rope}" stroke-width="${fine(0.08 * metre)}"/>` +
+    `<path d="${line(left, right)}" stroke="${cloth}" stroke-width="${fine(0.24 * metre)}"/>` +
+    `<path d="${line(left, right)}" transform="translate(0 ${fine(0.13 * metre)})" stroke="${trim}" stroke-width="${fine(0.08 * metre)}"/>` +
     near +
     [-1, 1]
       .map((side) =>
@@ -370,7 +379,7 @@ function drawSwing(evening: Evening, spot: Spot): string {
 /** Bright cloth where the poles meet. It blows the same way as the smoke. */
 function drawRibbons(evening: Evening, { x, y }: Point, m: number): string {
   const ribbon = (hex: string, long: number, fall: number) =>
-    `<path d="M${n(x)} ${n(y)}q${n(0.3 * long * m)} ${n((fall - 0.35) * m)} ${n(0.55 * long * m)} ${n(0.6 * fall * m)}t${n(0.45 * long * m)} ${n(0.4 * fall * m)}" fill="none" stroke="${dish(evening, hex, y, 0.6)}" stroke-width="${n(0.17 * m)}"/>`;
+    `<path d="M${n(x)} ${n(y)}q${n(0.3 * long * m)} ${n((fall - 0.35) * m)} ${n(0.55 * long * m)} ${n(0.6 * fall * m)}t${n(0.45 * long * m)} ${n(0.4 * fall * m)}" fill="none" stroke="${dish(evening, hex, y, 0.6)}" stroke-width="${fine(0.17 * m)}"/>`;
   const knot = dish(evening, "#c8322c", y, 0.6);
   return (
     ribbon("#2f94a4", 1.25, 1) +
@@ -444,7 +453,7 @@ function drawTable(evening: Evening, { x, foot, metre: m }: Spot): string {
   const cloth =
     `<path d="M${at(-half, deep / 2, tall)}L${at(half, deep / 2, tall)}L${at(half, deep / 2, 0.09)}L${at(-half, deep / 2, 0.09)}Z" fill="${color("#23707f", 0.5)}"/>` +
     `<path d="${folds}" fill="${color("#17505d", 0.4)}"/>` +
-    `<path d="M${at(-half, deep / 2, 0.13)}L${at(half, deep / 2, 0.13)}" stroke="${color("#e6b24a", 0.6)}" stroke-width="${n(0.07 * m)}"/>` +
+    `<path d="M${at(-half, deep / 2, 0.13)}L${at(half, deep / 2, 0.13)}" stroke="${color("#e6b24a", 0.6)}" stroke-width="${fine(0.07 * m)}"/>` +
     `<path d="${flat(half, -deep / 2, deep / 2, tall)}" fill="${color("#3a93a2", 0.75)}"/>`;
   const put = (kind: Dish, right: number, toUs: number) => {
     if (kind === "bowl")
@@ -453,7 +462,7 @@ function drawTable(evening: Evening, { x, foot, metre: m }: Spot): string {
     const [a, b] = [right - wide / 2, right + wide / 2];
     return (
       `<path d="M${at(a, toUs, tall + 0.03)}Q${at(a + 0.04, toUs, tall + high)} ${at(right, toUs, tall + high)}T${at(b, toUs, tall + 0.03)}Z" fill="${color(hex, 0.75)}"/>` +
-      `<path d="M${at(a - 0.05, toUs, tall + 0.03)}L${at(b + 0.05, toUs, tall + 0.03)}" stroke="${color("#efe7d6", 0.6)}" stroke-width="${n(0.05 * m)}"/>`
+      `<path d="M${at(a - 0.05, toUs, tall + 0.03)}L${at(b + 0.05, toUs, tall + 0.03)}" stroke="${color("#efe7d6", 0.6)}" stroke-width="${fine(0.05 * m)}"/>`
     );
   };
   const rows = [0, 1].map((row) =>
@@ -478,7 +487,7 @@ function drawSamovar(evening: Evening, { x, y }: Point, m: number): string {
   return (
     `<path d="M${n(x - 0.16 * m)} ${n(y)}h${n(0.32 * m)}l${n(-0.06 * m)} ${n(-0.14 * m)}q${n(0.2 * m)} ${n(-0.12 * m)} ${n(0.14 * m)} ${n(-0.46 * m)}h${n(-0.48 * m)}q${n(-0.06 * m)} ${n(0.34 * m)} ${n(0.14 * m)} ${n(0.46 * m)}Z" fill="${body}"/>` +
     `<path d="M${n(x - 0.1 * m)} ${n(y - 0.6 * m)}h${n(0.2 * m)}v${n(-0.18 * m)}h${n(-0.2 * m)}Z" fill="${body}"/>` +
-    `<path d="M${n(x - 0.12 * m)} ${n(y - 0.54 * m)}q${n(-0.02 * m)} ${n(0.24 * m)} ${n(0.06 * m)} ${n(0.34 * m)}" fill="none" stroke="${bright}" stroke-width="${n(0.08 * m)}"/>`
+    `<path d="M${n(x - 0.12 * m)} ${n(y - 0.54 * m)}q${n(-0.02 * m)} ${n(0.24 * m)} ${n(0.06 * m)} ${n(0.34 * m)}" fill="none" stroke="${bright}" stroke-width="${fine(0.08 * m)}"/>`
   );
 }
 
@@ -512,7 +521,7 @@ function drawPot(evening: Evening, { x, foot, metre: m }: Spot): string {
     };
     const r = (0.36 + 0.42 * t) * m;
     if (!isFree(taken, p, r)) return "";
-    return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r)}" fill="url(#${uid}steam)" fill-opacity="${n((0.95 - 0.7 * t) * (1 - 0.5 * strength))}"/>`;
+    return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r)}" fill="url(#${uid}steam)" fill-opacity="${fine((0.95 - 0.7 * t) * (1 - 0.5 * strength))}"/>`;
   }).join("");
   return (
     footShade(x, foot + 0.04 * m, m, 0.8) +
@@ -522,7 +531,7 @@ function drawPot(evening: Evening, { x, foot, metre: m }: Spot): string {
       { color: "#ffb55a", wide: 0.2, glow: 1.5 * m },
     ) +
     fire +
-    `<path d="${legs}" stroke="${iron}" stroke-width="${n(0.09 * m)}"/>` +
+    `<path d="${legs}" stroke="${iron}" stroke-width="${fine(0.09 * m)}"/>` +
     `<path d="M${n(x - half)} ${n(rim)}q${n(0.04 * m)} ${n(0.52 * m)} ${n(half)} ${n(0.52 * m)}t${n(half)} ${n(-0.52 * m)}Z" fill="${iron}"/>` +
     `<ellipse cx="${n(x)}" cy="${n(rim)}" rx="${n(half * 1.06)}" ry="${n(0.13 * m)}" fill="${bright}"/><ellipse cx="${n(x)}" cy="${n(rim)}" rx="${n(half * 0.9)}" ry="${n(0.085 * m)}" fill="${color("#f3ecda", 0.8)}"/>` +
     steam
