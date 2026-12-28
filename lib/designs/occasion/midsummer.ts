@@ -21,7 +21,7 @@ const TABLE = { from: 886, down: 27, metre: 11.6, long: 7.6, tall: 0.78 };
 export const flowers: Festive = {
   place: () => knoll,
   draw(scene) {
-    const { isDry, altitude } = scene;
+    const { isDry, isEve, isFalling, altitude } = scene;
     // The night hardly gets dark, so the lamps are lit while the Sun is low.
     const strength = Math.max(
       scene.evening.strength,
@@ -29,13 +29,14 @@ export const flowers: Festive = {
     );
     const evening = { ...scene.evening, strength };
     const { hour } = evening;
-    // In a night as light as this one nobody goes home early.
-    const isOut = isDry && (hour >= 12 || hour < 1);
+    // In a night as light as this one nobody goes home early. But the hour after
+    // midnight belongs to the evening before, and that may not be this one.
+    const isOut = isDry && (hour >= 12 || (hour < 1 && isEve));
     return [
       { defs: glowOf(evening, "#ffb765") + warmOf(evening) },
       {
         over: scene.onNear(knoll, (own, near) =>
-          fest({ ...own, strength }, near, isOut),
+          fest({ ...own, strength }, near, { isOut, isFalling }),
         ).land,
       },
     ];
@@ -67,7 +68,11 @@ function placePole({ spots, taken, horizon, k }: Evening, near: Knoll) {
 const warmOf = ({ uid }: Evening) =>
   `<radialGradient id="${uid}warm"><stop offset="0" stop-color="#ffb563" stop-opacity=".5"/><stop offset=".5" stop-color="#ff9d4c" stop-opacity=".2"/><stop offset="1" stop-color="#ff9d4c" stop-opacity="0"/></radialGradient>`;
 
-function fest(evening: Evening, near: Knoll, isOut: boolean): string {
+function fest(
+  evening: Evening,
+  near: Knoll,
+  { isOut, isFalling }: { isOut: boolean; isFalling: boolean },
+): string {
   const { k, strength, uid } = evening;
   const { metre } = near;
   const { foot, tall } = placePole(evening, near);
@@ -92,7 +97,7 @@ function fest(evening: Evening, near: Knoll, isOut: boolean): string {
     shadow(evening, foot, metre) +
     dance.behind +
     drawMaypole(evening, near, foot, tall) +
-    torches(evening, near, foot) +
+    (isFalling ? "" : torches(evening, near, foot)) +
     dance.front +
     table(evening, near, isOut)
   );
