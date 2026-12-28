@@ -189,7 +189,7 @@ function drawShadow(evening: Evening, { front, side, hook }: Lane): string {
   const { metre } = front;
   const isLit = strength > BULBS_WIN;
   const share = isLit
-    ? 0.52 * ease(BULBS_WIN, 1, strength)
+    ? 0.2 * ease(BULBS_WIN, 1, strength)
     : 0.28 * (1 - strength) * ease(0.15, 0.6, direct[0]);
   if (share < 0.02) return "";
   const aside = -sideOf(evening) * (0.5 + 0.06 * Math.abs(castOf(evening)));
