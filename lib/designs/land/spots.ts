@@ -1,5 +1,5 @@
 import type { Lamp } from "./light";
-import type { Roof } from "./roof";
+import type { NearSpot } from "./near";
 
 /** A building as it was drawn, in units of the drawing. */
 export interface House {
@@ -67,8 +67,8 @@ export interface Spots {
   square: Square | null;
   /** Whether people could have a house here at all. */
   isHome: boolean;
-  /** The roof next to ours, on the days that something is put up there. */
-  roof: Roof | null;
+  /** The place close to us, on the days that something is put up there. */
+  near: NearSpot | null;
   /** The light that all of the land is seen in. */
   lamp: Lamp;
   /** What the place is known for, from side to side, and where it ends below. */

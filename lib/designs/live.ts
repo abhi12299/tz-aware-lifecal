@@ -45,7 +45,7 @@ import { drawLand } from "./land";
 import { lightAt, mixLight } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { ease } from "./noise";
-import { drawOccasion, needsRoof } from "./occasion";
+import { drawOccasion, isLate, placeOf } from "./occasion";
 import { drawPlanet, planetReach } from "./planets";
 import { sunPicture } from "./sun-disc";
 import {
@@ -510,13 +510,13 @@ export const live: Design = {
       hour: minute / 60,
       day: dayOfYear,
       hasOccasion: occasion !== null,
-      hasRoof: occasion !== null && needsRoof(occasion),
+      near: occasion && placeOf(occasion),
       words: weather && {
         right: 500 + textWidth(lead, LEAD) / 2,
         top:
           (weather.news ? rows.leadWithNews : rows.lead) * height - 0.76 * LEAD,
       },
-      isParty: occasion?.custom === "party",
+      isLate: occasion !== null && isLate(occasion),
       motion,
       uid,
     });

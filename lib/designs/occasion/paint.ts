@@ -1,6 +1,6 @@
 import type { Rgb } from "../land/canvas";
 import { part, under } from "../land/light";
-import { NEXT_DOOR, ROOF_SHADE } from "../land/roof";
+import { NEAR_AIR, NEAR_SHADE } from "../land/near";
 import { ease } from "../noise";
 import { clamp, mix } from "../svg";
 import type { Evening } from "./lights";
@@ -33,9 +33,9 @@ export function paint(
 ): string {
   const { spots, air, haze, near, horizon } = evening;
   const height = horizon / 0.665;
-  const [from, to] = ROOF_SHADE;
+  const [from, to] = NEAR_SHADE;
   const seen = hex(under(part(color), spots.lamp, lit, open));
-  const veil = 1 - Math.exp(-NEXT_DOOR * (1.25 + 2.9 * haze));
+  const veil = 1 - Math.exp(-NEAR_AIR * (1.25 + 2.9 * haze));
   return mix(mix(seen, air, veil), near, ease(from * height, to * height, y));
 }
 

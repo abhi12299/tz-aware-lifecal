@@ -16,9 +16,9 @@ import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
+import { isNearLeft, NEAR_SHADE, type NearPlace, type Words } from "./near";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
-import { drawRoof, isRoofLeft, ROOF_SHADE, type Words } from "./roof";
 import type { Spots } from "./spots";
 import {
   drawBlocks,
@@ -119,12 +119,12 @@ export interface LandOptions {
   day: number;
   /** Whether to tell where the houses and trees came to stand. */
   hasOccasion: boolean;
-  /** Whether people put things on the roof next to ours. */
-  hasRoof: boolean;
+  /** The place close to us that people put things on. */
+  near: NearPlace | null;
   /** The first line of words below the land. */
   words: Words | null;
   /** Whether more of them than usual are still up. */
-  isParty: boolean;
+  isLate: boolean;
   motion: boolean;
   uid: string;
 }
@@ -192,7 +192,7 @@ export function drawLand(options: LandOptions): {
         lamps: [],
         square: null,
         isHome: !terrain.isAtSea && !terrain.isFrozen,
-        roof: null,
+        near: null,
         lamp: lampFor(light, sun, moon),
         landmark: null,
         clear: 0,
@@ -207,7 +207,7 @@ export function drawLand(options: LandOptions): {
     horizon,
     k: height / 2174,
     darkness: Math.max(darkness, 0.5 * options.gloom),
-    awake: awakeAt(hour) + (options.isParty ? 0.24 : 0),
+    awake: awakeAt(hour) + (options.isLate ? 0.24 : 0),
     spots: spots ?? undefined,
   };
   /** Read before the next picture is drawn, for they share one canvas. */
@@ -516,22 +516,18 @@ export function drawLand(options: LandOptions): {
   const { width, rows } = canvas;
   let wall = "";
   // We stand on a house ourselves, so there can be one more anywhere on land.
-  if (spots?.isHome && options.hasRoof) {
-    const isFlipped = isRoofLeft(spots, sun, moon);
-    const long = Math.round(ROOF_SHADE[1] * height * scale) - top;
+  if (spots?.isHome && options.near) {
+    const place = options.near;
+    const isFlipped = isNearLeft(spots, sun, moon, place.busy);
+    const long = Math.round(NEAR_SHADE[1] * height * scale) - top;
     const layer = canvas.longLayer(long);
     // On the left it is the same as in a mirror, but for the light.
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
-    spots.roof = {
-      ...drawRoof(
-        { ...view, canvas: layer, lamp, spots: undefined },
-        options.words,
-      ),
-      isFlipped,
-    };
+    const own = { ...view, canvas: layer, lamp, spots: undefined };
+    spots.near = { place, near: place.draw(own, options.words), isFlipped };
     if (isFlipped) layer.flip();
-    sink(layer, ROOF_SHADE);
+    sink(layer, NEAR_SHADE);
     canvas.over(layer);
     // Its wall goes on below the land, from one row above the end of that.
     const link = pngLink(width, long - rows + 1, layer.pixels(rows - 1));

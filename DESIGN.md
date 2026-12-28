@@ -184,12 +184,20 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - A string hangs between two poles on the kerb. The second one stands where it is clear of planets, names, the Sun and the Moon. Without room for it the string ends at the wall.
 - To test a picture, make it 402 pixels wide and show it to somebody who does not know the day. They should name the thing within three seconds.
 
+### Other near places
+
+- `lib/designs/land/ledge.ts` is the top of a terrace wall, four metres from us and .42 below our eyes, with a post at its end. A metre there has 200 units, so a clay lamp or a bowl can be seen. What is as tall as a person belongs on the roof or on the ground.
+- A near place has a file of its own in `lib/designs/land/`, as a `NearPlace` that says how it is drawn, how large a metre is there and which part of the view it fills. A holiday names the one it needs. Not every holiday is on the roof: the thing, its light, the place and the mood should make each one look like itself.
+- Each holiday has a file in `lib/designs/occasion/` and one line in the list in `index.ts` there.
+
 ### Dates and places
 
 - Dates, names and countries come from Google's public holiday calendars, one for each country, fetched once a week and kept. The code has no festival dates and no lists of who keeps what, only the addresses of the calendars. A calendar that comes in half is not used. If a calendar cannot be reached the last copy is used, and before there is one the day is an ordinary day.
 - The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city.
 - A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does. In Brunei and Somalia public parties for it have been forbidden, so only the name is there. A row in the list of drawings can say so for a country.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
+- `lib/occasions/where.ts` says in which countries and in which parts of them a day is kept in the way that is drawn. Elsewhere there is only its name, or nothing. It can take a drawing away, but never adds a day. The part of a country comes from the position, looked up on the server in `lib/terrain/region.ts`, and only counts if it lies in the country of the timezone.
+- Halloween in India is the one day that a country has without its own calendar. Its date comes from the British calendar. It gives way to a festival of India on that day or on the next.
 
 ## Four calendars
 
@@ -220,6 +228,7 @@ These are settled. Do not reopen them in a review.
 - By day its words are about the day. Moon facts and planets appear from golden hour to sunrise.
 - The seven balloons of New Year’s Day float loose in the sky. They only have to stay clear of the Sun, the Moon, names and landmarks.
 - Holidays are fun. Fireworks are there at New Year and Diwali wherever those are kept, also in Delhi, and paper flags on New Year’s Day. Bans on fireworks and missing proof for a detail are no reason to leave out joy. Which festival belongs to which place still needs a source.
+- Halloween is shown in all of India too, playful and not scary.
 - The things of a holiday are easy to see: near us, with light and contrast, at their real size.
 - The five designs stay. Dots is the original and must stay recognisable to people who already use it.
 

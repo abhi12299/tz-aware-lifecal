@@ -1,0 +1,57 @@
+import type { OccasionNow } from "@/lib/occasions/occasions";
+import type { Near, NearPlace } from "../land/near";
+import type { Firework } from "./fireworks";
+import type { Evening } from "./lights";
+import type { Taken } from "./room";
+import type { Air, Day, Drawing } from "./sky";
+
+/** A part of a drawing. What is in the sky goes behind the land. */
+export interface Layer {
+  defs?: string;
+  sky?: string;
+  land?: string;
+  fireworks?: Firework[];
+}
+
+/** All that a holiday can ask about the view, and what it can draw with. */
+export interface Scene {
+  evening: Evening;
+  /** All that is in the sky, also high up. */
+  taken: Taken;
+  sky: Air & Day;
+  /** Height of the Sun in degrees. */
+  altitude: number;
+  /** Minutes since midnight. */
+  minute: number;
+  /** Whether it is the day itself, and whether it is only the evening before. */
+  isDay: boolean;
+  isEve: boolean;
+  /** Whether lights are on. */
+  isDark: boolean;
+  /** Whether nothing falls and there is no fog. */
+  isDry: boolean;
+  isFalling: boolean;
+  /** Whether things may fly: dry weather by day, over land where people live. */
+  isFlying: boolean;
+  /**
+   * Draws on a place close to us, if it is in the picture. On the left all of it
+   * comes out as in a mirror.
+   */
+  onNear: <T extends Near>(
+    place: NearPlace<T>,
+    draw: (evening: Evening, near: T) => string,
+  ) => Layer;
+  fly: (drawing: Drawing) => Layer;
+  /** At most so many fireworks. None by day or in bad weather. */
+  fireworks: (count: number) => Layer;
+}
+
+/** How a holiday is drawn. Each one has a file of its own. */
+export interface Festive {
+  /** The place close to us that its main thing is on, if there is one. */
+  place?: (now: OccasionNow) => NearPlace | null;
+  /** Whether more windows than usual are lit. */
+  isLate?: boolean;
+  /** From behind to the front. */
+  draw: (scene: Scene) => Layer[];
+}

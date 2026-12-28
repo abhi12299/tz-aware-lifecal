@@ -105,7 +105,7 @@ function findPlace(
   return best;
 }
 
-interface Day {
+export interface Day {
   sunX: number;
   hour: number;
 }
