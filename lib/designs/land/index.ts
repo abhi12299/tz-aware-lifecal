@@ -11,14 +11,14 @@ import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { pngLink } from "../png";
 import { clamp, mix, n, WIDTH } from "../svg";
-import { Canvas, hash } from "./canvas";
+import { Canvas, hash, type Rgb } from "./canvas";
 import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
-import { drawRoof, isRoofLeft, ROOF_SHADE, type Words } from "./roof";
+import { drawRoof, isRoofLeft, ROOF_SHADE, shadeAt, type Words } from "./roof";
 import type { Spots } from "./spots";
 import {
   drawBlocks,
@@ -530,6 +530,7 @@ export function drawLand(options: LandOptions): {
       ),
       isFlipped,
     };
+    if (options.words) sinkBeside(layer, options.words, near);
     if (isFlipped) layer.flip();
     sink(layer, ROOF_SHADE);
     canvas.over(layer);
@@ -561,4 +562,20 @@ export function drawLand(options: LandOptions): {
     spots,
     landmark: isNear ? stands : null,
   };
+}
+
+/** Lets the walls of the roof next door go into the shade beside long words. */
+function sinkBeside(canvas: Canvas, words: Words, shade: Rgb) {
+  const { data, width, rows, scale } = canvas;
+  const last = Math.min(width, Math.ceil((words.right + 74) * scale));
+  for (let row = 0; row < rows; row++) {
+    const y = canvas.y(row);
+    if (y < words.top - 44) continue;
+    for (let column = Math.round(500 * scale); column < last; column++) {
+      const share = shadeAt(words, column / scale, y);
+      const i = (row * width + column) * 4;
+      for (let at = 0; at < 3; at++)
+        data[i + at] += (shade[at] * data[i + 3] - data[i + at]) * share;
+    }
+  }
 }

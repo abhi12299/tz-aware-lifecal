@@ -1,8 +1,9 @@
+import { ease } from "../noise";
 import { clamp } from "../svg";
-import { type Canvas, hash, type Rgb, type Veil } from "./canvas";
+import type { Canvas, Rgb, Veil } from "./canvas";
 import { blend, type Source, under } from "./light";
 import type { Spots } from "./spots";
-import { bush, LEAF, stroke } from "./trees";
+import { stroke } from "./trees";
 import { type View, veilFor } from "./view";
 
 /**
@@ -41,6 +42,11 @@ export interface Roof {
 export interface Words {
   right: number;
   top: number;
+}
+
+/** How far a wall has gone into the shade beside words, from 0 to 1. */
+export function shadeAt({ right, top }: Words, x: number, y: number): number {
+  return ease(right + 74, right + 18, x) * ease(top - 44, top - 6, y);
 }
 
 /** What its size follows from. */
@@ -221,7 +227,6 @@ export function drawRoof(
   const room = drawStairs(view, veil, base);
   box(from - 0.06 * metre, foot - 0.6 * thin, to, foot + 0.7 * thin, rim);
   box(from, foot + 0.7 * thin, to, foot + 1.6 * thin, wall(0.16), 0.6);
-  drawCreeper(view, veil, base);
   return { ...base, room, floor, words };
 }
 
@@ -287,21 +292,4 @@ function drawStairs(
     side: back.x,
     door: { from: door, to: end, top: lintel },
   };
-}
-
-/** A plant that grows up the corner of the house and over the edge of its roof. */
-function drawCreeper(view: View, veil: Veil, { from, foot, metre }: Base) {
-  const { seed } = view.look;
-  const tufts = 34;
-  for (let i = 0; i < tufts; i++) {
-    const [a, b, c] = [1, 2, 3].map((salt) => hash(i, salt, seed + 87));
-    // From below, so that the ones on the edge come last.
-    const up = i / (tufts - 1);
-    const size = (0.25 + 0.15 * a) * metre;
-    const x = from + (-0.5 + (1.05 + 0.35 * up) * b) * metre;
-    const y = foot + (2.1 * (1 - up) - 0.12 + 0.3 * c) * metre;
-    const tint = 0.78 + 0.35 * c;
-    const bare = LEAF.map((v) => v * tint) as Rgb;
-    bush(view, veil, x, y, size, bare, seed + i * 7);
-  }
 }

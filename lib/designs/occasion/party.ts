@@ -110,7 +110,7 @@ function flags(
 /** The places of what hangs in bows along the kerb, on the wall below it. */
 function bows({ from, to, foot, metre, words }: Roof, gap: number): Point[] {
   const { wide, deep } = METRES.bow;
-  // The plant at the corner has the first metre. Where words reach as far, the
+  // The first metre from the corner stays free. Where words reach as far, the
   // first whole bow comes after them.
   const isBeside = words && foot + (0.24 + deep) * metre > words.top;
   const start = Math.max(from + 1.05 * metre, isBeside ? words.right + 18 : 0);
