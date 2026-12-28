@@ -1,9 +1,21 @@
 import { hash } from "../land/canvas";
 import type { NearPlace, Outline } from "../land/near";
 import { type Roof, roof } from "../land/roof";
+import { ease } from "../noise";
 import { clamp, mix, n } from "../svg";
+import {
+  type Along,
+  type Carp,
+  clothOf,
+  drawCarp,
+  halfAt,
+  span,
+  spot,
+  strip,
+} from "./carp";
+import { drawEave } from "./eave";
 import { type Evening, glowOf, light } from "./lights";
-import { castOf, lightOn, paint } from "./paint";
+import { castOf, paint } from "./paint";
 import { doorway, drawGlow, poolOf } from "./rooftop";
 import { isFree, type Point, type Taken } from "./room";
 import type { Festive } from "./scene";
@@ -11,7 +23,8 @@ import type { Festive } from "./scene";
 /**
  * Children's Day in Japan: carp streamers on a tall pole at the house next door.
  * They are tubes of cloth that the wind blows up, so they lie in the wind of the
- * hour and sink when it is weak. All is drawn as if the roof was on the right.
+ * hour and sink when it is weak. When something falls, smaller ones hang dry
+ * under the eave. All is drawn as if the roof was on the right.
  */
 
 /** Sizes in metres. */
@@ -26,18 +39,12 @@ const METRES = {
   ribbons: { long: 2.3, ring: 0.34 },
 };
 
-interface Carp {
-  long: number;
+interface Flown extends Carp {
   /** How far below the top of the pole its mouth is. */
   down: number;
-  body: string;
-  scale: string;
-  fin: string;
-  /** How much warmth it takes from the lamp. Black cloth gives little back. */
-  warm?: number;
 }
 
-const CARPS: Carp[] = [
+const CARPS: Flown[] = [
   {
     ...{ long: 2.6, down: 1.4 },
     ...{ body: "#23262e", scale: "#aeb7c4", fin: "#d9a43a", warm: 0.03 },
@@ -58,17 +65,6 @@ const RIBBONS_DOWN = 0.72;
 const WORTH = [2, 4, 3, 2];
 
 const RIBBONS = ["#1f8a5f", "#f2b81f", "#d8281f", "#f6f1e6", "#5a3591"];
-
-/** Half as high as a carp is there, from its mouth to its tail, by its length. */
-const SHAPE: [at: number, half: number][] = [
-  [0, 0.084],
-  [0.1, 0.106],
-  [0.28, 0.114],
-  [0.5, 0.099],
-  [0.72, 0.068],
-  [0.85, 0.05],
-  [1, 0.118],
-];
 
 /** How far above the horizon the pole ends, the best height first. */
 const HIGH = [196, 181, 166, 150, 128, 106];
@@ -106,11 +102,20 @@ const windyRoof: NearPlace<Roof> = {
 
 export const streamers: Festive = {
   place: () => windyRoof,
-  draw({ evening, isDark, isFalling, onNear }) {
+  draw({ evening, isDark, isFalling, altitude, onNear }) {
+    // Under rain clouds it is gloomy early, so the lamp by the door is lit then.
+    const least = isFalling ? 0.7 * ease(9, 1, altitude) : 0;
+    const lit = (one: Evening): Evening =>
+      one.strength < least ? { ...one, strength: least } : one;
     return [
       {
-        defs: isDark ? glowOf(evening, "#ffd9a0") + poolOf(evening) : "",
-        ...onNear(windyRoof, (own, near) => drawRoof(own, near, isFalling)),
+        defs:
+          isDark || least > 0
+            ? glowOf(evening, "#ffd9a0") + poolOf(evening)
+            : "",
+        ...onNear(windyRoof, (own, near) =>
+          drawRoof(lit(own), near, isFalling),
+        ),
       },
     ];
   },
@@ -126,9 +131,6 @@ interface Rig {
 /** How strong the wind of the hour is. A calm is rare, or nobody saw a carp. */
 const windAt = ({ hour, seed }: Evening) =>
   0.45 + 0.55 * hash(Math.floor(hour), 3, seed + 811);
-
-/** A line along the middle of a thing in the wind, and places beside it. */
-type Along = (at: number, side: number) => Point;
 
 const STEPS = 24;
 
@@ -165,53 +167,27 @@ function bend(
   };
 }
 
-function halfAt(at: number): number {
-  const i = Math.max(
-    1,
-    SHAPE.findIndex(([to]) => to >= at),
-  );
-  const [[a, from], [b, to]] = [SHAPE[i - 1], SHAPE[i]];
-  const t = (at - a) / (b - a);
-  return from + (to - from) * t * t * (3 - 2 * t);
-}
-
-const spot = ({ x, y }: Point) => `${n(x)} ${n(y)}`;
-const span = (from: number, to: number, count: number) =>
-  Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
-
-/** A smooth line through the middles between points. */
-function smooth(points: Point[]): string {
-  const middle = (a: Point, b: Point) => ({
-    x: (a.x + b.x) / 2,
-    y: (a.y + b.y) / 2,
-  });
-  const last = points.length - 1;
-  return `${spot(points[0])}${points
-    .slice(1, last)
-    .map(
-      (p, i) =>
-        `Q${spot(p)} ${spot(i === last - 2 ? points[last] : middle(p, points[i + 2]))}`,
-    )
-    .join("")}`;
-}
-
-/** A strip along a thing, between two lines beside its middle. */
-function strip(
-  along: Along,
-  [from, to]: [number, number],
-  upper: (at: number) => number,
-  lower: (at: number) => number,
-): string {
-  const ats = span(from, to, 10);
-  const back = [...ats].reverse();
-  return `M${smooth(ats.map((at) => along(at, upper(at))))}L${smooth(back.map((at) => along(at, lower(at))))}Z`;
-}
-
 function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
   const { strength } = evening;
   const { foot, metre } = near;
   const wind = windAt(evening);
-  const { rig, isOut } = findRig(evening, near, wind, isIn);
+  const lit = strength > 0 ? drawLight(evening, near) : "";
+  const found = findRig(evening, near, wind, isIn);
+  if (isIn)
+    return (
+      lit +
+      drawEave(evening, near, CARPS) +
+      (found ? drawPole(evening, near, found.rig) : "") +
+      (found ? drawTop(evening, found.rig, metre) : "")
+    );
+  const { rig, isOut }: Found = found ?? {
+    rig: {
+      x: PLACES.left[0],
+      top: evening.horizon - HIGH[0] * evening.k,
+      way: -1,
+    },
+    isOut: [],
+  };
   const { x, top, way } = rig;
   // A lamp on the kerb shines up at them.
   const lamp = { x: x + way * 0.95 * metre, y: foot - 0.13 * metre };
@@ -222,16 +198,16 @@ function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
   const at = (down: number) => ({ x, y: top + down * metre });
   const cloths = [
     ...CARPS.map((carp, i) =>
-      isOut[i + 1] ? drawCarp(evening, at(carp.down), carp, blow(i)) : "",
+      isOut[i + 1] ? flyCarp(evening, at(carp.down), carp, blow(i)) : "",
     ),
     isOut[0] ? drawRibbons(evening, at(RIBBONS_DOWN), blow(9)) : "",
   ];
   return (
-    (strength > 0 ? drawLight(evening, near) : "") +
+    lit +
     drawPole(evening, near, rig) +
-    (isIn ? "" : cloths.join("")) +
-    drawWheel(evening, at(0.1), metre) +
-    (strength > 0 && !isIn ? drawLamp(evening, lamp, metre) : "")
+    cloths.join("") +
+    drawTop(evening, rig, metre) +
+    (strength > 0 ? drawLamp(evening, lamp, metre) : "")
   );
 }
 
@@ -249,6 +225,12 @@ function drawLight(evening: Evening, near: Roof): string {
   );
 }
 
+/** A place for the pole, and which of the ribbons and the carps are out. */
+interface Found {
+  rig: Rig;
+  isOut: boolean[];
+}
+
 type Reach = (Point & { half: number })[];
 
 /** What the pole with its wheel covers, as places with half of the size there. */
@@ -264,7 +246,7 @@ const poleReach = ({ x, top }: Rig, metre: number): Reach => [
 /** The same for something that flies from it. */
 function clothReach(
   { x, top, way }: Rig,
-  { long, down }: Pick<Carp, "long" | "down">,
+  { long, down }: Pick<Flown, "long" | "down">,
   metre: number,
   wind: number,
 ): Reach {
@@ -291,7 +273,12 @@ export function figuresOf(taken: Taken): Taken {
  * there is none, it is the one with most of them, and the others stay in. If it
  * can be, they do not hang before the door while there is light in it.
  */
-function findRig(evening: Evening, near: Roof, wind: number, isIn: boolean) {
+function findRig(
+  evening: Evening,
+  near: Roof,
+  wind: number,
+  isIn: boolean,
+): Found | null {
   const { taken, spots, horizon, k, strength } = evening;
   const { metre, room } = near;
   const { landmark } = spots;
@@ -316,13 +303,16 @@ function findRig(evening: Evening, near: Roof, wind: number, isIn: boolean) {
         p.x - p.half < room.door.to &&
         p.y + 0.8 * p.half > room.door.top,
     );
-  // In the rain there is only the pole.
+  // When something falls only the pole is out here.
   const things = isIn
     ? []
     : [{ long: METRES.ribbons.long, down: RIBBONS_DOWN }, ...CARPS];
+  // Then it stands beside the house, or it would hide the carps under the eave.
+  const places = (side: keyof typeof PLACES) =>
+    PLACES[side].filter((x) => !isIn || x > room.to + 6);
   const rigs = HIGH.flatMap((high) =>
     ([-1, 1] as const).flatMap((way) =>
-      PLACES[way < 0 ? "left" : "right"].map((x) => {
+      places(way < 0 ? "left" : "right").map((x) => {
         const rig: Rig = { x, top: horizon - high * k, way };
         const pole = poleReach(rig, metre);
         const cloths = things.map((one) => clothReach(rig, one, metre, wind));
@@ -351,18 +341,7 @@ function findRig(evening: Evening, near: Roof, wind: number, isIn: boolean) {
       return { rig, isOut, worth };
     })
     .sort((a, b) => b.worth - a.worth);
-  return first ?? { rig: rigs[0].rig, isOut: things.map(() => false) };
-}
-
-/** The colour of cloth in the air: by day in the Sun, after dark in the lamp. */
-function clothOf(evening: Evening, y: number) {
-  const lit = 0.25 + 0.75 * lightOn(evening, 0);
-  return (color: string, glow = 0.94, warm = 0.16) =>
-    mix(
-      paint(evening, color, y, { lit, open: 1.02 }),
-      mix(color, "#ffc27a", warm),
-      glow * evening.strength,
-    );
+  return first ?? null;
 }
 
 interface Wind {
@@ -383,92 +362,26 @@ function drawCords(
   return `<path d="M${spot(along(0, -half))}L${spot(pole)}L${spot(along(0, half))}" fill="none" stroke="${color}" stroke-width="1"/>`;
 }
 
-/** One carp, from the open mouth at the pole to the tail. */
-function drawCarp(
+/** One carp in the wind, on its cords at the pole. */
+function flyCarp(
   evening: Evening,
   pole: Point,
-  { long, body, scale, fin, warm }: Carp,
+  carp: Carp,
   { metre, way, wind, turn }: Wind,
 ): string {
-  const { strength } = evening;
-  const size = long * metre;
+  const size = carp.long * metre;
   const from = { x: pole.x + way * METRES.cord * metre, y: pole.y };
   const along = bend(from, size, { way, wind, turn });
-  const tone = clothOf(evening, pole.y);
-  // Without wind the cloth falls in behind the mouth.
-  const half = (at: number) =>
-    halfAt(at) * (1 - 0.3 * (1 - wind) * Math.min(1, 3 * at));
-  const fill = (d: string, color: string, share = 1) =>
-    `<path d="${d}" fill="${color}"${share < 1 ? ` fill-opacity="${n(share)}"` : ""}/>`;
-  const line = (d: string, color: string, wide: number) =>
-    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${n(wide * size)}" stroke-linecap="round"/>`;
-
-  const ats = span(0, 1, 15);
-  const top = ats.map((at) => along(at, -half(at)));
-  const low = ats.map((at) => along(at, half(at))).reverse();
-  const outline = `M${smooth(top)}L${spot(along(0.92, 0))}L${smooth(low)}Z`;
-
-  const dorsal = `M${spot(along(0.27, -0.9 * half(0.27)))}Q${spot(along(0.37, -half(0.37) - 0.075))} ${spot(along(0.5, -half(0.5) - 0.045))}L${spot(along(0.49, -0.9 * half(0.49)))}Z`;
-  const belly = strip(
-    along,
-    [0.02, 0.82],
-    (at) => half(at) * (0.5 + 0.45 * Math.max(0, (at - 0.55) / 0.27)),
-    half,
-  );
-  const scales = span(0.27, 0.79, 7)
-    .map((at, i) => {
-      const rows = i % 2 === 0 ? [-0.62, -0.02] : [-0.92, -0.32, 0.28];
-      const h = half(at);
-      return rows
-        .map((row) => {
-          const [a, b] = [row * h - 0.3 * h, row * h + 0.3 * h];
-          return `M${spot(along(at, Math.max(a, -0.95 * h)))}Q${spot(along(at + 0.115, row * h))} ${spot(along(at, b))}`;
-        })
-        .join("");
-    })
-    .join("");
-  const gill = `M${spot(along(0.2, -0.94 * half(0.2)))}Q${spot(along(0.265, 0))} ${spot(along(0.2, 0.94 * half(0.2)))}`;
-  const side = `M${spot(along(0.23, 0.35 * half(0.23)))}Q${spot(along(0.33, 0.35 * half(0.3)))} ${spot(along(0.4, 1.05 * half(0.4)))}Q${spot(along(0.29, 1.1 * half(0.29)))} ${spot(along(0.23, 0.35 * half(0.23)))}Z`;
-  const rays = [-0.5, 0, 0.5]
-    .map((v) => {
-      const end = v === 0 ? 0.905 : 0.965;
-      return `M${spot(along(0.86, v * half(0.86)))}L${spot(along(end, v * 1.25 * half(end)))}`;
-    })
-    .join("");
-
-  const eye = along(0.105, -0.028);
-  const ring = along(0, 0);
-  const tip = along(0.04, 0);
-  const turned = (Math.atan2(tip.y - ring.y, tip.x - ring.x) * 180) / Math.PI;
-  const dot = (r: number, color: string) =>
-    `<circle cx="${n(eye.x)}" cy="${n(eye.y)}" r="${n(r * size)}" fill="${color}"/>`;
-  const mouth = `<ellipse cx="${n(ring.x)}" cy="${n(ring.y)}" rx="${n(0.03 * size)}" ry="${n(half(0) * size)}" transform="rotate(${n(turned)} ${spot(ring)})" fill="${tone("#5b2a2a", 0.5)}" stroke="${tone("#f7f1e4")}" stroke-width="${n(0.017 * size)}"/>`;
-  // The Sun is above and the lamp is below, so the shade changes its side.
-  const under = strip(along, [0, 0.9], (at) => 0.3 * half(at), half);
-  const over = strip(
-    along,
-    [0, 0.9],
-    (at) => -half(at),
-    (at) => -0.35 * half(at),
-  );
-  const shade =
-    fill(under, "#141029", 0.2 * (1 - strength)) +
-    fill(over, "#fff", 0.13 * (1 - strength)) +
-    (strength > 0 ? fill(over, "#0a0a1c", 0.16 * strength) : "");
   return (
-    drawCords(evening, pole, along, half(0)) +
-    fill(dorsal, tone(fin)) +
-    fill(outline, tone(body, 0.94, warm)) +
-    fill(belly, tone("#f7eedd"), 0.94) +
-    line(scales, tone(scale), 0.0105) +
-    shade +
-    line(rays, tone(scale), 0.012) +
-    line(gill, tone(fin), 0.02) +
-    fill(side, tone(fin)) +
-    dot(0.05, tone("#fffaf0", 0.9)) +
-    dot(0.034, tone(fin)) +
-    dot(0.025, tone("#14141a", 0.5)) +
-    mouth
+    drawCords(evening, pole, along, halfAt(0)) +
+    drawCarp(
+      evening,
+      along,
+      size,
+      carp,
+      clothOf(evening, pole.y),
+      0.3 * (1 - wind),
+    )
   );
 }
 
@@ -545,6 +458,9 @@ function drawPole(
     holds
   );
 }
+
+const drawTop = (evening: Evening, { x, top }: Rig, metre: number) =>
+  drawWheel(evening, { x, y: top + 0.1 * metre }, metre);
 
 /** Arrows around a hub, which turn in the wind, and a golden ball on top. */
 function drawWheel(evening: Evening, at: Point, metre: number): string {
