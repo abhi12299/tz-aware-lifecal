@@ -89,7 +89,7 @@ export function drawLandmark(
   const { draw, ground, flood, tall, isInWater } = drawing;
   const layer = canvas.layer();
   if (ground)
-    drawRelief({ ...view, canvas: layer }, ground({ ...landmark, look, x }));
+    drawRelief({ ...view, canvas: layer }, ground({ ...landmark, look, x, k }));
   const isLate = hour >= LATE[0] && hour < LATE[1];
   draw?.(
     new Mason(view, layer, veilFor(view, away, foot + 8), {

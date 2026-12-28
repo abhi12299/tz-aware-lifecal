@@ -35,12 +35,14 @@ interface Massif {
 
 /** Puts it where it stands, as land that is drawn like all the rest. */
 function massif(
-  { look, up, x, away }: Setting,
+  { look, up, x, away, k }: Setting,
   tall: number,
   land: Massif,
 ): Ground {
   const size = ((up / tall) * FAR) / FRAME;
-  const middle = ((x - 500) / FRAME) * FAR;
+  // On a short screen it gets narrower along with its height.
+  const wide = FRAME * k;
+  const middle = ((x - 500) / wide) * FAR;
   const eye = (SINK * FAR) / FRAME;
   const { haze } = look;
   const clear = Math.exp(-(0.32 + 0.5 * away) * (1.25 + 2.9 * haze));
@@ -50,7 +52,7 @@ function massif(
     steps: land.steps ?? 90,
     eye,
     zoom: FRAME,
-    wide: FRAME,
+    wide,
     isShore: land.isShore,
     height: (px, z, fine) =>
       size * land.height((px - middle) / size, (z - FAR) / size, fine / size),

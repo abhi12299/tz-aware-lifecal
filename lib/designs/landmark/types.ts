@@ -40,4 +40,6 @@ export interface Setting {
   away: number;
   /** The day of the year, for the snow. */
   day: number;
+  /** As in `View`: less than 1 on a short screen. */
+  k: number;
 }
