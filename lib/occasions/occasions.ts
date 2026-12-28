@@ -31,6 +31,8 @@ export interface Festival {
 const DRAWINGS: {
   custom: Custom;
   names: RegExp;
+  /** Its plain name, where that is not a part of the one in the calendar. */
+  called?: string;
   /** Only in this country, where others use the name for a day of their own. */
   country?: string;
   /** Only on this day, where other days have the same name. */
@@ -61,6 +63,13 @@ const DRAWINGS: {
     isForAll: true,
     except: ["BN", "SO"],
   },
+  // Taiwan, Slovakia and Cuba list it as the day of their state.
+  {
+    custom: "party",
+    names: /^(?:Republic|Liberation) Day$/,
+    called: "New Year",
+    day: "01-01",
+  },
 ];
 
 /** The holidays of a country that there is something to draw for. */
@@ -71,12 +80,14 @@ export function festivalsFrom(
   return holidays.flatMap(({ date, name, isPublic }) => {
     const plain = name.replace(/[’´]/g, "'");
     for (const row of DRAWINGS) {
-      const { custom, names, country: only, day, isForAll, except } = row;
+      const { custom, names, called, day, isForAll, except } = row;
+      const only = row.country;
       if ((only && only !== country) || !(isPublic || isForAll)) continue;
       if (except?.includes(country)) continue;
       if (day && !date.endsWith(day)) continue;
-      const found = plain.match(names)?.slice(1).find(Boolean);
-      if (found) return [{ date, name: found, custom }];
+      const found = plain.match(names);
+      const shown = called ?? found?.slice(1).find(Boolean);
+      if (found && shown) return [{ date, name: shown, custom }];
     }
     return [];
   });
