@@ -2,7 +2,7 @@ import type { Weather } from "@/lib/weather/forecast";
 import { behindClock } from "./clock";
 import { CLOUD_MARGIN, cloudPicture } from "./clouds";
 import type { Light } from "./landscape";
-import { channels, clamp, mix, n, seededRandom, WIDTH } from "./svg";
+import { channels, clamp, mix, n, seededRandom, valueAt, WIDTH } from "./svg";
 
 const HOUR = 3_600_000;
 /** The most that cloud dims the Sun, Moon, planets and stars behind it. */
@@ -73,6 +73,22 @@ function mistColor(light: Light, darkness: number, dry?: string): string {
 
 /** A part of the drawing that nothing may fall across. */
 export type Box = [left: number, top: number, right: number, bottom: number];
+
+/** How haze thickens from its top to the land, as [place, opacity]. */
+const HAZE: [number, number][] = [
+  [0, 0],
+  [0.4, 0.3],
+  [0.8, 0.7],
+  [1, 0.8],
+];
+/** Where it starts and how far down it goes, as shares of the height. */
+const HAZE_TOP = 0.24;
+const HAZE_TALL = 0.44;
+
+/** How much of the sky haze covers at one height, from 0 to 1. */
+export function hazeAt(place: number, darkness: number): number {
+  return valueAt(HAZE, (place - HAZE_TOP) / HAZE_TALL) * (1 - 0.65 * darkness);
+}
 
 /**
  * Everything the weather puts in the picture, in three layers. `behind` goes
@@ -207,20 +223,13 @@ export function drawWeather({
     // Haze pales the sky low down. It lies behind the Sun and all the others.
     const color = mistColor(light, darkness, DRY_AIR[weather.name]);
     defs.push(
-      `<linearGradient id="${uid}haze" x1="0" y1="0" x2="0" y2="1">${[
-        [0, 0],
-        [0.4, 0.3],
-        [0.8, 0.7],
-        [1, 0.8],
-      ]
-        .map(
-          ([place, opacity]) =>
-            `<stop offset="${place}" stop-color="${color}" stop-opacity="${n(opacity * (1 - 0.65 * darkness))}"/>`,
-        )
-        .join("")}</linearGradient>`,
+      `<linearGradient id="${uid}haze" x1="0" y1="0" x2="0" y2="1">${HAZE.map(
+        ([place, opacity]) =>
+          `<stop offset="${place}" stop-color="${color}" stop-opacity="${n(opacity * (1 - 0.65 * darkness))}"/>`,
+      ).join("")}</linearGradient>`,
     );
     behind.push(
-      `<rect y="${n(height * 0.24)}" width="${WIDTH}" height="${n(height * 0.44)}" fill="url(#${uid}haze)"/>`,
+      `<rect y="${n(height * HAZE_TOP)}" width="${WIDTH}" height="${n(height * HAZE_TALL)}" fill="url(#${uid}haze)"/>`,
     );
   }
 

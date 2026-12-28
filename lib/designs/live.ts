@@ -55,10 +55,12 @@ import {
   seededRandom,
   text,
   textWidth,
+  valueAt,
   WIDTH,
+  whiteOn,
 } from "./svg";
 import type { Design } from "./types";
-import { type Box, drawWeather, lightUnder, mistIn } from "./weather";
+import { type Box, drawWeather, hazeAt, lightUnder, mistIn } from "./weather";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -80,6 +82,21 @@ const BEND = 60;
 const OVERHEAD = 68;
 /** Room kept at the sides of the screen. */
 const EDGE = 24;
+/** The glow over a Sun near the horizon, as [distance, opacity]. */
+const DUSK: [number, number][] = [
+  [0, 0.75],
+  [0.5, 0.25],
+  [1, 0],
+];
+/** The light close around the Sun, likewise. */
+const HALO: [number, number][] = [
+  [0.2, 0.85],
+  [0.3, 0.42],
+  [0.5, 0.15],
+  [1, 0],
+];
+/** The least contrast between a name and the sky without its clouds. */
+const READABLE = 4;
 /** Where rain, snow and mist end and the words begin. */
 const WORDS = 0.7;
 
@@ -576,12 +593,38 @@ export const live: Design = {
       return { points, figures, links };
     }
 
+    const glowStrength = isTotality
+      ? 0
+      : clamp(1 - Math.abs(sun.altitude + 3) / 11, 0, 1) * (1 - 0.75 * cover);
+    /** The colour behind a name there, but for clouds. */
+    const behindAt = ({ x, y }: Point): string => {
+      const away = Math.hypot((x - sunAt.x) / 620, (y - horizon + 40) / 330);
+      const glowing = mix(
+        skyAt(y),
+        mix("#ffb27a", "#ff7f6b", clamp(away * 2, 0, 1)),
+        valueAt(DUSK, away) * glowStrength,
+      );
+      const hazy =
+        weather?.isHazy && mist
+          ? mix(glowing, mist.color, hazeAt(y / height, darkness))
+          : glowing;
+      const near = Math.hypot(x - sunAt.x, y - sunAt.y) / (sunDisc * 4.6);
+      return isSunDrawn && !isTotality
+        ? mix(hazy, light.sun, valueAt(HALO, near))
+        : hazy;
+    };
+    /** Whether a name could be read there, at its brightest spot. */
+    const isReadable = ([left, , right, bottom]: Box) =>
+      whiteOn(behindAt({ x: clamp(sunAt.x, left, right), y: bottom })) >=
+      READABLE;
+
     const labels = new Labels(
       ([left, top, right, bottom]) =>
         left > EDGE &&
         right < WIDTH - EDGE &&
         top > ceiling &&
-        bottom < land.skyline(left, right) - 6,
+        bottom < land.skyline(left, right) - 6 &&
+        isReadable([left, top, right, bottom]),
       (box) =>
         (stars?.points ?? []).reduce(
           (sum, p) => sum + (p.isSeen && isIn(p, box) ? p.radius : 0),
@@ -972,9 +1015,6 @@ export const live: Design = {
         })
         .join("");
 
-    const glowStrength = isTotality
-      ? 0
-      : clamp(1 - Math.abs(sun.altitude + 3) / 11, 0, 1) * (1 - 0.75 * cover);
     const isDay = sun.altitude > -4;
     const midnight = momentInTimezone({ year, month, day }, 0, timezone);
 
@@ -1174,7 +1214,7 @@ ${drawn?.style ?? ""}
 
     defs.push(
       land.defs,
-      `<radialGradient id="${uid}sunglow"><stop offset=".2" stop-color="${light.sun}" stop-opacity=".85"/><stop offset=".3" stop-color="${light.sun}" stop-opacity=".42"/><stop offset=".5" stop-color="${light.sun}" stop-opacity=".15"/><stop offset="1" stop-color="${light.sun}" stop-opacity="0"/></radialGradient>`,
+      `<radialGradient id="${uid}sunglow">${HALO.map(([offset, opacity]) => `<stop offset="${offset}" stop-color="${light.sun}" stop-opacity="${opacity}"/>`).join("")}</radialGradient>`,
       `<radialGradient id="${uid}dusk"><stop offset="0" stop-color="#ffb27a" stop-opacity=".75"/><stop offset=".5" stop-color="#ff7f6b" stop-opacity=".25"/><stop offset="1" stop-color="#ff7f6b" stop-opacity="0"/></radialGradient>`,
       `<linearGradient id="${uid}scrim" x1="0" y1="0" x2="0" y2="1">${SCRIM.map(([offset, opacity]) => `<stop offset="${offset}" stop-color="${light.near}" stop-opacity="${opacity}"/>`).join("")}</linearGradient>`,
     );

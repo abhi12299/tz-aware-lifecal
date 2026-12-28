@@ -50,6 +50,25 @@ export function colorAt(stops: [number, string][], position: number): string {
   return mix(from, to, (position - fromAt) / (toAt - fromAt));
 }
 
+/** Number at `position` on a scale given as [position, number] stops. */
+export function valueAt(stops: [number, number][], position: number): number {
+  const next = stops.findIndex(([at]) => at >= position);
+  if (next === 0) return stops[0][1];
+  if (next === -1) return stops[stops.length - 1][1];
+  const [fromAt, from] = stops[next - 1];
+  const [toAt, to] = stops[next];
+  return from + ((to - from) * (position - fromAt)) / (toAt - fromAt);
+}
+
+/** How well white reads on a colour, as a contrast from 1 to 21. */
+export function whiteOn(hex: string): number {
+  const [r, g, b] = channels(hex).map((value) => {
+    const share = value / 255;
+    return share <= 0.03928 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
 /** Repeatable random numbers, so a drawing never changes between renders. */
 export function seededRandom(seed: number): () => number {
   let state = seed;
