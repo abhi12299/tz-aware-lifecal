@@ -24,6 +24,8 @@ import type { View } from "./view";
 export interface Yard extends Near {
   /** The middle of the open ground, and the units of a metre there. */
   middle: { x: number; foot: number; metre: number };
+  /** The corner of the roof of the house, where a line can end. */
+  corner: { x: number; y: number };
   /**
    * The place as a picture, in the light of the hour and of a fire in its
    * middle, if there is one. It lies over the shade that the words stand on, or
@@ -90,6 +92,7 @@ export const yard: NearPlace<Yard> = {
     const metre = (down / HIGH) * k;
     const foot = horizon + down * k;
     const middle = { x: MIDDLE, foot, metre };
+    const eaves = isHilly(view.look) ? 5.1 : 6.6;
     return {
       from: 700,
       to: 1010,
@@ -99,11 +102,15 @@ export const yard: NearPlace<Yard> = {
       high: { from: HOUSE.x - 40, to: 1010, top: horizon + 60 * k },
       words,
       middle,
+      corner: { x: HOUSE.x, y: horizon + (1 - eaves / HIGH) * HOUSE.down * k },
       picture: (fire) =>
         paintYard(view, { down, end: end * height - up, words, fire }),
     };
   },
 };
+
+/** Houses there are low, with a sloping roof. */
+const isHilly = ({ scene }: Look) => scene === "hills" || scene === "mountains";
 
 /** A point on the ground, in metres: to the right of us, and away from us. */
 interface Spot {
@@ -483,15 +490,18 @@ function paintFace({ view, veil, lampAt }: Site, face: Face) {
 
 /** The wall at the back of the ground: brick, or stones in the hills. */
 function paintWall(site: Site) {
-  const { scene } = site.view.look;
-  const isHilly = scene === "hills" || scene === "mountains";
+  const { look } = site.view;
   const face = {
     a: spotAt(site.shore?.wall ?? WALL.from, WALL.down),
     b: spotAt(HOUSE.x - 34, WALL.down),
     facing: 1.1,
   };
   const { tall } = WALL;
-  const color = isHilly ? STONE : scene === "plains" ? BRICK : PLASTER;
+  const color = isHilly(look)
+    ? STONE
+    : look.scene === "plains"
+      ? BRICK
+      : PLASTER;
   paintFace(site, { ...face, to: tall, color });
   const rim = blend(color, SNOW, 0.35);
   paintFace(site, { ...face, from: tall, to: tall + 0.16, color: rim });
@@ -503,17 +513,17 @@ function paintWall(site: Site) {
  */
 function paintHouse(site: Site) {
   const { view, veil, lampAt } = site;
-  const { scene, white } = view.look;
-  const isHilly = scene === "hills" || scene === "mountains";
+  const { white } = view.look;
+  const isLow = isHilly(view.look);
   const near = spotAt(HOUSE.x, HOUSE.down);
   const far = { across: near.across, away: near.away + HOUSE.deep };
   const right = { across: near.across + 14, away: near.away };
-  const tall = isHilly ? 5.4 : 6.8;
-  const color = isHilly ? blend(PLASTER, SNOW, 0.35) : PLASTER;
+  const tall = isLow ? 5.4 : 6.8;
+  const color = isLow ? blend(PLASTER, SNOW, 0.35) : PLASTER;
   const shape = (corners: [x: number, y: number][], tone: Rgb) =>
     fill(view.canvas, corners, tone, veil);
   const see = (spot: Spot, up: number) => seenAt(view, spot, up);
-  if (!isHilly) {
+  if (!isLow) {
     const back = { across: right.across, away: far.away };
     const top = blend(under([176, 160, 140], view.lamp, 0.5, 0.7), SNOW, white);
     shape(
@@ -534,7 +544,7 @@ function paintHouse(site: Site) {
   }
   paintFace(site, { a: far, b: near, to: tall, color, facing: 1.5 });
   paintFace(site, { a: near, b: right, to: tall, color, facing: 0.95 });
-  if (isHilly) {
+  if (isLow) {
     const mid = near.away + HOUSE.deep / 2;
     const ridge = { across: near.across, away: mid };
     const gable = under(color, lampAt(ridge), 0.85, 0.62);
@@ -557,7 +567,7 @@ function paintHouse(site: Site) {
     paintFace(site, { ...edge, a: far, b: near, facing: 1.5 });
     paintFace(site, { ...edge, a: near, b: right, facing: 0.95 });
   }
-  paintOpenings(site, near, isHilly);
+  paintOpenings(site, near, isLow);
 }
 
 /** Windows on both walls, some with light inside, and a door to the ground. */

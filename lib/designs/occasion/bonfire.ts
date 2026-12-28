@@ -82,21 +82,31 @@ export function drawBonfire(
 
 /**
  * The wood before it is lit: branches that lean on a tall pole in the middle,
- * dark before the pale ground, with straw between them.
+ * dark before the pale ground, with straw between them. Under a roof it is lower,
+ * has no pole, and stands in the light of a lamp above it.
  */
-function stack(evening: Evening, { middle }: Yard): string {
+export function stack(
+  evening: Evening,
+  { middle }: Yard,
+  roof?: { tall: number; lamp: string },
+): string {
   const { seed, spots, strength } = evening;
   const { x, foot, metre } = middle;
-  const { wide, tall, thick } = FIRE.stack;
+  const { wide, thick } = FIRE.stack;
+  const tall = roof?.tall ?? FIRE.stack.tall;
   const isRight = spots.lamp.right >= 0;
-  const tone = (color: string, lit: number) =>
-    mix(
+  const tone = (color: string, lit: number) => {
+    const plain = mix(
       paint(evening, color, 0, { lit, open: 0.8 }),
       "#0c0d18",
       0.4 * strength,
     );
+    if (!roof) return plain;
+    const warm = mix(mix(color, roof.lamp, 0.3), "#1a0f0a", 0.62 - 0.7 * lit);
+    return mix(plain, warm, 0.9 * strength);
+  };
   const half = (wide / 2) * metre;
-  const cast = -2.4 * castOf(evening) * metre;
+  const cast = roof ? 0 : -2.4 * castOf(evening) * metre;
   const shade = `<ellipse cx="${n(x - cast)}" cy="${n(foot + 0.1 * metre)}" rx="${n(1.12 * half + Math.abs(cast))}" ry="${n(0.62 * metre)}" fill="#1a1512" fill-opacity=".42"/>`;
   const body = `<path d="M${n(x - half)} ${n(foot)}Q${n(x - 0.5 * half)} ${n(foot - 0.45 * tall * metre)} ${n(x - 0.1 * half)} ${n(foot - 0.86 * tall * metre)}H${n(x + 0.1 * half)}Q${n(x + 0.5 * half)} ${n(foot - 0.45 * tall * metre)} ${n(x + half)} ${n(foot)}Q${n(x)} ${n(foot + 0.9 * metre)} ${n(x - half)} ${n(foot)}Z" fill="${tone("#4a3222", 0.1)}"/>`;
   const branches = Array.from({ length: 40 }, (_, i) => {
@@ -118,7 +128,7 @@ function stack(evening: Evening, { middle }: Yard): string {
     return `<path d="M${n(start.x)} ${n(start.y)}L${n(top.x)} ${n(top.y)}" stroke="${tone(color, isLit ? 0.75 : 0.16)}" stroke-width="${n(thick * (0.6 + 0.8 * b) * metre)}"/>`;
   });
   const pole = `<path d="M${n(x)} ${n(foot - 0.5 * tall * metre)}V${n(foot - 1.3 * tall * metre)}" stroke="${tone("#6d4a34", 0.4)}" stroke-width="${n(0.2 * metre)}"/>`;
-  return `${shade}${body}<g fill="none" stroke-linecap="round">${pole}${branches.join("")}</g>`;
+  return `${shade}${body}<g fill="none" stroke-linecap="round">${roof ? "" : pole}${branches.join("")}</g>`;
 }
 
 /** Logs that lean on each other. The ones on our side stand before the fire. */

@@ -8,6 +8,7 @@ import { type Evening, glowOf } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
 import { drawPowder, POWDERS, partyAt } from "./powder";
 import type { Festive, Layer } from "./scene";
+import { drawShelter } from "./shelter";
 
 /** Sizes in metres. */
 const SIZE = {
@@ -28,10 +29,9 @@ const isFireTime = (isEve: boolean, minute: number) =>
 
 /** Holi: a big fire the evening before, and powder in all colours on the day. */
 export const holi: Festive = {
-  // Nobody lights a fire in rain, and in the dark the wood cannot be seen. Where
-  // there is no fire at all, nothing is out before the plates are.
-  isShown: ({ isEve, minute, isDark, isFalling }) =>
-    isFireTime(isEve, minute) ? !(isDark && isFalling) : minute >= PLATES_FROM,
+  // Where there is no fire at all, nothing is out before the plates are.
+  isShown: ({ isEve, minute }) =>
+    isFireTime(isEve, minute) || minute >= PLATES_FROM,
   place: ({ isEve }, minute) => (isFireTime(isEve, minute) ? yard : ledge),
   draw(scene) {
     const { evening, altitude, latitude, isDark, isDay, isDry, isFalling } =
@@ -40,7 +40,12 @@ export const holi: Festive = {
       isDay && isDry ? partyAt(altitude, latitude, evening.hour) : 0;
     return [
       { defs: glowOf(evening, "#ff9a4a") + smokeOf(evening) + warmOf(evening) },
-      above(scene.onNear(yard, (own, near) => drawBonfire(own, near, isDark))),
+      above(
+        scene.onNear(yard, (own, near) =>
+          // Nobody lights a fire while something falls.
+          isFalling ? drawShelter(own, near) : drawBonfire(own, near, isDark),
+        ),
+      ),
       ...(party > 0 ? [{ land: drawPowder(evening, party) }] : []),
       above(
         scene.onNear(ledge, (own, near) => drawPlates(own, near, isFalling)),
