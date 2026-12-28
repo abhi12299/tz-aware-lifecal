@@ -5,7 +5,7 @@ import { clamp, mix, n } from "../svg";
 import { drawBonfire, smokeOf } from "./bonfire";
 import { type Evening, glowOf } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
-import { drawPowder, POWDERS } from "./powder";
+import { drawPowder, POWDERS, partyAt } from "./powder";
 import type { Festive, Layer } from "./scene";
 
 /** Sizes in metres. */
@@ -31,13 +31,14 @@ export const holi: Festive = {
     isFireTime(isEve, minute) ? !(isDark && isFalling) : minute >= PLATES_FROM,
   place: ({ isEve }, minute) => (isFireTime(isEve, minute) ? yard : ledge),
   draw(scene) {
-    const { evening, altitude, isDark, isDay, isDry, isFalling } = scene;
+    const { evening, altitude, latitude, isDark, isDay, isDry, isFalling } =
+      scene;
+    const party =
+      isDay && isDry ? partyAt(altitude, latitude, evening.hour) : 0;
     return [
       { defs: glowOf(evening, "#ff9a4a") + smokeOf(evening) + warmOf(evening) },
       above(scene.onNear(yard, (own, near) => drawBonfire(own, near, isDark))),
-      ...(isDay && isDry && altitude >= 3
-        ? [{ land: drawPowder(evening) }]
-        : []),
+      ...(party > 0 ? [{ land: drawPowder(evening, party) }] : []),
       above(
         scene.onNear(ledge, (own, near) => drawPlates(own, near, isFalling)),
       ),
