@@ -1,3 +1,4 @@
+import { deflateSync } from "node:zlib";
 import sharp from "sharp";
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { getSkyData } from "@/lib/astronomy/sky-data";
@@ -16,11 +17,15 @@ import {
   isDesignId,
   renderDesign,
 } from "@/lib/designs";
+import { packPicturesWith } from "@/lib/designs/png";
 import { isScene, withScene } from "@/lib/terrain/terrain";
 import { getTerrain } from "@/lib/terrain/terrain-data";
 import { getForecast, isInForecast } from "@/lib/weather/forecast-data";
 
 const MAX_SIZE = 3000;
+
+// The lightest packing already takes away nine tenths.
+packPicturesWith((raw) => deflateSync(raw, { level: 1 }));
 
 /** For the designs that do not look at the sky. */
 const NO_SKY: SkyData = {

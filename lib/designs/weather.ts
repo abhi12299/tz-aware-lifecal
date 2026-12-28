@@ -36,22 +36,36 @@ export function lightUnder(light: Light, weather: Weather): Light {
   return under;
 }
 
-/** The mist that fog, rain and snow leave in the valleys, if there is any. */
+/** How thick the air over the land is, up to 1 in fog, and its colour there. */
 export function mistIn(
-  { isFoggy, isHazy, falling, strength }: Weather,
+  { name, isFoggy, isHazy, falling, strength }: Weather,
   light: Light,
   darkness: number,
 ): { color: string; strength: number } | null {
   if (!isFoggy && !isHazy && !falling) return null;
   return {
-    color: mistColor(light, darkness),
-    strength: isFoggy ? 1 : isHazy ? 0.7 : 0.3 + 0.35 * strength,
+    color: mix(
+      light.low,
+      mistColor(light, darkness, DRY_AIR[name]),
+      isFoggy ? 1 : isHazy ? 0.8 * (1 - 0.65 * darkness) : 0.4 * strength,
+    ),
+    strength: isFoggy ? 1 : isHazy ? 0.45 : 0.15 + 0.2 * strength,
   };
 }
 
-function mistColor(light: Light, darkness: number): string {
+/** What hangs in the air when it is neither water nor clear. */
+const DRY_AIR: Record<string, string> = {
+  Hazy: "#cdc0aa",
+  Smoky: "#b79c86",
+  Dusty: "#d2a26c",
+};
+
+function mistColor(light: Light, darkness: number, dry?: string): string {
+  // Dust glows in the colours of a low Sun, and is dull under a high one.
+  const [red, , blue] = channels(light.low);
+  const dull = 0.7 - 0.42 * clamp((red - blue) / 140, 0, 1);
   return mix(
-    mix(light.low, "#dfe5ea", 0.5),
+    dry ? mix(light.low, dry, dull) : mix(light.low, "#dfe5ea", 0.5),
     mix(light.middle, "#7d88a8", 0.45),
     darkness,
   );
@@ -102,7 +116,7 @@ export function drawWeather({
   veil: string;
   front: string;
 } {
-  const { cover, falling, strength, isFoggy } = weather;
+  const { cover, falling, strength, isFoggy, isHazy } = weather;
   const isStorm = falling === "storm";
   const random = seededRandom(Math.floor(now.getTime() / HOUR));
   const defs: string[] = [];
@@ -187,6 +201,27 @@ export function drawWeather({
       style.push(
         `.${uid}bolt{animation:${uid}bolt 7s linear infinite}@keyframes ${uid}bolt{0%,4%{opacity:1}6%{opacity:.2}8%{opacity:.9}16%,97%{opacity:0}100%{opacity:1}}`,
       );
+  }
+
+  if (isHazy) {
+    // Haze pales the sky low down. It lies behind the Sun and all the others.
+    const color = mistColor(light, darkness, DRY_AIR[weather.name]);
+    defs.push(
+      `<linearGradient id="${uid}haze" x1="0" y1="0" x2="0" y2="1">${[
+        [0, 0],
+        [0.4, 0.3],
+        [0.8, 0.7],
+        [1, 0.8],
+      ]
+        .map(
+          ([place, opacity]) =>
+            `<stop offset="${place}" stop-color="${color}" stop-opacity="${n(opacity * (1 - 0.65 * darkness))}"/>`,
+        )
+        .join("")}</linearGradient>`,
+    );
+    behind.push(
+      `<rect y="${n(height * 0.24)}" width="${WIDTH}" height="${n(height * 0.44)}" fill="url(#${uid}haze)"/>`,
+    );
   }
 
   if (isFoggy || falling) {

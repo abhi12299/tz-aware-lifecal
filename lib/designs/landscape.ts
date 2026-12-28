@@ -1,5 +1,3 @@
-import type { Terrain } from "@/lib/terrain/terrain";
-import { groundLight, type Scenery, sceneLine, scenery } from "./scenery";
 import { clamp, colorAt, mix, n, seededRandom, WIDTH } from "./svg";
 
 type Stops = [number, string][];
@@ -144,10 +142,6 @@ export function landscape({
   uid,
   relief = () => 1,
   mist = null,
-  terrain,
-  darkness = 0,
-  isSnowing = false,
-  source = null,
 }: {
   height: number;
   month: number;
@@ -158,11 +152,6 @@ export function landscape({
   relief?: (index: number) => number;
   /** Fills the valleys. A strength of 1 is thick fog. */
   mist?: { color: string; strength: number } | null;
-  /** What the land is like. Left out, it is a range of nameless hills. */
-  terrain?: Terrain | null;
-  darkness?: number;
-  isSnowing?: boolean;
-  source?: Parameters<typeof scenery>[0]["source"];
 }): {
   defs: string;
   ridges: string;
@@ -170,30 +159,11 @@ export function landscape({
   /** The highest the land reaches between two places across. */
   skyline: (from: number, to?: number) => number;
 } {
-  const ground = terrain
-    ? groundLight(light, terrain, darkness, isSnowing)
-    : light;
   const colorOf = (index: number) =>
-    mix(ground.far, ground.near, (index / 11) ** 0.8);
+    mix(light.far, light.near, (index / 11) ** 0.8);
   const lines = Array.from({ length: 12 }, (_, i) =>
-    terrain
-      ? sceneLine(terrain.scene, i, height)
-      : ridgeLine(i, height, relief(i)),
+    ridgeLine(i, height, relief(i)),
   );
-  const scene: Scenery | null = terrain
-    ? scenery({
-        terrain,
-        lines,
-        height,
-        light: ground,
-        air: light.far,
-        colorOf,
-        darkness,
-        source,
-        motion,
-        uid,
-      })
-    : null;
   const bankAfter = (index: number) =>
     BANKS.filter(({ ridge }) => mist && ridge === Math.min(index, month - 1))
       .map(
@@ -206,7 +176,7 @@ export function landscape({
     .map((points, i) => {
       const line = `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}V${n(height + 200)}H-40Z`;
       const fill = i === month - 1 ? `url(#${uid}front)` : colorOf(i);
-      const shape = `<path d="${line}" fill="${fill}"/>${scene?.on[i] ?? ""}${bankAfter(i)}`;
+      const shape = `<path d="${line}" fill="${fill}"/>${bankAfter(i)}`;
       return motion
         ? `<g class="${uid}ridge" style="animation-delay:${i * 70}ms">${shape}</g>`
         : shape;
@@ -223,23 +193,19 @@ export function landscape({
 
   return {
     defs: `<linearGradient id="${uid}sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="${light.high}"/><stop offset=".42" stop-color="${light.middle}"/><stop offset=".66" stop-color="${light.low}"/></linearGradient>
-<linearGradient id="${uid}front" gradientUnits="userSpaceOnUse" x1="0" y1="${n(frontTop * height)}" x2="0" y2="${n(height * 0.92)}"><stop offset="0" stop-color="${colorOf(month - 1)}"/><stop offset="1" stop-color="${ground.near}"/></linearGradient>${banks}`,
-    ridges: scene ? scene.behind + ridges + scene.front : ridges,
+<linearGradient id="${uid}front" gradientUnits="userSpaceOnUse" x1="0" y1="${n(frontTop * height)}" x2="0" y2="${n(height * 0.92)}"><stop offset="0" stop-color="${colorOf(month - 1)}"/><stop offset="1" stop-color="${light.near}"/></linearGradient>${banks}`,
+    ridges,
     skyline: (from, to = from) => {
-      const steps = lines[0].length - 1;
       const index = (x: number) =>
-        clamp(((x + 40) / (WIDTH + 80)) * steps, 0, steps);
+        clamp(((x + 40) / (WIDTH + 80)) * 100, 0, 100);
       const [first, last] = [Math.floor(index(from)), Math.ceil(index(to))];
       return Math.min(
         ...lines
           .slice(0, month)
           .flatMap((line) => line.slice(first, last + 1).map(([, y]) => y)),
-        ...(scene?.tops ?? [])
-          .filter(([left, right]) => to >= left && from <= right)
-          .map(([, , top]) => top),
       );
     },
-    style: `${scene?.style ?? ""}.${uid}ridge{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
+    style: `.${uid}ridge{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes ${uid}rise{from{transform:translateY(${n(height * 0.09)}px);opacity:0}}`,
   };
 }

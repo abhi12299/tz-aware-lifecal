@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import type { Place } from "@/lib/astronomy/ephemeris";
-import { isInCity } from "./cities";
+import { cityAt } from "./cities";
 import type { Scene, Terrain } from "./terrain";
 
 const TIMEOUT = 2500;
@@ -75,7 +75,7 @@ export function terrainFrom(place: Place, survey: Survey): Terrain {
   else if (relief >= 130) scene = "hills";
   return {
     scene,
-    isCity: isInCity(place),
+    isCity: cityAt(place) !== null,
     isTropical: celsius >= 21,
     hasSnow: at(1) > 5300 - 55 * Math.abs(place.latitude),
     isFrozen,

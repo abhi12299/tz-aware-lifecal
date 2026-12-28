@@ -63,11 +63,19 @@ const CITIES = (
   .split(";")
   .map((city) => city.split(",").map(Number));
 
-/** Whether a place is in or right by a big city. */
-export function isInCity({ latitude, longitude }: Place): boolean {
-  return CITIES.some(([lat, lon, reach]) => {
+/** The big city that a place is in or right by, and where its middle is. */
+export function cityAt({
+  latitude,
+  longitude,
+}: Place): [latitude: number, longitude: number] | null {
+  let best: number[] | null = null;
+  for (const city of CITIES) {
+    const [lat, lon, reach] = city;
     const north = (latitude - lat) * 111;
     const east = (longitude - lon) * 111 * Math.cos((latitude * Math.PI) / 180);
-    return Math.hypot(north, east) < reach;
-  });
+    // Where two overlap, the bigger one gives the place its look.
+    if (Math.hypot(north, east) < reach && reach > (best?.[2] ?? 0))
+      best = city;
+  }
+  return best && [best[0], best[1]];
 }

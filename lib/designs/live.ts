@@ -32,11 +32,16 @@ import {
   toHorizontal,
   travel,
 } from "@/lib/astronomy/ephemeris";
-import { formatTime, momentInTimezone } from "@/lib/calendar/date";
+import {
+  formatTime,
+  minutesInTimezone,
+  momentInTimezone,
+} from "@/lib/calendar/date";
 import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
 import { formatTemperature, weatherAt } from "@/lib/weather/forecast";
 import { behindClock } from "./clock";
-import { landscape, lightAt, mixLight } from "./landscape";
+import { drawLand } from "./land";
+import { lightAt, mixLight } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { ease } from "./noise";
 import { drawPlanet, planetReach } from "./planets";
@@ -428,29 +433,47 @@ export const live: Design = {
           sunDisc + moonDisc + 8
         : gap > 8;
     const isMoonDrawn = isMoonUp && (isClearOfSun || isLunarEclipse);
-    // What lays a path of light on the sea, if there is one.
-    const shining =
-      sun.altitude > 0 && !isTotality
-        ? { x: sunAt.x, color: light.sun, strength: 1 - 0.7 * cover }
-        : isMoonDrawn && moon.altitude > 0 && darkness > 0.2
-          ? {
-              x: moonAt.x,
-              color: "#dfe6ff",
-              strength: (0.35 + 0.65 * moonWash) * darkness * (1 - 0.7 * cover),
-            }
-          : null;
-    const land = landscape({
+    const toward = ({ altitude, azimuth }: Horizontal) => ({
+      right: Math.cos(altitude * RAD) * Math.sin((azimuth - facing) * RAD),
+      up: Math.sin(altitude * RAD),
+      away: Math.cos(altitude * RAD) * Math.cos((azimuth - facing) * RAD),
+    });
+    const mist = weather && mistIn(weather, light, darkness);
+    const land = drawLand({
       height,
-      month: 12,
+      scale,
       light,
+      terrain,
+      latitude,
+      longitude,
+      darkness,
+      gloom: weather?.isFoggy
+        ? 0.5
+        : weather?.falling && weather.falling !== "snow"
+          ? weather.strength
+          : 0,
+      haze: mist?.strength ?? 0,
+      airColor: mist?.color ?? null,
+      isSnowing: weather?.falling === "snow",
+      sun: {
+        ...toward(sun),
+        x: sunAt.x,
+        color: light.sun,
+        strength: isTotality ? 0 : (1 - covered) * (1 - 0.75 * cover),
+      },
+      moon:
+        isMoonDrawn && moon.altitude > 0
+          ? {
+              ...toward(moon),
+              x: moonAt.x,
+              color: "#cfdcff",
+              strength: 0.62 * moonWash * darkness * (1 - 0.7 * cover),
+            }
+          : null,
+      hour: minutesInTimezone(timezone, now) / 60,
+      day: dayOfYear,
       motion,
       uid,
-      terrain,
-      darkness,
-      isSnowing: weather?.falling === "snow",
-      source: shining,
-      relief: (i) => (i === 0 ? 0.55 : 1),
-      mist: weather && mistIn(weather, light, darkness),
     });
     // The drawn discs hide some of the sky, so smaller things step aside.
     const discs: (Point & { radius: number })[] = [];
@@ -1173,7 +1196,7 @@ ${planetLayer}
 ${cometLayer}
 ${drawn?.veil ?? ""}
 ${labels.drawn.join("")}
-${land.ridges}
+${land.land}
 ${drawn?.front ?? ""}
 <rect y="${n(height * SCRIM_TOP)}" width="${WIDTH}" height="${n(height * (1 - SCRIM_TOP))}" fill="url(#${uid}scrim)"/>
 ${details}`;

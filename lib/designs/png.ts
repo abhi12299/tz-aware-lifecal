@@ -21,6 +21,21 @@ function chunk(name: string, body: Uint8Array): Uint8Array {
   return bytes;
 }
 
+/** Makes bytes smaller, in the format that PNG wants (zlib). */
+type Pack = (raw: Uint8Array) => Uint8Array;
+
+let pack: Pack = store;
+
+/**
+ * Lets the server use the packing that comes with Node. A page has nothing of
+ * the kind that can answer at once, but its pictures are small. The PNG is
+ * ready much sooner for it: the drawing passes through three programs, and
+ * each has to read all of it.
+ */
+export function packPicturesWith(better: Pack) {
+  pack = better;
+}
+
 /** Wraps bytes the way PNG wants them, without making them any smaller. */
 function store(raw: Uint8Array): Uint8Array {
   const LIMIT = 65535;
@@ -77,7 +92,7 @@ export function pngLink(
   const parts = [
     Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
     chunk("IHDR", header),
-    chunk("IDAT", store(raw)),
+    chunk("IDAT", pack(raw)),
     chunk("IEND", new Uint8Array(0)),
   ];
   // Several times faster than spreading the bytes, and this runs on every frame
