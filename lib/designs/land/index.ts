@@ -25,7 +25,7 @@ import {
 } from "./near";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
-import type { Spots } from "./spots";
+import { type Spots, sitesOf } from "./spots";
 import {
   drawBlocks,
   drawFarCity,
@@ -180,6 +180,7 @@ export function drawLand(options: LandOptions): {
   // Old towns have theirs under the ground.
   const hasRailway = scene === "plains" && reach >= HUGE && style !== "old";
   const look: Look = {
+    scene,
     seed,
     haze,
     white: isFrozen ? 1 : options.isSnowing ? 0.9 : 0,
@@ -197,6 +198,10 @@ export function drawLand(options: LandOptions): {
         trees: [],
         lamps: [],
         square: null,
+        sites: sitesOf(scene, style !== null).map(([x, down]) => [
+          isMirrored ? 1000 - x : x,
+          down,
+        ]),
         isHome: !terrain.isAtSea && !terrain.isFrozen,
         near: null,
         lamp: lampFor(light, sun, moon),
@@ -526,20 +531,22 @@ export function drawLand(options: LandOptions): {
     const place = options.near;
     const isFlipped = isNearLeft(spots, sun, moon, place.busy);
     const long = Math.round(NEAR_SHADE[1] * height * scale) - top;
-    const layer = canvas.longLayer(long);
+    const layer = place.isLater ? canvas : canvas.longLayer(long);
     // On the left it is the same as in a mirror, but for the light.
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
     const own = { ...view, canvas: layer, lamp, spots: undefined };
     spots.near = { place, near: place.draw(own, options.words), isFlipped };
-    if (options.words && !place.isBehindWords)
-      sinkBeside(layer, options.words, near);
-    if (isFlipped) layer.flip();
-    sink(layer, NEAR_SHADE);
-    canvas.over(layer);
-    // Its wall goes on below the land, from one row above the end of that.
-    const link = pngLink(width, long - rows + 1, layer.pixels(rows - 1));
-    wall = `<image y="${(top + rows - 1) / scale}" width="${width / scale}" height="${(long - rows + 1) / scale}" preserveAspectRatio="none" href="${link}"/>`;
+    if (!place.isLater) {
+      if (options.words && !place.isBehindWords)
+        sinkBeside(layer, options.words, near);
+      if (isFlipped) layer.flip();
+      sink(layer, NEAR_SHADE);
+      canvas.over(layer);
+      // Its wall goes on below the land, from one row above the end of that.
+      const link = pngLink(width, long - rows + 1, layer.pixels(rows - 1));
+      wall = `<image y="${(top + rows - 1) / scale}" width="${width / scale}" height="${(long - rows + 1) / scale}" preserveAspectRatio="none" href="${link}"/>`;
+    }
   }
 
   const tops = canvas.skyline();

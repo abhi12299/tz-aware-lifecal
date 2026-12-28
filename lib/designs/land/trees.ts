@@ -113,7 +113,7 @@ export function bush(
 }
 
 /** A fir: rows of drooping branches, narrow at the top. */
-function fir(
+export function fir(
   view: Pick<View, "canvas" | "lamp" | "look">,
   veil: Veil | number,
   x: number,

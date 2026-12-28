@@ -1,3 +1,4 @@
+import type { Scene } from "@/lib/terrain/terrain";
 import type { Lamp } from "./light";
 import type { NearSpot } from "./near";
 
@@ -40,6 +41,63 @@ export interface Square {
   isStreet: boolean;
 }
 
+/** A place on the ground: across, and in units of the design below the horizon. */
+export type Site = [x: number, down: number];
+
+/**
+ * Where people can stand in each kind of land: in the lanes between the trees of
+ * a city, on fields and slopes, and on the sand of a beach.
+ */
+export const sitesOf = (scene: Scene, isCity: boolean): Site[] =>
+  scene === "plains" && isCity
+    ? LANES
+    : {
+        coast: SAND,
+        plains: FIELDS,
+        hills: SLOPES,
+        mountains: SLOPES,
+        desert: SLOPES,
+      }[scene];
+const LANES: Site[] = [
+  [60, 44],
+  [170, 58],
+  [270, 66],
+  [370, 76],
+  [470, 70],
+  [570, 78],
+  [660, 66],
+  [760, 62],
+  [870, 52],
+  [950, 44],
+];
+const FIELDS: Site[] = [
+  [90, 40],
+  [230, 24],
+  [320, 52],
+  [470, 34],
+  [580, 48],
+  [690, 26],
+  [800, 44],
+  [920, 30],
+];
+const SLOPES: Site[] = [
+  [90, 52],
+  [210, 60],
+  [340, 70],
+  [470, 64],
+  [600, 72],
+  [720, 60],
+  [840, 56],
+  [940, 50],
+];
+/** The sand is on the left, and the palms stand at its very end. */
+const SAND: Site[] = [
+  [84, 42],
+  [160, 46],
+  [232, 56],
+  [296, 70],
+];
+
 /**
  * The nearest place for something half as wide as that, where it would not be in
  * front of the landmark. What is as wide as the view, like a bridge, is behind
@@ -65,6 +123,8 @@ export interface Spots {
   lamps: { x: number; y: number }[];
   /** Null where nobody lives in sight. */
   square: Square | null;
+  /** Where else people can stand out of doors. */
+  sites: Site[];
   /** Whether people could have a house here at all. */
   isHome: boolean;
   /** The place close to us, on the days that something is put up there. */

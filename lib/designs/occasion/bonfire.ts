@@ -4,15 +4,17 @@ import { ease } from "../noise";
 import { pngLink } from "../png";
 import { channels, clamp, colorAt, mix, n } from "../svg";
 import { type Evening, light } from "./lights";
-import { lightOn, paint } from "./paint";
+import { castOf, lightOn, paint } from "./paint";
 import { isFree } from "./room";
 
 /** A fire that a whole street comes to, in metres. */
 const FIRE = {
   pile: { wide: 5.6, tall: 3.1, log: 0.24 },
+  /** Before it is lit it is higher, and has a pole in its middle. */
+  stack: { wide: 6, tall: 4.6, thick: 0.2 },
   flames: { wide: 5.6, tall: 12 },
   /** At this distance the ground has half of its light. */
-  reach: 15,
+  reach: 18,
 };
 const LIGHT: Rgb = [1.25, 0.66, 0.27];
 
@@ -50,25 +52,73 @@ function burning(hour: number) {
 }
 
 /**
- * The evening before Holi: a pile of wood on the open ground, that burns from
- * dusk to midnight and lights the trees and houses around it.
+ * The evening before Holi: a pile of wood on the open ground, that waits there
+ * in the afternoon, burns from dusk to midnight and lights all that is around it.
  */
-export function drawBonfire(evening: Evening, yard: Yard): string {
-  const { strength, isRaining, hour } = evening;
+export function drawBonfire(
+  evening: Evening,
+  yard: Yard,
+  isBurning: boolean,
+): string {
+  const { strength, hour } = evening;
+  if (!isBurning) return yard.picture(null) + stack(evening, yard);
   const { flames, embers } = burning(hour);
-  if (isRaining || strength < 0.03)
-    return hour < 12 ? "" : pile({ ...evening, strength: 0 }, yard);
-  const lit = strength * (0.35 * embers + 0.65 * flames);
-  const glow = yard.litBy({ color: LIGHT, strength: lit, reach: FIRE.reach });
-  if (flames < 0.05) return glow + drawEmbers(evening, yard, embers);
+  const lit = strength * (0.3 * embers + 0.7 * flames);
+  const place = yard.picture({
+    color: LIGHT,
+    strength: lit,
+    reach: FIRE.reach * (0.5 + 0.5 * flames),
+  });
+  if (flames < 0.05) return place + drawEmbers(evening, yard, embers);
   return (
-    glow +
+    place +
     smoke(evening, yard, flames) +
     pile(evening, yard) +
     flame(evening, yard, flames) +
     pile(evening, yard, true) +
     sparks(evening, yard, flames)
   );
+}
+
+/**
+ * The wood before it is lit: branches that lean on a tall pole in the middle,
+ * dark before the pale ground, with straw between them.
+ */
+function stack(evening: Evening, { middle }: Yard): string {
+  const { seed, spots, strength } = evening;
+  const { x, foot, metre } = middle;
+  const { wide, tall, thick } = FIRE.stack;
+  const isRight = spots.lamp.right >= 0;
+  const tone = (color: string, lit: number) =>
+    mix(
+      paint(evening, color, 0, { lit, open: 0.8 }),
+      "#0c0d18",
+      0.4 * strength,
+    );
+  const half = (wide / 2) * metre;
+  const cast = -2.4 * castOf(evening) * metre;
+  const shade = `<ellipse cx="${n(x - cast)}" cy="${n(foot + 0.1 * metre)}" rx="${n(1.12 * half + Math.abs(cast))}" ry="${n(0.62 * metre)}" fill="#1a1512" fill-opacity=".42"/>`;
+  const body = `<path d="M${n(x - half)} ${n(foot)}Q${n(x - 0.5 * half)} ${n(foot - 0.45 * tall * metre)} ${n(x - 0.1 * half)} ${n(foot - 0.86 * tall * metre)}H${n(x + 0.1 * half)}Q${n(x + 0.5 * half)} ${n(foot - 0.45 * tall * metre)} ${n(x + half)} ${n(foot)}Q${n(x)} ${n(foot + 0.9 * metre)} ${n(x - half)} ${n(foot)}Z" fill="${tone("#4a3222", 0.1)}"/>`;
+  const branches = Array.from({ length: 40 }, (_, i) => {
+    const [a, b, c, d] = [1, 2, 3, 4].map((j) => hash(i, j, seed + 815));
+    // From the back to the front, so that the ones on our side come last.
+    const depth = i / 39;
+    const side = 2 * a - 1;
+    const reach = Math.sqrt(1 - 0.75 * depth * (1 - side * side));
+    const start = {
+      x: x + side * half * reach * 1.04,
+      y: foot + (0.62 * depth * (1 - side * side) - 0.05) * metre,
+    };
+    const top = {
+      x: x + (-0.16 * side + 0.16 * (b - 0.5)) * half,
+      y: foot - tall * (0.62 + 0.42 * c) * metre,
+    };
+    const isLit = side > 0 === isRight;
+    const color = d > 0.72 ? "#c9a765" : d > 0.35 ? "#94694a" : "#6d4a34";
+    return `<path d="M${n(start.x)} ${n(start.y)}L${n(top.x)} ${n(top.y)}" stroke="${tone(color, isLit ? 0.75 : 0.16)}" stroke-width="${n(thick * (0.6 + 0.8 * b) * metre)}"/>`;
+  });
+  const pole = `<path d="M${n(x)} ${n(foot - 0.5 * tall * metre)}V${n(foot - 1.3 * tall * metre)}" stroke="${tone("#6d4a34", 0.4)}" stroke-width="${n(0.2 * metre)}"/>`;
+  return `${shade}${body}<g fill="none" stroke-linecap="round">${pole}${branches.join("")}</g>`;
 }
 
 /** Logs that lean on each other. The ones on our side stand before the fire. */
@@ -156,12 +206,13 @@ function flame(evening: Evening, { middle }: Yard, flames: number): string {
       pixels[o + 1] = g;
       pixels[o + 2] = b;
       // Its foot is among the logs, and its tips are thin.
-      pixels[o + 3] = 255 * cover * ease(-0.1, 0.9, up) * (1 - 0.2 * t);
+      pixels[o + 3] =
+        Math.round(51 * cover * ease(-0.1, 0.9, up) * (1 - 0.2 * t)) * 5;
     }
   }
-  const link = pngLink(wide, rows, pixels);
+  const link = pngLink(wide, rows, pixels, true);
   const shown = clamp(strength * 2.2, 0, 1) * (spots.isHome ? 1 : 0);
-  return `<image x="${n(x - half)}" y="${n(foot - high)}" width="${n(wide / scale)}" height="${n(rows / scale)}" opacity="${n(shown)}" href="${link}"/>`;
+  return `<image x="${n(x - half)}" y="${n(foot - high)}" width="${n(wide / scale)}" height="${n(rows / scale)}"${shown < 1 ? ` opacity="${n(shown)}"` : ""} href="${link}"/>`;
 }
 
 /** Sparks that rise with the hot air, fewer and smaller the higher they are. */

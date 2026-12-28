@@ -37,6 +37,11 @@ export interface NearPlace<T extends Near = Near> {
   busy: readonly [from: number, to: number];
   /** Whether its walls may go on behind long words. */
   isBehindWords?: boolean;
+  /**
+   * Whether it only says here where it is, and is drawn as a picture later, over
+   * the shade that the words stand on.
+   */
+  isLater?: boolean;
   draw: (view: View, words: Words | null) => T;
 }
 
