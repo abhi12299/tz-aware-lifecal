@@ -70,9 +70,16 @@ export function placeFireworks(options: Air & Show): Firework[] {
   const isMirrored = hash(turn, 5, seed + 750) < 0.5;
   const placed: Firework[] = [];
   const highest = count > MANY ? HIGHEST_SHOW : HIGHEST;
-  const find = (radius: number, across: number, salt: number) => {
+  const horizon = 0.665 * height;
+  const isFlatBelow = (x: number, radius: number) =>
+    Array.from({ length: 9 }, (_, i) => x + radius * (i / 4 - 1)).some(
+      (at) => taken.skyline(at - 2, at + 2) > horizon - 4 * k,
+    );
+  const find = (radius: number, across: number, salt: number, low: number) => {
     const glow = radius * FLARE;
     const top = highest * height + glow;
+    // Each at a height of its own, or they would stand in a row like beads.
+    const want = (radius + 20 + 150 * hash(salt, 7, seed + 753)) * k;
     let best: Point | null = null;
     let least = Number.POSITIVE_INFINITY;
     for (let i = 0; i < 260; i++) {
@@ -82,9 +89,9 @@ export function placeFireworks(options: Air & Show): Firework[] {
       };
       // It stands beyond the land, so its lowest trails may sink behind that.
       const land = taken.skyline(p.x - radius, p.x + radius);
-      // Over water or fields that would cut it off in a straight line.
-      const isFlat = land > 0.665 * height - 4 * k;
-      if (p.y + radius * (isFlat ? 1.35 : 0.6) > land) continue;
+      if (p.y + radius * 0.6 > land) continue;
+      // Water and fields would cut it off in a straight line.
+      if (p.y + low > horizon && isFlatBelow(p.x, radius)) continue;
       if (landmark) {
         // But not behind a landmark, nor like a flower on top of a slim one.
         const wide = landmark.to - landmark.from;
@@ -97,7 +104,7 @@ export function placeFireworks(options: Air & Show): Firework[] {
       const isApart = placed.every(
         (other) =>
           Math.hypot(p.x - other.x, p.y - other.y) >
-          1.08 * (radius + other.radius) + 9,
+          0.8 * (radius + other.radius),
       );
       if (!isApart) continue;
       const middle = { x: p.x, y: p.y + 0.16 * radius };
@@ -105,7 +112,7 @@ export function placeFireworks(options: Air & Show): Firework[] {
       if (!isFree(taken, middle, reach, Math.max(reach, glow + 0.16 * radius)))
         continue;
       const cost =
-        Math.max(0, land - p.y - 90 * k) / (60 * k) +
+        Math.abs(land - p.y - want) / (60 * k) +
         // Over high roofs it would look like a flower on a stem.
         Math.max(0, 0.66 * height - land) / (40 * k) +
         Math.abs(p.x - 1000 * across) / 150;
@@ -119,9 +126,12 @@ export function placeFireworks(options: Air & Show): Firework[] {
     for (const share of [1, 0.78, 0.6]) {
       const radius = size * share * scale;
       if (radius < 8) return;
-      const at = find(radius, isMirrored ? 1 - across : across, 11 * turn + i);
-      if (!at) continue;
       const kind = kindOf(i, turn);
+      // How far down its trails and their ends reach.
+      const low = radius * (kind === "rain" ? 1.52 : 1.24) + 3;
+      const side = isMirrored ? 1 - across : across;
+      const at = find(radius, side, 11 * turn + i, low);
+      if (!at) continue;
       const [color] = kind === "rain" ? GOLD : SPARKS[(i * 5 + turn) % 6];
       const strength = Math.max(0.72, 1 - 0.05 * i);
       placed.push({ ...at, kind, radius, color, strength });

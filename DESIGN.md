@@ -177,10 +177,11 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - One main thing, at least 110 pixels high or wide on 1206. Lights have a heart of 5 pixels or more. If a thing is too small to see, bring it nearer and never make it bigger.
 - The edge of the roof is 16 metres off and 1.63 below our eyes, and a metre there has 54 units. That is the measure for all that stands on it. The door is 2 metres high, so that everybody can compare.
 - Contrast comes from what is behind. The wall of the room for the stairs is plain and pale, so a dark thing stands before it by day. After dark the lights of the thing itself fall on that wall, the floor and the kerb. By day there is a shadow on the wall and a bright side toward the Sun, and never an outline or a glow.
-- The walls of the house below are as dark as the trees next to it and sink into the shade between .712 and .75, later than the land. A plant covers the corner. Without both the roof looks cut out.
+- The walls of the house below can just be seen, so that the roof is no floating slab. They sink into the shade between .712 and .75, later than the land, and a plant covers the corner. After dark light falls on them, on the floor and on the kerb, always with clear edges.
 - It is in the lower right, or as in a mirror in the lower left if a landmark, a palm, or the Sun or Moon coming up or going down is on the right.
 - It is only there on the days it is used. We stand on a house ourselves, so it can be anywhere on land, but not at sea and not on ice.
 - It stays above the words. If a long line of them reaches below it on a short screen, it is a little higher, and what hangs from its edge begins with a whole bow after them.
+- A string hangs between two poles on the kerb. The second one stands where it is clear of planets, names, the Sun and the Moon. Without room for it the string ends at the wall.
 - To test a picture, make it 402 pixels wide and show it to somebody who does not know the day. They should name the thing within three seconds.
 
 ### Dates and places

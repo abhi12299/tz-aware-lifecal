@@ -3,7 +3,7 @@ import type { Roof } from "../land/roof";
 import { mix, n } from "../svg";
 import { type Evening, isSeen, light, stringColor } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
-import type { Point } from "./room";
+import { isFree, type Point } from "./room";
 import { METRES } from "./sizes";
 
 /** Plain paper in the colours that such things are sold in. */
@@ -31,18 +31,27 @@ const line = (from: Point, to: Point, sag: number, look: string) =>
   `<path d="M${n(from.x)} ${n(from.y)}Q${n((from.x + to.x) / 2)} ${n((from.y + to.y) / 2 + 2 * sag)} ${n(to.x)} ${n(to.y)}" fill="none" ${look}/>`;
 
 /** The string over the roof, between two poles on its kerb. */
-function rig(evening: Evening, { from, to, foot, metre }: Roof) {
-  const { strength } = evening;
+function rig(evening: Evening, { from, foot, metre, room }: Roof) {
+  const { strength, taken } = evening;
   const y = foot - METRES.pole.tall * metre;
-  const [a, b] = [
-    { x: from + 0.95 * metre, y },
-    { x: Math.min(to - 0.4 * metre, 958), y },
-  ];
+  const a = { x: from + 0.95 * metre, y };
+  // The second pole keeps clear of all that is low in the sky there. Without
+  // room for one the string ends at the wall.
+  const isOpen = (x: number) =>
+    Array.from({ length: 12 }, (_, i) => i / 11).every(
+      (t) =>
+        isFree(taken, { x, y: y + (foot - y) * t }, 4, 5) &&
+        isFree(taken, { x: room.to + (x - room.to) * t, y: y + 8 }, 14, 16),
+    );
+  const end = [958, 940, 922, 904].find(isOpen);
+  const b = end
+    ? { x: end, y }
+    : { x: room.to - 0.06 * metre, y: room.top + 0.34 * metre };
   const sag = METRES.sag * (b.x - a.x);
   const wide = METRES.pole.wide * metre;
   const tone = (color: string, at: number) =>
     mix(paint(evening, color, at), "#a08a6c", 0.3 * strength);
-  const pole = [a, b]
+  const pole = (end ? [a, b] : [a])
     .map(
       ({ x }) =>
         `<path d="M${n(x - 1.6 * wide)} ${n(foot + 0.02 * metre)}h${n(3.2 * wide)}" stroke="${tone("#3b3a3c", foot)}" stroke-width="${n(0.09 * metre)}"/>` +
@@ -218,7 +227,7 @@ export function drawBulbs(evening: Evening, roof: Roof): string {
       [from, foot + 3 * metre],
     ]) +
     pool(evening, [middle + 40, foot], [330, 1.7 * metre], 1.25, "floor") +
-    pool(evening, [middle + 70, foot], [300, 1.9 * metre], 1.05, "front") +
+    pool(evening, [middle + 10, foot], [430, 2.3 * metre], 1.25, "front") +
     kerbs(evening, roof) +
     wall.join("") +
     doorway(evening, roof) +
@@ -232,27 +241,30 @@ export function drawBulbs(evening: Evening, roof: Roof): string {
 }
 
 /** The kerb around the roof in the light of the bulbs, which shows its shape. */
-function kerbs({ strength }: Evening, { floor, metre }: Roof): string {
+function kerbs({ strength }: Evening, { floor, metre, room }: Roof): string {
   const [farLeft, farRight, right, left] = floor.map(
     ([x, y]) => `${n(x)} ${n(y)}`,
   );
+  // The room hides a part of the one at the back.
+  const back = `${farLeft}H${n(room.side)}M${n(room.to)} ${n(floor[1][1])}L${farRight}`;
   const edge = (d: string, wide: number, share: number) =>
     `<path d="${d}" fill="none" stroke="#e9b98a" stroke-width="${n(wide * metre)}" stroke-opacity="${n(share * strength)}"/>`;
   return (
-    edge(`M${left}L${farLeft}L${farRight}`, 0.09, 0.3) +
-    edge(`M${left}L${right}`, 0.15, 0.62)
+    edge(`M${left}L${back}`, 0.09, 0.3) + edge(`M${left}L${right}`, 0.15, 0.62)
   );
 }
 
 /** The door is open, and there is a party inside. */
-function doorway(evening: Evening, { room }: Roof): string {
+function doorway(evening: Evening, roof: Roof): string {
+  const { room } = roof;
   const { strength } = evening;
   const { door, foot, metre } = room;
   const [wide, tall] = [door.to - door.from, foot - door.top];
   const box = (color: string, share: number, inset = 0) =>
     `<path d="M${n(door.from + inset)} ${n(door.top + inset)}H${n(door.to - inset)}V${n(foot)}H${n(door.from + inset)}Z" fill="${color}" fill-opacity="${n(share * strength)}"/>`;
-  // On the floor before it lies the light that comes out.
-  const spill = `<path d="M${n(door.from)} ${n(foot)}H${n(door.to)}L${n(door.to + 0.3 * wide)} ${n(foot + 0.36 * metre)}H${n(door.from - 0.3 * wide)}Z" fill="#ffd08c" fill-opacity="${n(0.34 * strength)}"/>`;
+  // On the floor before it, as far as the kerb, lies the light that comes out.
+  const end = Math.min(foot + 0.36 * metre, roof.foot - 0.08 * roof.metre);
+  const spill = `<path d="M${n(door.from)} ${n(foot)}H${n(door.to)}L${n(door.to + 0.3 * wide)} ${n(end)}H${n(door.from - 0.3 * wide)}Z" fill="#ffd08c" fill-opacity="${n(0.34 * strength)}"/>`;
   return box("#e39a4e", 0.92) + box("#ffd590", 0.75, 0.06 * tall) + spill;
 }
 

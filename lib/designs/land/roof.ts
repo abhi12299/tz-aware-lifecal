@@ -26,6 +26,8 @@ export interface Roof {
     top: number;
     foot: number;
     metre: number;
+    /** Where the wall on its left goes back to. */
+    side: number;
     door: { from: number; to: number; top: number };
   };
   /** The corners of its floor, from the far left one and clockwise. */
@@ -203,14 +205,14 @@ export function drawRoof(
       [from, bottom],
       [a.x, bottom],
     ],
-    under(PLASTER, lamp, 0.12 * Math.max(0, -lamp.right), 0.2),
+    under(PLASTER, lamp, 0.4 * Math.max(0, -lamp.right), 0.34),
     veil,
   );
-  box(from, foot, to, bottom, wall(0.3));
+  box(from, foot, to, bottom, wall(0.52));
   const slab = foot + 1.02 * metre;
-  box(from, foot, to, slab, wall(0.36));
-  box(from - 0.06 * metre, slab, to, slab + 0.09 * metre, wall(0.46));
-  box(from, slab + 0.09 * metre, to, slab + 0.24 * metre, wall(0.2));
+  box(from, foot, to, slab, wall(0.6));
+  box(from - 0.06 * metre, slab, to, slab + 0.09 * metre, wall(0.74));
+  box(from, slab + 0.09 * metre, to, slab + 0.24 * metre, wall(0.36));
 
   const thin = 0.13 * metre;
   const rim = under(snowy(PLASTER), lamp, 0.25 + 0.6 * lamp.up, 1.05);
@@ -282,6 +284,7 @@ function drawStairs(
     top,
     foot,
     metre,
+    side: back.x,
     door: { from: door, to: end, top: lintel },
   };
 }
