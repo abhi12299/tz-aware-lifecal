@@ -8,6 +8,7 @@ import {
   minutesInTimezone,
 } from "@/lib/calendar/date";
 import { placeForTimezone } from "@/lib/calendar/location";
+import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 
@@ -57,21 +58,20 @@ export function useViewer(): Viewer | null {
 }
 
 /**
- * Something looked up for the visitor's place. Undefined until it is known, and
- * null if it cannot be found out.
+ * Something looked up for the visitor. Undefined until it is known, and null if
+ * it cannot be found out.
  */
 function useLookup<T>(
-  path: string,
   viewer: Viewer | null,
+  urlFor: (viewer: Viewer) => string,
 ): T | null | undefined {
   const [found, setFound] = useState<T | null>();
+  const url = viewer && urlFor(viewer);
   useEffect(() => {
-    if (!viewer) return;
-    const { latitude, longitude } = viewer.place;
+    // Asked again when someone comes back, which makes a new viewer.
+    if (!viewer || !url) return;
     const request = new AbortController();
-    fetch(`${path}?lat=${latitude}&lon=${longitude}`, {
-      signal: request.signal,
-    })
+    fetch(url, { signal: request.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then(setFound)
       // The sky is drawn without it if this fails.
@@ -79,14 +79,22 @@ function useLookup<T>(
         if (!request.signal.aborted) setFound(null);
       });
     return () => request.abort();
-  }, [path, viewer]);
+  }, [viewer, url]);
   return found;
 }
 
+const where = ({ place }: Viewer) =>
+  `lat=${place.latitude}&lon=${place.longitude}`;
+
 export const useForecast = (viewer: Viewer | null) =>
-  useLookup<Forecast>("/api/weather", viewer);
+  useLookup<Forecast>(viewer, (from) => `/api/weather?${where(from)}`);
 export const useTerrain = (viewer: Viewer | null) =>
-  useLookup<Terrain>("/api/terrain", viewer);
+  useLookup<Terrain>(viewer, (from) => `/api/terrain?${where(from)}`);
+export const useFestivals = (viewer: Viewer | null) =>
+  useLookup<Festival[]>(
+    viewer,
+    ({ timezone }) => `/api/festivals?tz=${encodeURIComponent(timezone)}`,
+  );
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 

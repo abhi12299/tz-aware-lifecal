@@ -85,6 +85,14 @@ The same kind of land differs from place to place: half are mirrored, and hills,
 
 Each place is looked up once and kept for 90 days. The first picture at a new place waits up to 3.5 seconds for it. If it is late or fails, the land is ordinary hills in the same style. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose the shape yourself.
 
+## Festivals
+
+On a few days a year Live sky shows what people put out: lamps and fireworks at Diwali, a lit tree at Christmas, fireworks, flags and balloons at New Year, a bonfire and coloured powder at Holi, lanterns at the Chinese New Year and kites on India's Independence Day.
+
+The dates are not in the code. They come from [Google's public holiday calendars](https://support.google.com/calendar/answer/13748345), one for each country, which reach a few years ahead. Your timezone says which country that is, and only its name is passed on. A festival shows where it is a public holiday, and New Year wherever it is listed.
+
+Each calendar is fetched once a week and the last copy is kept. The first picture in a country waits up to 2.5 seconds for it. If there is no copy yet and it is late or fails, that day looks like any other. Which drawing goes with which holiday is a short table in `lib/occasions/occasions.ts`.
+
 ## Where the Sun, Moon and planets come from
 
 The Moon in Live sky is lit pixel by pixel from real maps of its colour and height, with the phase, tilt and eclipse shadow worked out for your place and hour. Jupiter is a real map too. The other planets are drawings, with their true phase and tilt, except that Saturn's rings never close up and Venus never quite thins to nothing. All of them are far bigger than life so you can tell what they are.

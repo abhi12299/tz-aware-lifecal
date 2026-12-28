@@ -1,5 +1,6 @@
 import type { SkyData } from "@/lib/astronomy/feeds";
 import type { CalendarDate, YearProgress } from "@/lib/calendar/date";
+import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 
@@ -20,6 +21,8 @@ export interface DesignContext extends CalendarDate, YearProgress {
   forecast?: Forecast | null;
   /** The land around the viewer, when it is known. */
   terrain?: Terrain | null;
+  /** What is kept in the viewer's country, when it is known. */
+  festivals?: Festival[] | null;
   /** Adds the animation. Off for the PNG, which can only hold one frame. */
   motion: boolean;
   /**

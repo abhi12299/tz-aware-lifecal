@@ -136,35 +136,31 @@ The land costs time and bytes. On the same 11 scenes and machine, Live sky with 
 
 ## Festivals and occasions in Live sky
 
-On a few days a year the people in the view put something out, and it is seen from the same roof at the same distance as always. Nothing is laid over the picture. Look for it on the second glance: about 18 days a year in India and Singapore, 3 to 11 elsewhere, and nothing on all the others.
+On a few days a year the people in the view put something out, and it is seen from the same roof at the same distance as always. Nothing is laid over the picture. All other days look as they always did.
 
-| Occasion | What is out | When |
+| Festival | What is out | When |
 | --- | --- | --- |
-| Diwali, Tihar, Deepavali | Two or three short rows of clay lamps on roof edges and a balcony, some on each of a few small roofs, a row on a sea wall, under a lone tree or on the sand | After dark. About a third of the rows the evening before, few left after 2 am |
-| Christmas | One tree with 11 to 18 small lights, one in five a muted red. It is a fir, a palm or the big tree that stands there, or a small fir set up in a town | After dark on the eve and the day |
-| Holi | One small bonfire on open ground, or in a gap between the trees of a street, away from the lamps. The day itself has only its name | Dusk to midnight on the evening before, embers until 3. Only when the date is sure |
-| Eid | Bulbs on a strand in shallow curves, between poles over a street, between two roofs or in the big tree | After dark on the eve and the day, and on each day that people may keep |
-| Lunar New Year, Tet | The same strand with five red paper lanterns | After dark, eve and two evenings |
-| Independence Day of India | Three paper kites, 17, 12.5 and 10 across, that lean with one wind. The nearest has a string that fades out | By day, elsewhere each hour |
-| New Year | One gold firework, 17 to 29 in radius, partly behind the land, and one dim echo. Only the name in Japan and China | 23:50 to 1 am |
+| Diwali, Deepavali, Tihar | Short rows of clay lamps on roof edges and a balcony, some on each of a few small roofs, on a sea wall, or on the ground by a big tree. Up to five fireworks | After dark. A third of the lamps and one firework the evening before. Two fireworks after midnight, none after 1 am |
+| Christmas | A fir set up in town with 20 to 34 coloured bulbs, a bright one on top, and strings of bulbs around it. Palms, a big tree or up to three firs of a wood have lights too | After dark on the eve and the day. By day on the 25th the fir has baubles and a paper garland |
+| New Year | Strings of coloured bulbs, and three fireworks, or six from 23:50 to 1 am. By day strings of paper flags and seven balloons | From 21:00 on 31 December to the end of 1 January |
+| Holi | One bonfire with sparks on open ground, or in a gap between the trees of a street. On the day six handfuls of coloured powder in the air | Fire from dusk to midnight on the evening before, embers until 3. Powder by day |
+| Chinese, Lunar and Vietnamese New Year | A string with five red paper lanterns | After dark, eve and two evenings |
+| Independence Day of India | Three paper kites, 17, 12.5 and 10 across, that lean with one wind | By day, elsewhere each hour |
 
-- One idea for each occasion and one occasion at a time. The day itself comes before the evening before another.
-- Everything stands between .55 and .695 of the height, on something real: a ledge, a pole, a tree. A lone tree, a field or a beach will do for lamps and lights. Bare hills, desert, ice and open sea stay dark, and only the name is there. Fireworks need a town in sight.
+- One festival at a time. The day itself comes before the evening before another.
+- Everything stands between .53 and .695 of the height, on something real: a ledge, a pole, a tree. Fireworks need a town in sight, or fields, which have two at most. Bare hills, desert, ice and open sea stay as they are, and only the name is there.
 - It comes last. Names, discs and lines have their places already. A light may stand anywhere before solid land, but between leaves and above roofs it is in the sky. There its heart keeps 12 from names and discs and 3 from stars, lines and the dotted trails, and its glow never reaches a name or a disc. If there is no room it moves, gets smaller, or is left out. The skyline that places planets and names does not count it.
-- Lamps glow wider in haze. In fog the heart of a light fades and its glow stays, but a far town that has gone in the haze has no strand. Rain leaves only the lamps under a balcony. No kites and no fireworks in rain, snow, storm or fog, and no bonfire in rain.
-- Lamps are #FFC36B like windows, so their rows go on dark edges, never over glass. Bulbs are paler, #FFEDD2.
-- No symbols of a faith or a country, no flags or their colours, no greeting. The Moon in the picture is already the real one.
-- The words are the plain name used there, in the row for events, on the day only. It gives way to an eclipse and to a shower at its peak.
+- Lamps glow wider in haze. In fog the heart of a light fades and its glow stays, but a far town that has gone in the haze has no strings. Rain leaves only the lamps under a balcony. No kites, balloons or fireworks in rain, snow, storm or fog, no bonfire in rain, and no powder when anything falls.
+- Lamps are #FFC36B like windows, so their rows go on dark edges, never over glass. Strings have six bulbs in turn: #FFEDD2, #EF6A55, #FFD27A, #86D694, #FFEDD2, #7FB4F0. Flags and garlands are matt paper, mixed toward the air.
+- Powder rises from one spot, opens as it goes up and has loose grains around it. A round soft cloud would read as smoke.
+- No symbols of a faith or a country and no greeting. The words are the plain name, in the row for events, on the day only. It gives way to an eclipse and to a shower at its peak.
 
 ### Dates and places
 
-`lib/occasions/occasions.ts` is one table: name, date rule, custom, places. To add an occasion, add a row.
-
-- Dates come from rules, never from a list of years. Diwali and Holi are lunar days, judged for all of India at the hour the custom looks at. The Chinese year follows the solstice and the new moons, on Beijing or Hanoi time.
-- Months of the Islamic year begin when the crescent is seen at sunset, and the rules only estimate when that will be: from the place itself in South Asia, from Mecca in most Arab countries, and in South East Asia from heights and distances around the agreed 3 and 6.4 degrees.
-- No calculation can say that a crescent was seen. Parts of a country, and people within it, go by Mecca or by their own sighting. So a feast is only named where the rule of the country and that of Mecca are both sure of one date. Otherwise every possible day gets its lights and none gets a name. Almanacs are divided about Diwali and Holi in some years, and those are handled the same way.
-- The timezone names the country, and the coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city. Lists say where a custom is public, so a place on none of them gets nothing.
-- Left out: Easter, Halloween, Republic Day and national fireworks, which cannot be seen from a roof or need a list of their own, and clouds of Holi powder, which read as smoke.
+- Dates, names and countries come from Google's public holiday calendars, one for each country, fetched once a week and kept. There are no dates or lists of countries in the code. If a calendar cannot be reached the last copy is used, and before there is one the day is an ordinary day.
+- The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city.
+- A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Days off in place of a festival do not count.
+- `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
 
 ## Four calendars
 

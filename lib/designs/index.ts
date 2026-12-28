@@ -1,5 +1,6 @@
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { type CalendarDate, yearProgress } from "@/lib/calendar/date";
+import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 import { classic } from "./classic";
@@ -42,6 +43,7 @@ export function renderDesign(
     sky: SkyData;
     forecast?: Forecast | null;
     terrain?: Terrain | null;
+    festivals?: Festival[] | null;
     motion?: boolean;
     uid?: string;
   },

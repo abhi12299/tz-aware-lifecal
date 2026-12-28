@@ -1,7 +1,7 @@
 import { hash } from "../land/canvas";
 import type { House } from "../land/spots";
-import { n } from "../svg";
-import { BULB, type Evening, isClear, isSeen, light } from "./lights";
+import { mix, n } from "../svg";
+import { type Evening, isClear, isSeen, light, stringColor } from "./lights";
 import type { Point } from "./room";
 
 interface Hold {
@@ -12,7 +12,17 @@ interface Hold {
   air: number;
   /** How far down the two poles go, where it hangs over a street. */
   foot?: number;
+  /** Which end has no pole of its own, but the top of a tree. */
+  isPeakRight?: boolean;
 }
+
+/** Coloured bulbs, paper lanterns, or by day small flags of plain paper. */
+export type Strand = "bulbs" | "lanterns" | "flags" | "garland";
+
+const PAPERS: Partial<Record<Strand, string[]>> = {
+  flags: ["#c8483a", "#e3a92f", "#2f8f86", "#e9dcc0", "#b8487e"],
+  garland: ["#c23a32", "#efe6d2", "#2c7a4b"],
+};
 
 const sagOf = ({ size }: Hold, k: number) => 15 * size * k;
 
@@ -27,15 +37,26 @@ const hang = (hold: Hold, count: number, k: number): Point[] =>
     };
   });
 
-/** The bulbs or lanterns of a strand, where they are drawn and how big. */
-function marksOf(hold: Hold, isLanterns: boolean, k: number) {
+/** What hangs on a strand, where it is drawn and how big. */
+function marksOf(hold: Hold, kind: Strand, k: number) {
   const big = 0.55 + 0.45 * Math.min(1, hold.size);
-  const count = isLanterns ? 5 : Math.max(5, Math.round(10 * hold.size));
-  const look = isLanterns
-    ? { wide: 3.9 * big, tall: 3.4 * big, glow: 13 * big }
-    : { wide: 1.4 * big, tall: 1.4 * big, glow: 6.4 * big };
-  const drop = isLanterns ? look.tall + 0.6 : 1;
-  const points = hang(hold, count, k).map(({ x, y }) => ({ x, y: y + drop }));
+  const [count, look, drop] =
+    kind === "lanterns"
+      ? [5, { wide: 3.9 * big, tall: 3.4 * big, glow: 13 * big }, 4 * big]
+      : PAPERS[kind]
+        ? [
+            9 * hold.size,
+            { wide: 4 * big, tall: 4.8 * big, glow: 0 },
+            4.4 * big,
+          ]
+        : [
+            10 * hold.size,
+            { wide: 1.4 * big, tall: 1.4 * big, glow: 6.4 * big },
+            1,
+          ];
+  const points = hang(hold, Math.max(5, Math.round(count)), k).map(
+    ({ x, y }) => ({ x, y: y + drop }),
+  );
   return { points, look };
 }
 
@@ -44,12 +65,15 @@ const middleOf = ({ left, right, top }: House): Point => ({
   y: top,
 });
 
-/** Real things that a strand can hang from, with nothing in front of it. */
-function findHolds(evening: Evening, isLanterns: boolean): Hold[] {
+/**
+ * Real things that a strand can hang from, with nothing in front of it. Over a
+ * street it can also run up to the top of a tree in the middle.
+ */
+function findHolds(evening: Evening, kind: Strand, peak?: Point): Hold[] {
   const { spots, k } = evening;
   const { houses, trees, square, clear } = spots;
   const isOpen = (hold: Hold, own = houses.length) => {
-    const { points, look } = marksOf(hold, isLanterns, k);
+    const { points, look } = marksOf(hold, kind, k);
     const isInView = (p: Point) =>
       p.x > 40 && p.x < 960 && isSeen(houses, own, p);
     return (
@@ -62,15 +86,22 @@ function findHolds(evening: Evening, isLanterns: boolean): Hold[] {
   if (square?.isStreet) {
     // In a big city it goes from pole to pole over the street.
     const y = square.foot - 0.86 * square.tall;
-    const poles = [
-      { x: square.x - 92, y: y + k },
-      { x: square.x, y: y - 3 * k },
-      { x: square.x + 84, y: y + 2 * k },
-    ];
+    const pole = (aside: number, down: number) => ({
+      x: square.x + aside,
+      y: y + down * k,
+    });
+    const middle = peak ?? pole(0, -3);
     const both = { size: 0.88, air: 0.12, foot: square.foot };
     return [
-      { from: poles[0], to: poles[1], ...both },
-      { from: poles[1], to: poles[2], ...both },
+      {
+        from: pole(-92, 1),
+        to: middle,
+        ...both,
+        isPeakRight: peak && true,
+      },
+      { from: middle, to: pole(84, 2), ...both, isPeakRight: peak && false },
+      { from: pole(-180, -1), to: pole(-92, 1), ...both },
+      { from: pole(84, 2), to: pole(170, 0), ...both },
     ].filter((hold) => isOpen(hold));
   }
   // From one roof to another, over whatever is lower in between.
@@ -124,28 +155,46 @@ function findHolds(evening: Evening, isLanterns: boolean): Hold[] {
   return isOpen(hold) ? [hold] : [];
 }
 
-/** A strand in shallow curves: small bulbs, or paper lanterns. */
-export function drawStrand(evening: Evening, isLanterns: boolean): string {
-  // Lanterns are bigger, so one curve of them is enough.
-  return findHolds(evening, isLanterns)
-    .slice(0, isLanterns ? 1 : 2)
-    .map((hold) => drawSpan(evening, hold, isLanterns))
+/** Strands in shallow curves. */
+export function drawStrands(
+  evening: Evening,
+  kind: Strand,
+  { most = 4, peak }: { most?: number; peak?: Point } = {},
+): string {
+  return findHolds(evening, kind, peak)
+    .slice(0, most)
+    .map((hold) => drawSpan(evening, hold, kind))
     .join("");
 }
 
-function drawSpan(evening: Evening, hold: Hold, isLanterns: boolean): string {
-  const { k, strength, seed, uid } = evening;
-  const { from, to, air, foot } = hold;
+function drawSpan(evening: Evening, hold: Hold, kind: Strand): string {
+  const { k, seed, uid, air: haze, near } = evening;
+  const { from, to, air, foot, isPeakRight } = hold;
+  const papers = PAPERS[kind];
+  const strength = papers ? 1 : evening.strength;
+  const wood = papers ? mix(near, "#1a1c22", 0.55) : "#0a0e1c";
+  const pole = ({ x, y }: Point) => `M${n(x)} ${n(y - 2)}V${n(foot ?? y)}`;
   const poles = foot
-    ? `<path d="M${n(from.x)} ${n(from.y - 2)}V${n(foot)}M${n(to.x)} ${n(to.y - 2)}V${n(foot)}" stroke="#0a0e1c" stroke-width="1.5" stroke-opacity="${n(0.8 * strength)}"/>`
+    ? `<path d="${isPeakRight === false ? "" : pole(from)}${isPeakRight ? "" : pole(to)}" stroke="${wood}" stroke-width="1.5" stroke-opacity="${n(0.8 * strength)}"/>`
     : "";
   const low = (from.y + to.y) / 2 + 2 * sagOf(hold, k);
   const wire = `<path d="M${n(from.x)} ${n(from.y)}Q${n((from.x + to.x) / 2)} ${n(low)} ${n(to.x)} ${n(to.y)}" fill="none" stroke="#0c1024" stroke-width=".8" stroke-opacity="${n(0.55 * strength)}"/>`;
-  const { points, look } = marksOf(hold, isLanterns, k);
+  const { points, look } = marksOf(hold, kind, k);
   const marks = points.map((p, i) => {
     const dim = 0.86 + 0.14 * hash(i, 4, seed);
-    if (!isLanterns)
-      return light(evening, p, { ...look, color: BULB, far: air, dim });
+    if (papers) {
+      const { wide, tall } = look;
+      // A light wind lifts them all a little to one side.
+      const tip = p.x + wide * (0.25 + 0.5 * hash(i, 5, seed));
+      return `<path d="M${n(p.x - wide)} ${n(p.y - tall)}H${n(p.x + wide)}L${n(tip)} ${n(p.y + tall)}Z" fill="${mix(papers[i % papers.length], haze, 0.12 + 0.5 * air)}"/>`;
+    }
+    if (kind === "bulbs")
+      return light(evening, p, {
+        ...look,
+        color: stringColor(i),
+        far: air,
+        dim,
+      });
     const at = `cx="${n(p.x)}" cy="${n(p.y)}"`;
     return `<circle ${at} r="${n(look.glow)}" fill="url(#${uid}glow)" fill-opacity="${n(0.65 * strength)}"/><ellipse ${at} rx="${n(look.wide)}" ry="${n(look.tall)}" fill="url(#${uid}paper)" fill-opacity="${n(strength * dim * (1 - 0.3 * air))}"/>`;
   });

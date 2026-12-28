@@ -346,7 +346,7 @@ export const live: Design = {
   draw(context) {
     const { height, scale, year, day, month, dayOfYear } = context;
     const { latitude, longitude, now, timezone, sky, motion, uid } = context;
-    const { forecast, terrain } = context;
+    const { forecast, terrain, festivals } = context;
     const place = { latitude, longitude };
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
 
@@ -465,6 +465,7 @@ export const live: Design = {
     });
     const mist = weather && mistIn(weather, light, darkness);
     const occasion = occasionAt({
+      festivals: festivals ?? [],
       date: { year, month, day },
       now,
       timezone,
@@ -504,7 +505,7 @@ export const live: Design = {
           : null,
       hour: minute / 60,
       day: dayOfYear,
-      hasOccasion: occasion?.isOut ?? false,
+      hasOccasion: occasion !== null,
       motion,
       uid,
     });

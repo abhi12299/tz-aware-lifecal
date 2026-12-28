@@ -6,9 +6,10 @@ import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf } from "./lights";
+import { drawPowder } from "./powder";
 import type { Taken } from "./room";
-import { drawFireworks, drawKites } from "./sky";
-import { drawStrand, paperOf } from "./strand";
+import { drawBalloons, drawFireworks, drawKites } from "./sky";
+import { drawStrands, paperOf } from "./strand";
 import { drawTree } from "./tree";
 
 interface Drawn {
@@ -23,7 +24,7 @@ interface Drawn {
  * It comes last: everything else has its place already, and this keeps clear.
  */
 export function drawOccasion({
-  occasion: { custom, isEve },
+  occasion: { custom, isDay, isEve },
   spots,
   taken,
   height,
@@ -64,20 +65,23 @@ export function drawOccasion({
   };
   const sky = { taken: low, height, k, air, seed, uid };
 
-  if (custom === "kites") {
-    if (sun.altitude < 3 || isFoggy || falling) return null;
-    const kites = drawKites({ ...sky, sunX: sun.x, hour });
-    return kites && { defs: kites.defs, sky: kites.body, land: "" };
-  }
-  if (custom === "fireworks") {
-    const isTown = spots.houses.length > 0;
-    if (sun.altitude > -6 || isFoggy || falling || !isTown) return null;
-    const fireworks = drawFireworks({ ...sky, minute });
-    return fireworks && { defs: fireworks.defs, sky: fireworks.body, land: "" };
-  }
+  const isDry = !isFoggy && !falling;
+  const isTown = spots.houses.length > 0;
+  const day = { ...sky, sunX: sun.x, hour };
+  const parts: { defs: string; sky?: string; land?: string }[] = [];
+  const fly = (drawing: ReturnType<typeof drawKites>) => {
+    if (drawing) parts.push({ defs: drawing.defs, sky: drawing.body });
+  };
+  const fireworks = (count: number) => {
+    // A village beyond the fields has a few as well.
+    const most = isTown ? count : Math.min(2, count);
+    if (sun.altitude > -6 || !isDry || most === 0) return;
+    if (isTown || spots.square)
+      fly(drawFireworks({ ...sky, minute, count: most }));
+  };
 
   const strength = ease(-0.5, -7, sun.altitude);
-  if (strength < 0.03) return null;
+  const isDark = strength >= 0.03;
   const evening: Evening = {
     spots,
     taken: low,
@@ -93,20 +97,49 @@ export function drawOccasion({
     seed,
     uid,
   };
-  const land =
-    custom === "lamps"
-      ? drawLamps(evening)
-      : custom === "tree"
-        ? drawTree(evening)
-        : custom === "bonfire"
-          ? drawBonfire(evening)
-          : drawStrand(evening, custom === "lanterns");
-  if (!land) return null;
-  const defs =
-    custom === "lanterns"
-      ? glowOf(evening, "#ff7a4a") + paperOf(evening)
-      : custom === "bonfire"
-        ? glowOf(evening, "#ff9a4a") + blazeOf(evening)
-        : glowOf(evening);
-  return { defs, sky: "", land };
+  const put = (land: string, defs = glowOf(evening)) => {
+    if (land) parts.push({ defs, land });
+  };
+
+  if (custom === "kites" && sun.altitude >= 3 && isDry) fly(drawKites(day));
+  if (custom === "lamps" && isDark) {
+    put(drawLamps(evening));
+    if (hour >= 12) fireworks(isEve ? 1 : 5);
+    else if (hour < 1 && !isEve) fireworks(2);
+  }
+  if (custom === "lanterns" && isDark)
+    put(
+      drawStrands(evening, "lanterns", { most: 1 }),
+      glowOf(evening, "#ff7a4a") + paperOf(evening),
+    );
+  if (custom === "tree" && (isDark || isDay)) put(drawTree(evening));
+  if (custom === "colors") {
+    if (isEve && isDark)
+      put(drawBonfire(evening), glowOf(evening, "#ff9a4a") + blazeOf(evening));
+    if (isDay && sun.altitude >= 3 && !falling) {
+      const powder = drawPowder({ ...evening, taken });
+      if (powder) parts.push({ defs: powder.defs, land: powder.body });
+    }
+  }
+  if (custom === "party") {
+    if (isDark) {
+      put(drawStrands(evening, "bulbs"));
+      fireworks(partyFireworks(minute));
+    } else {
+      put(drawStrands(evening, "flags"), "");
+      if (sun.altitude >= 3 && isDry) fly(drawBalloons(day));
+    }
+  }
+  if (parts.length === 0) return null;
+  const all = (of: "defs" | "sky" | "land") =>
+    parts.map((part) => part[of] ?? "").join("");
+  return { defs: all("defs"), sky: all("sky"), land: all("land") };
+}
+
+/** Most of them go up at midnight, and some all evening on both days. */
+function partyFireworks(minute: number): number {
+  if (minute >= 23 * 60 + 50) return 6;
+  if (minute < 60) return 6;
+  if (minute < 120) return 2;
+  return minute >= 12 * 60 ? 3 : 0;
 }

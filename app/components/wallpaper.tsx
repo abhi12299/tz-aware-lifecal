@@ -4,6 +4,7 @@ import { useId, useMemo } from "react";
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { momentInTimezone } from "@/lib/calendar/date";
 import { type DesignId, renderDesign } from "@/lib/designs";
+import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
 import type { Viewer } from "./use-device";
@@ -18,6 +19,7 @@ export function Wallpaper({
   sky,
   forecast,
   terrain,
+  festivals,
   width = 640,
   motion = false,
 }: {
@@ -26,6 +28,7 @@ export function Wallpaper({
   sky: SkyData;
   forecast: Forecast | null;
   terrain: Terrain | null;
+  festivals: Festival[] | null;
   /** About how many pixels wide it shows. Its photos are made to that size. */
   width?: number;
   motion?: boolean;
@@ -34,6 +37,7 @@ export function Wallpaper({
   // The others have no weather or land, so they need not be drawn again for it.
   const weather = design === "live" ? forecast : null;
   const land = design === "live" ? terrain : null;
+  const kept = design === "live" ? festivals : null;
   // Dots is laid out in whole pixels, so it needs all of them.
   const across = design === "classic" ? SCREEN.width : width;
   const svg = useMemo(
@@ -48,10 +52,11 @@ export function Wallpaper({
         sky,
         forecast: weather,
         terrain: land,
+        festivals: kept,
         motion,
         uid,
       }),
-    [design, viewer, sky, weather, land, across, motion, uid],
+    [design, viewer, sky, weather, land, kept, across, motion, uid],
   );
 
   return (

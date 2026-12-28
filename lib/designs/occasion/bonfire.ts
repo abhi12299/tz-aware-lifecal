@@ -36,7 +36,7 @@ export function drawBonfire(evening: Evening): string {
   function gapAt(at: number) {
     return Math.min(60, ...spots.lamps.map((lamp) => Math.abs(lamp.x - at)));
   }
-  const size = (tall / 38) * (0.6 + 0.4 * flames);
+  const size = (tall / 38) * (0.9 + 0.75 * flames);
   const y = foot - (isStreet ? 0.02 : 0.1) * tall;
   const shown = strength * embers;
   const parts = [
@@ -66,14 +66,14 @@ export function drawBonfire(evening: Evening): string {
     parts.push(
       `<path d="${outer}" fill="${isStreet ? `url(#${uid}blaze)` : BLAZE}" fill-opacity="${n(0.88 * seen)}"/><path d="${inner}" fill="${isStreet ? `url(#${uid}core)` : CORE}" fill-opacity="${n(0.92 * seen)}"/>`,
     );
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 12; i++) {
       const spark = {
-        x: x + (hash(i, 8, seed) - 0.3) * 16 * size,
-        y: y - (20 + 5.5 * i) * size,
+        x: x + (hash(i, 8, seed) - 0.35) * (13 + 1.6 * i) * size,
+        y: y - (16 + 2.6 * i) * size,
       };
-      const dim = flames * (0.75 - 0.14 * i);
+      const dim = flames * (0.9 - 0.055 * i);
       parts.push(
-        light(evening, spark, { color: "#ffb35a", wide: 0.5, glow: 0, dim }),
+        light(evening, spark, { color: "#ffb35a", wide: 0.6, glow: 2, dim }),
       );
     }
   }

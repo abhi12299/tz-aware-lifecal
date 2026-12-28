@@ -18,6 +18,7 @@ import {
   renderDesign,
 } from "@/lib/designs";
 import { packPicturesWith } from "@/lib/designs/png";
+import { getFestivals } from "@/lib/occasions/festivals-data";
 import { isScene, withScene } from "@/lib/terrain/terrain";
 import { getTerrain } from "@/lib/terrain/terrain-data";
 import { getForecast, isInForecast } from "@/lib/weather/forecast-data";
@@ -115,10 +116,11 @@ export async function GET(request: Request) {
   const now = momentInTimezone(date, minutes, timezone);
   // Only Live sky needs these, and the forecast only reaches so far.
   const isLive = design === "live";
-  const [sky, forecast, found] = await Promise.all([
+  const [sky, forecast, found, festivals] = await Promise.all([
     isLive ? getSkyData(PATIENCE) : NO_SKY,
     isLive && isInForecast(now) ? getForecast(place) : null,
     isLive ? getTerrain(place) : null,
+    isLive ? getFestivals(timezone) : null,
   ]);
   const waited = Date.now() - startedAt;
   const land = searchParams.get("land") ?? "";
@@ -133,6 +135,7 @@ export async function GET(request: Request) {
     sky,
     forecast,
     terrain,
+    festivals,
     motion: animated,
   });
 

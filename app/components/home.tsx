@@ -17,6 +17,7 @@ import { InstallationModal } from "./installation-modal";
 import { Phone } from "./phone";
 import { Sheet } from "./sheet";
 import {
+  useFestivals,
   useForecast,
   usePrefersReducedMotion,
   useTerrain,
@@ -107,6 +108,7 @@ export function Home({ sky }: { sky: SkyData }) {
   const found = useForecast(viewer);
   const forecast = found ?? null;
   const terrain = useTerrain(viewer) ?? null;
+  const festivals = useFestivals(viewer) ?? null;
   const reducedMotion = usePrefersReducedMotion();
 
   // Hold still while a slider moves, then play once it comes to rest.
@@ -191,6 +193,7 @@ export function Home({ sky }: { sky: SkyData }) {
           sky={sky}
           forecast={forecast}
           terrain={terrain}
+          festivals={festivals}
           width={width}
           motion={!reducedMotion && !isScrubbing && !isPlaying}
         />
@@ -262,6 +265,7 @@ export function Home({ sky }: { sky: SkyData }) {
               sky={sky}
               forecast={forecast}
               terrain={terrain}
+              festivals={festivals}
             />
           </div>
 

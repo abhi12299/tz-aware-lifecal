@@ -12,7 +12,7 @@ export interface Evening {
   /** The colour of the air, and how thick it is: 0 clear, 1 fog. */
   air: string;
   haze: number;
-  /** How far the lights are up, from 0 to 1. */
+  /** How far the lights are up, from 0 by day to 1. */
   strength: number;
   /** Colour of the ground at our feet. */
   near: string;
@@ -28,6 +28,9 @@ export interface Evening {
 export const FLAME = "#ffc36b";
 export const BULB = "#ffedd2";
 export const RED = "#ef6a55";
+/** Bulbs of many colours, as they come on one string. */
+const STRING = [BULB, RED, "#ffd27a", "#86d694", BULB, "#7fb4f0"];
+export const stringColor = (i: number) => STRING[i % STRING.length];
 
 export interface Look {
   color?: string;
