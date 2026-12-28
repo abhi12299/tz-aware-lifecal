@@ -42,6 +42,7 @@ import { occasionsAt } from "@/lib/occasions/occasions";
 import { formatTemperature, weatherAt } from "@/lib/weather/forecast";
 import { behindClock } from "./clock";
 import { drawLand } from "./land";
+import { spanOf } from "./land/near";
 import { lightAt, mixLight } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { ease } from "./noise";
@@ -1132,6 +1133,7 @@ export const live: Design = {
             ? { ...moonAt, color: mix("#dfe4f5", light.middle, 1 - moonWash) }
             : { ...sunAt, color: sun.altitude > -4 ? light.sun : light.middle },
         keepClear: taken,
+        near: land.spots?.near && spanOf(land.spots.near),
         now,
         motion,
         uid,

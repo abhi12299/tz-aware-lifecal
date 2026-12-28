@@ -115,6 +115,7 @@ export function drawWeather({
   floor,
   source,
   keepClear,
+  near = null,
   now,
   motion,
   uid,
@@ -132,6 +133,8 @@ export function drawWeather({
   source: { x: number; y: number; color: string };
   /** Names, the Moon and the planets, which rain and snow go round. */
   keepClear: Box[];
+  /** From side to side, what people have put out close to us. */
+  near?: { from: number; to: number } | null;
   now: Date;
   motion: boolean;
   uid: string;
@@ -190,7 +193,8 @@ export function drawWeather({
 
   if (isStorm) {
     // One bolt, from the cloud down to the hills, with thinner forks off it.
-    const forks: string[] = [];
+    let forks: string[] = [];
+    let all: number[] = [];
     const bolt = (x: number, y: number, end: number, step: number): string => {
       let [atX, atY] = [x, y];
       let path = `M${n(x)} ${n(y)}`;
@@ -200,15 +204,38 @@ export function drawWeather({
         atX += (slant + (random() - 0.5) * 0.9) * step;
         atY += step * (0.4 + random() * 0.8);
         path += `L${n(atX)} ${n(atY)}`;
+        all.push(atX);
         if (step > 20 && random() < 0.17)
           forks.push(bolt(atX, atY, atY + 70 + random() * 170, step * 0.6));
       }
       return path;
     };
     // On the other side from the Sun or Moon, to stay clear of it.
-    const x = (source.x > 500 ? 180 : 620) + random() * 200;
+    let x = (source.x > 500 ? 180 : 620) + random() * 200;
     const top = height * 0.34;
-    const path = bolt(x, top, height * 0.64, 27);
+    let path = bolt(x, top, height * 0.64, 27);
+    // It never comes down on what people have put out. If that is on its side,
+    // it strikes in the open part of the picture, as far from the Sun as it can.
+    const strikes = () =>
+      near ? all.filter((at) => at > near.from && at < near.to).length : 0;
+    if (near) {
+      const [low, high] =
+        near.from > 1000 - near.to
+          ? [100, near.from - 90]
+          : [near.to + 90, 900];
+      let best = { x, path, forks, hits: strikes() };
+      for (let i = 0; i < 24 && best.hits > 0; i++) {
+        [forks, all] = [[], []];
+        const places = [random(), random()].map((t) => low + t * (high - low));
+        x = places.sort(
+          (a, b) => Math.abs(b - source.x) - Math.abs(a - source.x),
+        )[0];
+        path = bolt(x, top, height * 0.64, 27);
+        const hits = strikes();
+        if (hits < best.hits) best = { x, path, forks, hits };
+      }
+      ({ x, path, forks } = best);
+    }
     defs.push(
       `<radialGradient id="${uid}flash"><stop offset="0" stop-color="#e6ebff" stop-opacity=".62"/><stop offset=".4" stop-color="#aab8f0" stop-opacity=".22"/><stop offset="1" stop-color="#aab8f0" stop-opacity="0"/></radialGradient>`,
     );
