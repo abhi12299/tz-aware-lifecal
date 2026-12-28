@@ -20,11 +20,11 @@ export interface Table extends Near {
 }
 
 /** How far below our eyes and away from us it is, and half its width, in metres. */
-const DOWN = 0.144;
+const DOWN = 0.1226;
 const AWAY = 1.05;
-const RADIUS = 0.226;
+const RADIUS = 0.196;
 /** Where its middle is, across the picture. */
-const MIDDLE = 881;
+const MIDDLE = 858;
 /** In how many steps we go round it. */
 const STEPS = 48;
 
@@ -62,7 +62,7 @@ export function frontOf(base: Base): Corner[] {
   );
 }
 
-const CLOTH: [number, number, number] = [240, 226, 200];
+const CLOTH: [number, number, number] = [226, 214, 192];
 
 function drawTable(view: View, words: Words | null): Table {
   const { canvas, lamp, horizon, k } = view;
@@ -71,14 +71,14 @@ function drawTable(view: View, words: Words | null): Table {
   const front = frontOf(base);
   const bottom = (horizon / 0.665) * NEAR_SHADE[1] + 4;
   const last = front[front.length - 1];
-  const side = under(CLOTH, lamp, 0.14 + 0.16 * lamp.up, 0.72);
+  const side = under(CLOTH, lamp, 0.14 + 0.16 * lamp.up, 0.7);
   fill(
     canvas,
-    [...front, [last[0], bottom], [front[0][0], bottom]],
+    [...front, [last[0] + 7, bottom], [front[0][0] - 7, bottom]],
     side,
     veil,
   );
-  const top = under(CLOTH, lamp, 0.2 + 0.6 * lamp.up, 1);
+  const top = under(CLOTH, lamp, 0.2 + 0.6 * lamp.up, 0.92);
   fill(canvas, edgeOf(base), top, veil);
   const near = onTable(base, 0, RADIUS);
   const far = onTable(base, 0, -RADIUS);
