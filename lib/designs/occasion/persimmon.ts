@@ -1,5 +1,6 @@
+import { NEAR_SHADE, shadeAt, type Words } from "../land/near";
 import type { Leaf, Persimmon } from "../land/persimmon";
-import { n } from "../svg";
+import { mix, n } from "../svg";
 import type { Evening } from "./lights";
 import type { Point } from "./room";
 import { toneOf } from "./silklight";
@@ -17,10 +18,11 @@ const LEAVES: [share: number, color: string][] = [
 /** The tree behind the wall. After dark the lanterns light it from below. */
 export function drawPersimmon(
   evening: Evening,
-  { boughs, radius: r }: Persimmon,
+  { boughs, radius: r, isBeside }: Persimmon,
   white: number,
+  words: Words | null,
 ): string {
-  const { k, horizon } = evening;
+  const { k, horizon, uid } = evening;
   // All of it is far above the shade, so one height does for its colours.
   const y0 = horizon - 60 * k;
   const paint = toneOf(evening);
@@ -56,19 +58,31 @@ export function drawPersimmon(
         : `<path d="M${at(-0.62, -0.74)}Q${at(-0.2, -1.12)} ${at(0, -0.98)}Q${at(0.2, -1.12)} ${at(0.62, -0.74)}Q${at(0, -0.42)} ${at(-0.62, -0.74)}Z" fill="${cap}"/>`)
     );
   };
+  // A stem beside the wall goes down into the shade, as the wall does.
+  const [first, last] = [horizon - 20 * k, (horizon / 0.665) * NEAR_SHADE[1]];
+  const x0 = boughs[boughs.length - 1].sides[0][0];
+  const stops = Array.from({ length: 9 }, (_, i) => {
+    const y = first + ((last - first) * i) / 8;
+    const share = words ? shadeAt(words, x0, y) : 0;
+    const color = mix(paint("#6b4c3a", y), evening.near, share);
+    return `<stop offset="${i / 8}" stop-color="${color}"/>`;
+  });
+  const deep = isBeside
+    ? `<linearGradient id="${uid}stem" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n(first)}" y2="${n(last)}">${stops.join("")}</linearGradient>`
+    : "";
   const line = (corners: [x: number, y: number][]) =>
     `M${corners.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}`;
   const snow =
     white > 0 ? tone(evening, "#eef3fa", y0, { lit: 0.6, warm: 0.5 }) : "";
-  return boughs
-    .map(({ sides, top, leaves, fruit: fruits }) => {
-      const behind = leaves.filter((_, i) => i % 3 === 0).map(leaf);
-      const before = leaves.filter((_, i) => i % 3 !== 0).map(leaf);
-      const wood = `<path d="${line(sides)}Z" fill="${bark}"/>`;
-      const lies = snow
-        ? `<path d="${line(top)}" fill="none" stroke="${snow}" stroke-width="${n(4.5 * k)}" stroke-linecap="round" stroke-linejoin="round"/>`
-        : "";
-      return [...behind, wood, lies, ...before, ...fruits.map(fruit)].join("");
-    })
-    .join("");
+  const all = boughs.map(({ sides, top, leaves, fruit: fruits }, i) => {
+    const isStem = isBeside && i === boughs.length - 1;
+    const behind = leaves.filter((_, i) => i % 3 === 0).map(leaf);
+    const before = leaves.filter((_, i) => i % 3 !== 0).map(leaf);
+    const wood = `<path d="${line(sides)}Z" fill="${isStem ? `url(#${uid}stem)` : bark}"/>`;
+    const lies = snow
+      ? `<path d="${line(top)}" fill="none" stroke="${snow}" stroke-width="${n(4.5 * k)}" stroke-linecap="round" stroke-linejoin="round"/>`
+      : "";
+    return [...behind, wood, lies, ...before, ...fruits.map(fruit)].join("");
+  });
+  return deep + all.join("");
 }

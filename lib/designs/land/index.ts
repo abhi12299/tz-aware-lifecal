@@ -619,7 +619,13 @@ export function drawLand(options: LandOptions): {
         const land = (top + lowest) / scale;
         return up < land ? [[a, up, b, Math.min(down, land - GAP)]] : [];
       });
-      const room = findRoom(outlines, seen, spots.landmark, isLeft);
+      const room = findRoom(
+        outlines,
+        seen,
+        spots.landmark,
+        isLeft,
+        close.steady?.(sun),
+      );
       stand(room.isFlipped, room.height);
     },
     get land() {

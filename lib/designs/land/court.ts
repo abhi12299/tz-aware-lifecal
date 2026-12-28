@@ -12,7 +12,13 @@ import {
   type Outline,
   type Words,
 } from "./near";
-import { type Crown, edgeOf, growPersimmon, type Persimmon } from "./persimmon";
+import {
+  edgeOf,
+  growPersimmon,
+  type Habit,
+  holdsOf,
+  type Persimmon,
+} from "./persimmon";
 import { type View, veilFor } from "./view";
 
 type Corner = [x: number, y: number];
@@ -23,8 +29,9 @@ type Corner = [x: number, y: number];
  * stands behind the wall, and one branch of it reaches over to our side.
  *
  * The tree goes far up into the sky, so the yard stands where no planet and no
- * name is. If both sides have one, the tree has a lower crown, and at last the
- * whole yard is lower. No leaf is ever left out.
+ * name is. On the evening of a full Moon one end of the wall has the Moon behind
+ * it for hours. Then there is a smaller tree that leans away from it, and the
+ * yard keeps to that side. No leaf is ever left out.
  */
 export interface Court extends Near {
   /** A point so many metres to our right, above our eyes and away from us. */
@@ -38,22 +45,24 @@ export interface Court extends Near {
   white: number;
 }
 
-/** How the yard can stand, the best way first, and how much lower in metres. */
-const STANDS: (Crown & { low: number })[] = [
-  { full: [1, 1, 1], drop: 0, low: 0 },
-  { full: [0.6, 0.6, 0.6], drop: 0, low: 0 },
-  { full: [1, 0.6, 0], drop: 4, low: 0 },
-  { full: [0, 0.6, 1], drop: 4, low: 0 },
-  { full: [1, 0, 0], drop: 24, low: 0 },
-  { full: [0.2, 0.2, 0.2], drop: 8, low: 0 },
-  { full: [0, 0, 0], drop: 24, low: 0 },
-  { full: [0, 0, 0], drop: 40, low: 0 },
-  { full: [0, 0, 0], drop: 40, low: 0.12 },
-  { full: [0, 0, 0], drop: 40, low: 0.24 },
+/**
+ * How the yard can stand, the best way first: with which tree, and how much
+ * lower all of it is, in metres. Each one more is one more jump in an evening.
+ */
+const STANDS: { habit: Habit; low: number }[] = [
+  { habit: "upright", low: 0 },
+  { habit: "leaning", low: 0.12 },
+  { habit: "leaning", low: 0.24 },
 ];
 type Stand = (typeof STANDS)[number];
-/** Where the two lanterns hang, how far off, and the end of their tassels. */
-export const HANG = { across: [744, 820], away: 4.6, end: -68 };
+/** How far off the lanterns hang, and the lowest end of their tassels. */
+export const HANG = { away: 4.6, end: -68 };
+/**
+ * How far up the Sun is, as a part of a step toward it. From the first on the
+ * yard keeps away from its side. Between the others the full Moon comes up or
+ * goes down on the other side, and the tree leans all the time.
+ */
+const SUN = { low: 0.3, set: 0.06, deep: -0.53 };
 
 /** The wall, in metres: its left end, how far it is, and its heights. */
 const WALL = { right: 1.44, away: 6, deep: 0.3 };
@@ -81,10 +90,20 @@ const FROM = { wall: 697, tiles: 677 };
 export const court: NearPlace<Court> = {
   busy: [690, 1000],
   draw: (view, words) => drawCourt(view, words, STANDS[0]),
+  // After sunset there are stars low down on that side, where the lanterns hang.
+  // On the other one the full Moon goes up and leaves that part of the sky free.
+  minds: ({ sun, at }) =>
+    sun.up < SUN.low && at(850) > 500 === sun.right > 0 ? 4 : 0,
+  steady({ up }) {
+    if (up >= SUN.low) return null;
+    return up < SUN.set && up > SUN.deep ? 1 : 0;
+  },
   heights: STANDS.map((stand) => ({
     outline(view, words): Outline {
       const { tree, ridge } = placesFor(view, words, stand);
-      return edgeOf(tree, FROM.tiles, ridge - 10 * view.k);
+      // Its end rises a little above the rest of it.
+      const wallAt = (x: number) => ridge - (x < FROM.wall ? 10 : 6) * view.k;
+      return edgeOf(tree, FROM.tiles, wallAt);
     },
     draw: (view, words) => drawCourt(view, words, stand),
   })),
@@ -99,12 +118,12 @@ function placesFor(
   const { horizon, k } = view;
   const metre = (LENS * k) / HANG.away;
   // Lanterns may not hang into long words, so there is only so much room.
-  const isLong = words !== null && words.right + 14 > HANG.across[0] - 32;
+  const left = Math.min(...holdsOf(stand.habit)) - 32;
+  const isLong = words !== null && words.right + 14 > left;
   const room = isLong
     ? Math.max(0, (words.top - 10 - horizon) / k + HANG.end)
     : Number.POSITIVE_INFINITY;
-  const drop = Math.min(stand.drop, room);
-  const low = Math.min(stand.low, ((room - drop) * k) / metre);
+  const low = Math.min(stand.low, (room * k) / metre);
   // Under long words on a short screen the bench is a little higher.
   const down = downFor(view, words, {
     from: FROM.wall,
@@ -118,7 +137,7 @@ function placesFor(
   ];
   const ridge = at(0, HIGH.ridge, WALL.away + WALL.deep / 2)[1];
   const sunk = { horizon: horizon + low * metre, k, ridge };
-  const tree = growPersimmon(sunk, { ...stand, drop }, HANG.across);
+  const tree = growPersimmon(sunk, stand.habit);
   return { at, down, ridge, tree };
 }
 
