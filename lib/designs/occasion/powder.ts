@@ -31,6 +31,8 @@ interface Burst extends Point {
   color: string;
   /** How thick it is, about 1. */
   thick: number;
+  /** 1 while people throw it, and 0 once the last of it has blown away. */
+  fresh: number;
   salt: number;
 }
 
@@ -46,12 +48,36 @@ const HIGH = 17;
 /** One dot of the powder is so many units wide, for it has no hard edges. */
 const DOT = 2.5;
 
+/** People are out from about eight, and stop so many hours before sunset. */
+const OUT = { from: 6, all: 8, stop: 3.5 };
+
+/**
+ * How much of the party there is, from 0 to 1: a little of it in the early
+ * morning, all of it through the day, and the last is gone as the Sun goes down.
+ * Holi is always near the equinox, when the height of the Sun alone tells how
+ * long it is until sunset, or since sunrise.
+ */
+export function partyAt(
+  altitude: number,
+  latitude: number,
+  hour: number,
+): number {
+  if (altitude <= 0) return 0;
+  const [up, across] = [altitude, latitude].map((v) => (v * Math.PI) / 180);
+  const sine = Math.min(1, Math.sin(up) / Math.cos(across));
+  const left = (Math.asin(sine) * 12) / Math.PI;
+  return hour < 12
+    ? (0.25 + 0.75 * ease(OUT.from, OUT.all, hour)) * ease(0, 0.6, left)
+    : clamp(left / OUT.stop, 0, 1);
+}
+
 /**
  * Powder in the air on the day of Holi. It is thrown up from lanes, fields,
  * sand and roofs, and from the terrace right behind our wall. It opens as it
- * rises, the wind takes it to one side, and one sees through it.
+ * rises, the wind takes it to one side, and one sees through it. With less of a
+ * party there are fewer clouds, and those are smaller and thinner.
  */
-export function drawPowder(evening: Evening): string {
+export function drawPowder(evening: Evening, party: number): string {
   const { spots } = evening;
   if (!spots.isHome) return "";
   const wind = windOf(evening);
@@ -59,7 +85,7 @@ export function drawPowder(evening: Evening): string {
     ...onRoofs(evening),
     ...onGround(evening),
     ...behindWall(evening),
-  ];
+  ].flatMap((burst) => fading(burst, party, evening));
   const puffs = bursts.map((burst) => puffsOf(burst, wind));
   return (
     clipOf(evening) +
@@ -70,8 +96,32 @@ export function drawPowder(evening: Evening): string {
 /** It blows away from the wall next to us, into the picture. */
 const windOf = ({ spots: { near } }: Evening) => (near?.isFlipped ? 1 : -1);
 
-/** Other handfuls go up each hour. */
-const turnOf = ({ hour, seed }: Evening) => seed + 31 * Math.floor(hour);
+/**
+ * Other handfuls go up each hour. Those of the early morning are the first of
+ * eight o'clock, and those of the evening the last of two o'clock.
+ */
+const turnOf = ({ hour, seed }: Evening) =>
+  seed + 31 * clamp(Math.floor(hour), OUT.all, 14);
+
+/** What there is of a burst: they come and go at different times, but slowly. */
+function fading(burst: Burst, party: number, evening: Evening): Burst[] {
+  if (party >= 1) return [burst];
+  const last = 0.4 * hash(burst.salt, 6, turnOf(evening) + 864);
+  const fresh = ease(last, last + 0.6, party);
+  if (fresh < 0.04) return [];
+  // In the morning it has not risen far, and later it hangs there and sinks.
+  const isEarly = evening.hour < 12;
+  const size = isEarly ? 0.4 + 0.6 * fresh : 0.75 + 0.25 * fresh;
+  return [
+    {
+      ...burst,
+      high: burst.high * size,
+      wide: burst.wide * (isEarly ? size : 1),
+      thick: burst.thick * fresh ** 0.8,
+      fresh,
+    },
+  ];
+}
 
 /** From the ground, the nearest last. None behind our wall. */
 function onGround(evening: Evening): Burst[] {
@@ -100,6 +150,7 @@ function onGround(evening: Evening): Burst[] {
         drift: 10 + 9 * a,
         color: ROW[(first + i) % ROW.length],
         thick: 0.6 + 0.45 * d,
+        fresh: 1,
         salt: i,
       };
       if (d < 0.45) return [one];
@@ -150,6 +201,7 @@ function onRoofs(evening: Evening): Burst[] {
       drift: 9,
       color: ROW[(found.length * 2 + Math.floor(6 * pick)) % ROW.length],
       thick: 0.8,
+      fresh: 1,
       salt: 20 + found.length,
     });
   }
@@ -175,6 +227,7 @@ function behindWall(evening: Evening): Burst[] {
     drift: 0.75,
     color: String(color),
     thick: 0.85,
+    fresh: 1,
     salt: 30 + i,
   }));
 }
@@ -231,7 +284,8 @@ function field(
   bursts.forEach((burst, index) => {
     // Bright in the light of the hour, but always a strong colour.
     const lit = paint(evening, burst.color, 0, { lit: 0.62, open: 1.05 });
-    const tone = channels(mix(mix(lit, burst.color, 0.5), air, 0.3 * haze));
+    const pale = 0.3 * haze + 0.3 * (1 - burst.fresh);
+    const tone = channels(mix(mix(lit, burst.color, 0.5), air, pale));
     const size = burst.wide * burst.metre;
     const salt = turn + burst.salt * 3;
     const all = puffs[index];
@@ -348,9 +402,9 @@ function grains(evening: Evening, bursts: Burst[], puffs: Puff[][]): string {
   const keep = keepOut(evening);
   const turn = turnOf(evening);
   return bursts
-    .map(({ metre, color, salt }, index) => {
+    .map(({ metre, color, fresh, salt }, index) => {
       const isNear = metre > 40;
-      const count = isNear ? 90 : 34;
+      const count = Math.round((isNear ? 90 : 34) * fresh);
       const dots = Array.from({ length: count }, (_, i) => {
         const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, turn + salt * 11));
         const puff = puffs[index][Math.floor(a * 22)];
