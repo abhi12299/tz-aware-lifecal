@@ -105,6 +105,8 @@ All of these are decisions of the project and not sourced facts. The text after 
 
 The fire is drawn where the powder is drawn, except in Nepal and Manipur, which `where.ts` lists under `noEve`, because another custom is known there. Where the research only found no source, the fire is drawn all the same. That is a decision of the project: it belongs to Holi, and nothing speaks against it.
 
+When something falls, the wood waits under a yellow sheet on four poles, with a lamp. No source describes such a sheet. It is our own idea, so that the evening is not empty, and the owner accepted it on 29 December 2026.
+
 It is kept, and drawn, in these places:
 
 - Bihar, Chhattisgarh, Gujarat, Madhya Pradesh, Maharashtra, Punjab, Rajasthan, Uttar Pradesh: [The Better India](https://thebetterindia.com/412974/why-india-burns-holika-differently-science-culture).
@@ -114,7 +116,7 @@ It is kept, and drawn, in these places:
 - Guyana: the fire is lit before 9 pm ([Kaieteur News](https://kaieteurnewsonline.com/2024/03/24/phagwa-past-present-post/)).
 - Suriname: the festival begins with the fire ([Key News](https://keynews.sr/suriname-viert-holi-phagwa-feest-van-kleur-muziek-en-saamhorigheid)). The article does not say that this is the evening before.
 
-An earlier draft left out 17 places. In two of them another custom is known. In the other 15 there is only no source. No source says of any of the 17 that no fire is lit there.
+An earlier version left out 17 places. In two of them another custom is known. In the other 15 there is only no source. No source says of any of the 17 that no fire is lit there.
 
 | Place | Which of the two | What was found | Shown now |
 | --- | --- | --- | --- |
