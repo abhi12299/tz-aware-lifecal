@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
+import type { Drawings } from "@/lib/designs/occasion/scene";
 import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
@@ -21,6 +22,7 @@ export function DesignPicker({
   forecast,
   terrain,
   festivals,
+  drawings,
 }: {
   selected: DesignId;
   onSelect: (design: DesignId) => void;
@@ -29,6 +31,7 @@ export function DesignPicker({
   forecast: Forecast | null;
   terrain: Terrain | null;
   festivals: Festival[] | null;
+  drawings: Drawings | undefined;
 }) {
   return (
     <fieldset className="min-w-0">
@@ -62,6 +65,7 @@ export function DesignPicker({
                     forecast={forecast}
                     terrain={terrain}
                     festivals={festivals}
+                    drawings={drawings}
                     width={240}
                   />
                 </span>

@@ -1,4 +1,4 @@
-import type { OccasionNow } from "@/lib/occasions/occasions";
+import type { Custom, OccasionNow } from "@/lib/occasions/occasions";
 import type { Near, NearPlace } from "../land/near";
 import type { Firework } from "./fireworks";
 import type { Lantern } from "./lanterns";
@@ -87,3 +87,6 @@ export interface Festive {
   /** From behind to the front. */
   draw: (scene: Scene) => Layer[];
 }
+
+/** The drawings by custom. */
+export type Drawings = Partial<Record<Custom, Festive>>;

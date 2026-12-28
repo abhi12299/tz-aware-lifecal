@@ -8,6 +8,7 @@ import { countdown } from "./countdown";
 import { horizon } from "./horizon";
 import { live } from "./live";
 import { moon } from "./moon";
+import type { Drawings } from "./occasion/scene";
 import { n, WIDTH } from "./svg";
 import type { Design } from "./types";
 
@@ -44,6 +45,7 @@ export function renderDesign(
     forecast?: Forecast | null;
     terrain?: Terrain | null;
     festivals?: Festival[] | null;
+    drawings?: Drawings;
     motion?: boolean;
     uid?: string;
   },

@@ -25,9 +25,10 @@ const isFireTime = (isEve: boolean, minute: number) =>
 
 /** Holi: a big fire the evening before, and powder in all colours on the day. */
 export const holi: Festive = {
-  // Nobody lights a fire in rain, and in the dark the wood cannot be seen.
+  // Nobody lights a fire in rain, and in the dark the wood cannot be seen. Where
+  // there is no fire at all, nothing is out before the plates are.
   isShown: ({ isEve, minute, isDark, isFalling }) =>
-    !(isFireTime(isEve, minute) && isDark && isFalling),
+    isFireTime(isEve, minute) ? !(isDark && isFalling) : minute >= PLATES_FROM,
   place: ({ isEve }, minute) => (isFireTime(isEve, minute) ? yard : ledge),
   draw(scene) {
     const { evening, altitude, isDark, isDay, isDry, isFalling } = scene;

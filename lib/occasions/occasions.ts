@@ -1,5 +1,9 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
-import { type CalendarDate, minutesInTimezone } from "@/lib/calendar/date";
+import {
+  type CalendarDate,
+  minutesInTimezone,
+  parseCalendarDate,
+} from "@/lib/calendar/date";
 import { fitsClock } from "@/lib/calendar/location";
 import { hasEve, isAtHome, truthAt } from "./where";
 
@@ -89,9 +93,10 @@ const DRAWINGS: {
 }[] = [
   {
     custom: "lamps",
-    names: /^(Diwali|Divali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/,
+    names:
+      /^(Diwali|Divali|Deepavali)(?:\/Deepavali)?(?: \(regional holiday\))?$|^Laxmi Puja \((Tihar)\)$/,
   },
-  { custom: "colors", names: /^(Holi)\b|\((Holi)\)$/ },
+  { custom: "colors", names: /^(Holi)(?: Phagwa)?$|\((Holi)\)$/ },
   { custom: "kites", names: /^(Independence Day)$/, countries: ["IN"] },
   {
     custom: "lanterns",
@@ -186,7 +191,8 @@ export function festivalsFrom(
   region: string | null = null,
 ): Festival[] {
   return holidays.flatMap(({ date, name, isPublic }) => {
-    const plain = name.replace(/[’´]/g, "'");
+    if (!parseCalendarDate(date)) return [];
+    const plain = name.replace(/[’´]/g, "'").replace(/ \(tentative\)$/, "");
     for (const row of DRAWINGS) {
       const { custom, names, called, countries, days, late = 0 } = row;
       if (countries && !countries.includes(country)) continue;

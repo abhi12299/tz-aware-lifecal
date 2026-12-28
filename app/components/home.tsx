@@ -17,6 +17,7 @@ import { InstallationModal } from "./installation-modal";
 import { Phone } from "./phone";
 import { Sheet } from "./sheet";
 import {
+  useDrawings,
   useFestivals,
   useForecast,
   usePrefersReducedMotion,
@@ -152,6 +153,7 @@ export function Home({ sky }: { sky: SkyData }) {
       },
     [viewer, chosenDay, chosenMinutes],
   );
+  const drawings = useDrawings(festivals, shown?.date);
   const isLive = design === "live";
   const isMoved =
     chosenDay !== null || (isLive && chosenMinutes !== null && !isPlaying);
@@ -194,6 +196,7 @@ export function Home({ sky }: { sky: SkyData }) {
           forecast={forecast}
           terrain={terrain}
           festivals={festivals}
+          drawings={drawings}
           width={width}
           motion={!reducedMotion && !isScrubbing && !isPlaying}
         />
@@ -266,6 +269,7 @@ export function Home({ sky }: { sky: SkyData }) {
               forecast={forecast}
               terrain={terrain}
               festivals={festivals}
+              drawings={drawings}
             />
           </div>
 

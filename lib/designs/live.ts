@@ -346,7 +346,7 @@ export const live: Design = {
   draw(context) {
     const { height, scale, year, day, month, dayOfYear } = context;
     const { latitude, longitude, now, timezone, sky, motion, uid } = context;
-    const { forecast, terrain, festivals } = context;
+    const { forecast, terrain, festivals, drawings = {} } = context;
     const place = { latitude, longitude };
     const at = (minutes: number) => new Date(now.getTime() + minutes * MINUTE);
 
@@ -473,7 +473,7 @@ export const live: Design = {
       place,
     });
     const moment = { altitude: sun.altitude, minute, weather };
-    const occasion = pickOccasion(kept, moment);
+    const occasion = pickOccasion(drawings, kept, moment);
     const rows = height < 1950 ? ROWS.short : ROWS.tall;
     const lead = weather
       ? `${weather.name}, ${formatTemperature(weather.celsius, timezone)}`
@@ -512,13 +512,13 @@ export const live: Design = {
       hour: minute / 60,
       day: dayOfYear,
       hasOccasion: occasion !== null,
-      near: occasion && placeOf(occasion, moment),
+      near: occasion && placeOf(drawings, occasion, moment),
       words: weather && {
         right: 500 + textWidth(lead, LEAD) / 2,
         top:
           (weather.news ? rows.leadWithNews : rows.lead) * height - 0.76 * LEAD,
       },
-      isLate: occasion !== null && isLate(occasion),
+      isLate: occasion !== null && isLate(drawings, occasion),
       motion,
       uid,
     });
@@ -1143,6 +1143,7 @@ export const live: Design = {
       occasion &&
       land.spots &&
       drawOccasion({
+        drawings,
         occasion,
         spots: land.spots,
         height,
