@@ -1,6 +1,6 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 import { storedCopy } from "@/lib/stored-copy";
-import { regionAt } from "@/lib/terrain/region";
+import { regionIn } from "@/lib/terrain/region";
 import { type Festival, festivalsFrom, type Holiday } from "./occasions";
 
 const TIMEOUT = 10_000;
@@ -190,9 +190,8 @@ export async function getFestivals(
     extra ? calendarOf(extra.from) : null,
   ]);
   if (!holidays) return null;
-  // Abroad with the clock of home, or right by a border, there is no region.
-  const area = regionAt(place);
-  const region = area?.country === country ? area.region : null;
+  // Abroad with the clock of home there is no region.
+  const region = regionIn(country, place);
   const borrowed = (others ?? []).filter(({ name }) => extra.names.test(name));
   return {
     festivals: festivalsFrom(country, [...holidays, ...borrowed], region),

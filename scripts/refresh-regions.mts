@@ -1,13 +1,17 @@
 /**
  * Saves which country and region every place on Earth is in to
- * lib/terrain/region-map.ts. It is a grid of a tenth of a degree, since places
- * are not known any better than that. Borders are taken as Natural Earth
- * (public domain) draws them: who runs a place today, not who claims it.
+ * lib/terrain/region-map.ts. It is a grid of a tenth of a degree. Borders are
+ * taken as Natural Earth (public domain) draws them: who runs a place today, not
+ * who claims it.
  *
- * A cell on a border can only go to one side. Most people there live in towns,
- * so the biggest town in it decides, and without one the most land does.
+ * A cell on a border goes to one side. Most people there live in towns, so the
+ * biggest town in it decides, and without one the most land does. But a cell is
+ * about 11 km wide, and one half of a city can lie across the border. So the
+ * cells on the border of a region are kept a second time, in 25 parts. Between
+ * the states of India the borders are those of DataMeet (CC BY 2.5 IN), because
+ * Natural Earth is up to 3 km off beside Delhi.
  *
- * Downloads 49 MB and takes about a minute. A new version of the data
+ * Downloads 95 MB and takes about a minute. A new version of the data
  * comes out every few years; its number is below.
  *
  * Run with: pnpm refresh-regions
@@ -18,6 +22,10 @@ import { brotliCompressSync } from "node:zlib";
 
 const SOURCE =
   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson";
+
+/** The states of India from DataMeet, as geoBoundaries hands them out. */
+const INDIA =
+  "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/IND/ADM1/geoBoundaries-IND-ADM1.geojson";
 
 /** Countries whose regions are kept. To add one, add its code here. */
 const WITH_REGIONS = ["CN", "FI", "ID", "IN", "LK", "MY", "PH", "TH"];
@@ -40,6 +48,8 @@ const OWN_CODE: Record<string, string> = {
 /** Codes in the data that ISO has changed since, or never had. */
 const NEW_CODE: Record<string, string> = {
   "IN-CT": "IN-CG",
+  "IN-DD": "IN-DH",
+  "IN-MA": "IN-MZ",
   "IN-OR": "IN-OD",
   "IN-TG": "IN-TS",
   "IN-UT": "IN-UK",
@@ -60,6 +70,8 @@ const ROWS = 1801;
 const COLUMNS = 3600;
 /** Lines on which the land in a cell is measured, from south to north. */
 const LINES = 10;
+/** A cell on the border of a region is kept in so many parts each way. */
+const PARTS = 5;
 
 type Point = [longitude: number, latitude: number];
 interface Feature<Properties> {
@@ -81,14 +93,17 @@ interface Town {
   geometry: { coordinates: Point };
 }
 
+type State = Feature<{ shapeISO: string }>;
+
 async function load<T>(name: string): Promise<T[]> {
-  const response = await fetch(`${SOURCE}/${name}.geojson`);
+  const url = name.startsWith("https:") ? name : `${SOURCE}/${name}.geojson`;
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`${name}: status ${response.status}`);
   const { features } = (await response.json()) as { features: T[] };
   return features;
 }
 
-const shapesOf = ({ geometry }: Province | Country): Point[][][] =>
+const shapesOf = ({ geometry }: Province | Country | State): Point[][][] =>
   geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
 
 function isInside(shape: Point[][], x: number, y: number): boolean {
@@ -102,10 +117,11 @@ function isInside(shape: Point[][], x: number, y: number): boolean {
   return inside;
 }
 
-const [provinces, countries, towns] = await Promise.all([
+const [provinces, countries, towns, states] = await Promise.all([
   load<Province>("ne_10m_admin_1_states_provinces"),
   load<Country>("ne_50m_admin_0_countries"),
   load<Town>("ne_10m_populated_places_simple"),
+  load<State>(INDIA),
 ]);
 
 /** Such as "FR" or "IN-GJ". Empty for land that has no code of its own. */
@@ -224,6 +240,94 @@ for (const [row, found] of crossings.entries()) {
       }
 }
 
+/** The states of India once more, by the borders that are more exact there. */
+const inIndia = states.map((state) => {
+  const code = state.properties.shapeISO;
+  const id = names.indexOf(NEW_CODE[code] ?? code);
+  if (id < 0) throw new Error(`no region ${code}`);
+  return { id, shapes: shapesOf(state) };
+});
+
+/** The cells that lie on the border of a region, in no order. */
+const isRegion = (id: number) => names[id].includes("-");
+const split = new Set<number>();
+for (const [cell, there] of edges) {
+  const sides = new Set(there.map(({ id }) => id));
+  if (sides.size > 1 && [...sides].some(isRegion)) split.add(cell);
+}
+const sidesInIndia = new Map<number, number>();
+for (const { id, shapes } of inIndia)
+  for (const [x, y] of shapes.flat(2)) {
+    const cell = cellOf(x, y);
+    const other = sidesInIndia.get(cell);
+    if (other === undefined) sidesInIndia.set(cell, id);
+    else if (other !== id) split.add(cell);
+  }
+
+/** Who has the middle of each part of those cells. */
+const partsBy = (all: typeof areas) => {
+  const found = new Map<number, Uint16Array>();
+  for (const { id, shapes } of all)
+    for (const rings of shapes) {
+      const lines = new Map<number, number[]>();
+      for (const ring of rings)
+        for (let i = 1; i < ring.length; i++) {
+          const [[x0, y0], [x1, y1]] = [ring[i - 1], ring[i]];
+          const [from, to] = [y0, y1].map((y) => up(y) * PARTS - 0.5);
+          const last = Math.ceil(Math.max(from, to));
+          for (let line = Math.ceil(Math.min(from, to)); line < last; line++) {
+            const x = across(x0 + ((x1 - x0) * (line - from)) / (to - from));
+            const there = lines.get(line);
+            if (there) there.push(x * PARTS - 0.5);
+            else lines.set(line, [x * PARTS - 0.5]);
+          }
+        }
+      for (const [line, ends] of lines) {
+        ends.sort((a, b) => a - b);
+        const row = Math.floor(line / PARTS);
+        for (let i = 0; i < ends.length; i += 2)
+          for (let part = Math.ceil(ends[i]); part < ends[i + 1]; part++) {
+            const cell = cellAt(row, Math.floor(part / PARTS));
+            if (!split.has(cell)) continue;
+            let parts = found.get(cell);
+            if (!parts) {
+              parts = new Uint16Array(PARTS * PARTS);
+              found.set(cell, parts);
+            }
+            parts[(line % PARTS) * PARTS + (part % PARTS)] = id;
+          }
+      }
+    }
+  return found;
+};
+const everywhere = partsBy(areas);
+const states25 = partsBy(inIndia);
+const isIndia = (id: number) => names[id].startsWith("IN");
+
+/** Only cells in which some part is not on the side that the whole cell is. */
+const fine: [cell: number, parts: number[]][] = [];
+for (const cell of [...split].sort((a, b) => a - b)) {
+  const whole = everywhere.get(cell);
+  if (!whole) continue;
+  const state = states25.get(cell);
+  const known = [...whole].map((id, i) => (isIndia(id) && state?.[i]) || id);
+  // The sea and the land without a code go to the nearest part beside them.
+  const parts = known.map((id, i) => {
+    if (id > 1) return id;
+    const away = known.map((other, j) =>
+      other > 1
+        ? Math.hypot(
+            (i % PARTS) - (j % PARTS),
+            Math.floor(i / PARTS) - Math.floor(j / PARTS),
+          )
+        : Number.POSITIVE_INFINITY,
+    );
+    const nearest = away.indexOf(Math.min(...away));
+    return known[nearest];
+  });
+  if (parts.some((id) => id !== grid[cell])) fine.push([cell, parts]);
+}
+
 /** Gives the sea along a coast to the nearest land. */
 const reached = grid.slice();
 const rowsOut = Math.ceil((OFFSHORE / KM_PER_DEGREE) * 10);
@@ -297,6 +401,35 @@ for (let row = 0; row < ROWS; row++) {
   below = current;
 }
 
+/**
+ * The cells in parts: how far each is from the one before, and then who has its
+ * parts, as runs from the south-west corner. The name of a run is its place in
+ * the list of the names that the cell before used, or a new one after that.
+ */
+const cells: number[] = [];
+const orderOf = (id: number) => {
+  const name = names[id];
+  const known = order.findIndex((one) => names[one] === name);
+  return known < 0 ? order.push(id) - 1 : known;
+};
+let before = 0;
+let recent: number[] = [];
+for (const [cell, parts] of fine) {
+  const gap = cell - before;
+  before = cell;
+  cells.push(Math.floor(gap / 16_384), gap % 16_384);
+  for (let i = 0; i < parts.length; ) {
+    let end = i + 1;
+    while (end < parts.length && parts[end] === parts[i]) end++;
+    const id = orderOf(parts[i]);
+    const at = recent.indexOf(id);
+    cells.push(end - i, at < 0 ? recent.length : at);
+    if (at < 0) cells.push(id);
+    recent = [id, ...recent.filter((one) => one !== id)].slice(0, 6);
+    i = end;
+  }
+}
+
 /** Seven bits to a byte, the lowest first. The eighth says that more follow. */
 const bytesOf = (values: number[]) =>
   Buffer.from(
@@ -308,8 +441,9 @@ const pack = (values: number[]) =>
   JSON.stringify(brotliCompressSync(bytesOf(values)).toString("base64"));
 
 const text = `// Generated by scripts/refresh-regions.mts. Do not edit by hand.
-// From Natural Earth (public domain). See region.ts for how to read it. It is
-// too big for the browser, so nothing but region.ts may import its values.
+// From Natural Earth (public domain) and, between the states of India, DataMeet
+// (CC BY 2.5 IN). See region.ts for how to read it. It is too big for the
+// browser, so nothing but region.ts may import its values.
 
 /** Countries, and regions where they are kept, by their ISO 3166 codes. */
 export const NAMES = [
@@ -330,9 +464,13 @@ export const STARTS =
 /** The name of a run that follows none. */
 export const IDS =
   ${pack(ids)};
+
+/** The cells on the borders of regions, in parts. */
+export const CELLS =
+  ${pack(cells)};
 `;
 writeFileSync(new URL("../lib/terrain/region-map.ts", import.meta.url), text);
 const regions = order.filter((id) => names[id].includes("-")).length;
 console.log(
-  `${order.length - 1 - regions} countries, ${regions} regions, ${Math.round(text.length / 1000)} KB`,
+  `${order.length - 1 - regions} countries, ${regions} regions, ${fine.length} cells in parts, ${Math.round(text.length / 1000)} KB`,
 );
