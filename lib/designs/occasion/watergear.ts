@@ -15,8 +15,11 @@ export const SIZE = {
 /** A place on the counter, and how many units a metre has there. */
 export type Spot = Point & { metre: number };
 
-/** A colour of a thing in some light, the more of it the higher `lit` is. */
-export type Tone = (color: string, lit?: number) => string;
+/**
+ * A colour of a thing in some light, the more of it the higher `lit` is. What
+ * takes more or less of the light of the bulbs has a number for that too.
+ */
+export type Tone = (color: string, lit?: number, bulbs?: number) => string;
 
 /** Plastic in the Sun is less strong in colour than the plastic itself. */
 function soft(color: string): string {
@@ -70,8 +73,8 @@ function colorsOf(
     );
     return `url(#${id})`;
   };
-  const tone: Tone = (color, lit) => {
-    const [dark, bright] = [hour(color, lit), inBulbs(color, lit)];
+  const tone: Tone = (color, lit, bulbs = lit) => {
+    const [dark, bright] = [hour(color, lit), inBulbs(color, bulbs)];
     const key = dark + bright;
     const fill =
       known.get(key) ??
@@ -90,9 +93,9 @@ function colorsOf(
   return { tone, shine, defs };
 }
 
-/** The colours of a thing that stands upright. */
-const upright = (evening: Evening, name: string, { x, y }: Spot) =>
-  colorsOf(evening, name, { x, y }, { x: 0, y: -HIGH });
+/** The colours of a thing that stands upright, and how far up the light comes. */
+const upright = (evening: Evening, name: string, { x, y }: Spot, high = HIGH) =>
+  colorsOf(evening, name, { x, y }, { x: 0, y: -high });
 
 /** The dark spot right under a thing, and its colour in the wet tiles. */
 function foot({ x, y }: Spot, half: number, color: string): string {
@@ -116,9 +119,26 @@ function sides(evening: Evening): [bright: number, front: number, dim: number] {
   return [Math.max(a, b), lightOn(evening, 0), 0.6 * Math.min(a, b)];
 }
 
+/**
+ * The outline of a petal in units. It is not turned by a transform, because the
+ * light of the bulbs is given in places of the picture.
+ */
+const PETAL = [
+  [-5.4, 0.8],
+  [-4.6, -3.4],
+  [-0.4, -3.2],
+  [1, -4.2],
+  [2.6, -3.2],
+  [5.4, -2],
+  [5.2, 1],
+  [0, 3.4],
+  [-5.4, 0.8],
+];
+
 /** A silver bowl of water with petals in it, as elders are blessed with. */
 export function bowl(evening: Evening, spot: Spot): string {
-  const { tone, shine, defs } = upright(evening, "silver", spot);
+  // Silver throws the light on to the petals in it.
+  const { tone, shine, defs } = upright(evening, "silver", spot, 1.7 * HIGH);
   const hour = inHour(evening);
   const { seed } = evening;
   const { x, y, metre } = spot;
@@ -144,7 +164,12 @@ export function bowl(evening: Evening, spot: Spot): string {
     const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, seed + 940));
     const { px, py } = heap((((i * 7) % 19) + 0.5) / 9.5 - 1, 1 - i / 19);
     const size = 0.85 + 0.4 * c;
-    return `<path transform="translate(${n(px)} ${n(py)}) rotate(${n((b - 0.5) * 80)}) scale(${n(size)})" d="M-5.4 .8Q-4.6 -3.4 -.4 -3.2Q1 -4.2 2.6 -3.2Q5.4 -2 5.2 1Q0 3.4 -5.4 .8Z" fill="${tone(colors[i % 3], 0.3 + 0.6 * bright * a)}"/>`;
+    const turn = (b - 0.5) * 1.4;
+    const [sin, cos] = [size * Math.sin(turn), size * Math.cos(turn)];
+    const points = PETAL.map(
+      ([u, v]) => `${n(px + u * cos - v * sin)} ${n(py + u * sin + v * cos)}`,
+    );
+    return `<path d="M${points[0]}Q${points.slice(1).join(" ")}Z" fill="${tone(colors[i % 3], 0.3 + 0.6 * bright * a, 0.45 + 0.4 * a)}"/>`;
   });
   // Three blossoms of jasmine lie on them.
   const jasmine = [-0.5, 0.08, 0.6].map((off, i) => {
@@ -153,7 +178,7 @@ export function bowl(evening: Evening, spot: Spot): string {
       const turn = ((j + 0.2 * i) / 5) * 2 * Math.PI;
       return `<ellipse cx="${n(px + 2.7 * Math.cos(turn))}" cy="${n(py - 1 + 1.7 * Math.sin(turn))}" rx="2" ry="1.5"/>`;
     });
-    return `<g fill="${tone("#fffdf4", 0.9 * bright)}">${leaf.join("")}</g><circle cx="${n(px)}" cy="${n(py - 1)}" r="1" fill="${tone("#efc75a", front)}"/>`;
+    return `<g fill="${tone("#fffdf4", 0.9 * bright, 0.8)}">${leaf.join("")}</g><circle cx="${n(px)}" cy="${n(py - 1)}" r="1" fill="${tone("#efc75a", front)}"/>`;
   });
   const drawing =
     foot(spot, 0.52 * half, tone("#c3ced8", front)) +
