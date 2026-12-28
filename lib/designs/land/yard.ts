@@ -19,7 +19,7 @@ import type { View } from "./view";
 /**
  * Open ground below us, with a house on one side, trees on the other and a wall
  * behind. It is about a hundred metres off, so there is room on it for what is
- * as large as a house, such as a bonfire.
+ * as large as a house, such as a bonfire. By the sea it ends in a shore.
  */
 export interface Yard extends Near {
   /** The middle of the open ground, and the units of a metre there. */
@@ -54,6 +54,11 @@ const TALL = { down: DOWN, end: 0.758, lift: 0.018 };
 /** The corner of the house next to us, and its sizes in metres. */
 const HOUSE = { x: 930, down: 140, deep: 9.5 };
 const WALL = { from: 726, down: 113, tall: 1.8 };
+/**
+ * The shore that ends the ground by the sea. It begins at the end of the wall,
+ * and is the farthest to the left at `left`. Its corner is so wide and deep.
+ */
+const SHORE = { left: 676, wide: 116, deep: 46 };
 
 const SNOW: Rgb = [238, 243, 250];
 const EARTH: Rgb = [168, 134, 98];
@@ -64,10 +69,16 @@ const STONE: Rgb = [150, 146, 138];
 const ROOF: Rgb = [142, 78, 62];
 const GLASS: Rgb = [70, 78, 88];
 const BARK: Rgb = [116, 92, 70];
+const FOAM: Rgb = [232, 238, 240];
 
 export const yard: NearPlace<Yard> = {
   busy: [720, 950],
   isLater: true,
+  // By the sea it is at the end of the beach, and not in the open water.
+  minds({ spots: { sea }, at }) {
+    const x = at(MIDDLE);
+    return sea && x > sea.from && x < sea.to ? 12 : 0;
+  },
   draw(bare, words) {
     const { k } = bare;
     const height = bare.horizon / 0.665;
@@ -140,12 +151,42 @@ function treesOf({ scene, trees, isWarm, cover, seed }: Look): Tree[] {
   );
 }
 
+/** The shore: from the wall to the left, and in a bend below the middle. */
+interface Shore {
+  /** Where the wall begins. */
+  wall: number;
+  left: number;
+  /** Where the bend is, across and in units below the horizon. */
+  mid: number;
+  bend: number;
+}
+
+function shoreFor(words: Words | null, end: number): Shore {
+  // Beside long words it is farther to the right.
+  const left = clamp((words?.right ?? 0) + 72, SHORE.left, MIDDLE - 60);
+  return {
+    wall: Math.max(WALL.from, left + 22),
+    left,
+    mid: left + SHORE.wide,
+    // Its waves need some room, or the picture would cut them off.
+    bend: end - 9 - SHORE.deep,
+  };
+}
+
+/** How wide it is there from `mid` to the left, above the bend. */
+const wideAt = ({ wall, left, mid, bend }: Shore, down: number) =>
+  mid -
+  left -
+  (wall - 3 - left) * clamp((bend - down) / (bend - WALL.down), 0, 1) ** 1.7;
+
 /** All that the parts of the place need to know. */
 interface Site {
   view: View;
   veil: Veil;
   trees: Tree[];
   fire: (Fire & Spot) | null;
+  /** Its end by the sea. */
+  shore: Shore | null;
   /** The light that a thing stands in there. */
   lampAt: (spot: Spot) => Lamp;
 }
@@ -165,14 +206,20 @@ function paintYard(
   const rows = Math.round(end * scale) - top;
   const canvas = new Canvas(scale, top, rows, air, 1);
   const burning = fire && { ...fire, ...spotAt(MIDDLE, down) };
+  const shore =
+    view.look.scene === "coast" ? shoreFor(words, (end - horizon) / k) : null;
   const site: Site = {
     view: { ...view, canvas, spots: undefined },
     veil: new Float32Array(rows).fill(0.03 + 0.5 * view.look.haze),
-    trees: treesOf(view.look),
+    trees: treesOf(view.look).filter(
+      ({ x, down }) => !shore || x > shore.mid - wideAt(shore, down) + 12,
+    ),
     fire: burning,
+    shore,
     lampAt: (spot) => (burning ? firelight(lamp, burning, spot) : lamp),
   };
   paintGround(site);
+  if (shore) paintShore(site, shore);
   paintWall(site);
   for (const [i, tree] of site.trees.entries()) paintTree(site, tree, i);
   paintHouse(site);
@@ -198,8 +245,11 @@ function firelight(lamp: Lamp, fire: Fire & Spot, spot: Spot): Lamp {
   };
 }
 
-/** Trodden earth in the middle with grass around it, or sand, or snow. */
-function paintGround({ view, veil, trees, fire }: Site) {
+/**
+ * Trodden earth in the middle with grass around it, or sand, or snow. If it ends
+ * in a shore it goes on as far as that can be.
+ */
+function paintGround({ view, veil, trees, fire, shore }: Site) {
   const { canvas, horizon, k, look, lamp } = view;
   const { scale } = canvas;
   const { sky, direct } = lamp;
@@ -221,12 +271,16 @@ function paintGround({ view, veil, trees, fire }: Site) {
     const down = (canvas.y(y) - horizon) / k;
     const away = (HIGH * LENS) / down;
     const cover = clamp(y + 1 - top, 0, 1);
-    for (let x = Math.floor(LEFT * scale); x < canvas.width; x += 3) {
+    // Farther to the left there is only the sea.
+    const from = shore ? shore.mid - 1.2 * wideAt(shore, down) : LEFT;
+    for (let x = Math.floor(from * scale); x < canvas.width; x += 3) {
       const at = x / scale;
       const across = ((at - 500) * away) / LENS;
       const patch = noise2(across / 4.2 + 40, away / 4.2, 21);
       // Between the trees on the left nobody can see where it ends.
-      const seen = cover * ease(672, 716, at + 36 * (patch - 0.5));
+      const seen = shore
+        ? cover
+        : cover * ease(672, 716, at + 36 * (patch - 0.5));
       if (seen === 0) continue;
       const off = Math.hypot(across - middle.across, away - middle.away);
       const fine = noise2(across * 1.7 + 90, away / 1.5, 22) - 0.5;
@@ -253,6 +307,63 @@ function paintGround({ view, veil, trees, fire }: Site) {
       const by = Math.min(1, 244 / Math.max(red, 1));
       const [r, g, b] = [red * by, tone(1) * by, blue * by];
       for (let i = 0; i < 3; i++) canvas.dot(x + i, y, r, g, b, seen, veil[y]);
+    }
+  }
+}
+
+/**
+ * Cuts the ground off at the sea: wet sand, then a line of foam. The shore goes
+ * from the end of the wall to the left, and in a bend below the open ground.
+ */
+function paintShore({ view, veil, lampAt }: Site, shore: Shore) {
+  const { canvas, horizon, k } = view;
+  const { data, scale, width } = canvas;
+  const { mid, bend } = shore;
+  const first = Math.floor(canvas.row(horizon + WALL.down * k));
+  for (let y = Math.max(0, first); y < canvas.rows; y++) {
+    const down = (canvas.y(y) - horizon) / k;
+    // Units of a metre there, across and away from us.
+    const [across, away] = [down / HIGH, down ** 2 / (HIGH * LENS)];
+    const wide = wideAt(shore, down);
+    const v = Math.max(0, (down - bend) / SHORE.deep);
+    for (let x = Math.floor(LEFT * scale); x < width; x++) {
+      const at = x / scale;
+      const u = Math.max(0, (mid - at) / wide);
+      const i = (y * width + x) * 4;
+      const plain = Math.hypot(u, v);
+      // Nothing changes well inside, and there is nothing far outside.
+      if (plain < 0.6 && v === 0) break;
+      if (plain < 0.6) continue;
+      if (plain > 1.3) {
+        data.fill(0, i, i + 4);
+        continue;
+      }
+      const wave =
+        0.2 * (noise2(at / 58, down / 16, 27) - 0.5) +
+        0.05 * (noise2(at / 13, down / 5, 29) - 0.5);
+      const s = plain + wave;
+      // How much that changes over a unit and over a metre, and so how far it
+      // is to the sea.
+      const [du, dv] = [u / s / wide, v / s / SHORE.deep];
+      const unit = Math.hypot(du, dv);
+      const metre = Math.hypot(du * across, dv * away);
+      const [units, metres] = [(1 - s) / unit, (1 - s) / metre];
+      const cover = clamp(units * scale + 0.5, 0, 1);
+      const wet = cover * (1 - 0.3 * ease(3.2, 0.2, metres));
+      for (let c = 0; c < 3; c++) data[i + c] *= wet;
+      data[i + 3] *= cover;
+      // One line at the sand, and a thin one that is broken, farther out.
+      const gap = (1.2 * metre) / unit;
+      if (units > 1.5 || units < -gap - 3) continue;
+      const broken = noise2(at / 9 + 7, down / 4, 28);
+      const foam =
+        clamp(1.5 - Math.abs(units + 0.8), 0, 1) * (0.2 + 0.9 * broken) +
+        0.5 *
+          clamp(1.2 - Math.abs(units + gap + 1.5), 0, 1) *
+          ease(0.45, 0.6, broken);
+      if (foam < 0.03) continue;
+      const [r, g, b] = under(FOAM, lampAt(spotAt(at, down)), 0.42, 0.62);
+      canvas.dot(x, y, r, g, b, Math.min(1, foam), veil[y]);
     }
   }
 }
@@ -375,7 +486,7 @@ function paintWall(site: Site) {
   const { scene } = site.view.look;
   const isHilly = scene === "hills" || scene === "mountains";
   const face = {
-    a: spotAt(WALL.from, WALL.down),
+    a: spotAt(site.shore?.wall ?? WALL.from, WALL.down),
     b: spotAt(HOUSE.x - 34, WALL.down),
     facing: 1.1,
   };
@@ -504,7 +615,7 @@ function paintOpenings(
 
 /** Only this place, which goes over into the dark where nothing marks its end. */
 function cutOut(
-  { view }: Site,
+  { view, shore }: Site,
   end: number,
   words: Words | null,
   /** How far it goes into the shade that is around it. */
@@ -520,7 +631,7 @@ function cutOut(
   for (let y = 0; y < rows; y++) {
     const at = canvas.y(y);
     const low =
-      (1 - ease(end - 48 * k, end - 1, at)) *
+      (shore ? 1 : 1 - ease(end - 48 * k, end - 1, at)) *
       (1 - shade * ease(horizon + TOP * k, end, at));
     const under = ease(ground, ground + 14 * k, at);
     for (let x = 0; x < wide; x++) {
@@ -530,7 +641,7 @@ function cutOut(
       if (cover < 0.01) continue;
       const across = (x + from) / scale;
       const uneven = 30 * (noise2(across / 22, at / 9, 23) - 0.5);
-      const side = ease(start, start + 74, across + uneven);
+      const side = shore ? 1 : ease(start, start + 74, across + uneven);
       const free = words ? 1 - shadeAt(words, across, at) : 1;
       const seen = cover * low * free * (1 - under + under * side);
       if (seen < 0.02) continue;
