@@ -16,6 +16,7 @@ import { lunar } from "./lunar";
 import { party } from "./party";
 import type { Taken } from "./room";
 import type { Festive, Scene, When } from "./scene";
+import { songkran } from "./songkran";
 
 /** One drawing for each custom. Those without one only show their name. */
 const FESTIVE: Partial<Record<Custom, Festive>> = {
@@ -28,6 +29,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   lamps: diwali,
   lanterns: lunar,
   colors: holi,
+  water: songkran,
   pumpkin: halloween,
 };
 
