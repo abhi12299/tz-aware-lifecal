@@ -51,6 +51,10 @@ const INSIDE: Skin[] = Array.from({ length: 9 }, (_, i) => ({
 }));
 const DOOR = { half: 0.72, tall: 1.86, frame: 0.17 };
 
+/** The same as Math.hypot, which takes many times as long. */
+const length = (a: number, b: number, c = 0) =>
+  Math.sqrt(a * a + b * b + c * c);
+
 /** Half its width at a height. The roof is bent at the wall and then flat. */
 export function radiusAt({ radius, wall, tall, ring }: Yurt, up: number) {
   if (up <= wall) return radius * (1 + 0.018 * Math.sin((Math.PI * up) / wall));
@@ -70,7 +74,7 @@ function isHorn(x: number, y: number): boolean {
   if (side < 0.09 && y > 0.1 && y < 0.72) return true;
   if (side / 0.3 + Math.abs(y - 0.16) / 0.16 < 1) return true;
   const [dx, dy] = [side - 0.42, y - 0.6];
-  const off = Math.hypot(dx, dy);
+  const off = length(dx, dy);
   // The horn turns down and in, and is open below on the inner side.
   if (Math.abs(off - 0.3) < 0.095) return !(dx < 0.02 && dy < -0.06);
   return off < 0.1;
@@ -94,8 +98,7 @@ function doorAt(x: number, up: number, isOpen: boolean): Skin | null {
   if (side > half + frame || up > tall + frame) return null;
   if (side > half || up > tall)
     return side > half + 0.06 && side < half + 0.11 ? GOLD : FRAME;
-  if (isOpen)
-    return INSIDE[Math.min(8, Math.floor(6 * Math.hypot(x, up - 1.15)))];
+  if (isOpen) return INSIDE[Math.min(8, Math.floor(6 * length(x, up - 1.15)))];
   if (side < 0.035) return GAP;
   return isCarved(side - half / 2, up) ? GOLD : WOOD;
 }
@@ -190,9 +193,9 @@ export function drawYurt(
   /** The light on the place that the last look met. */
   const light = [0, 0, 0];
   const shine = () => {
-    const round = Math.hypot(u, toUs) || 1;
+    const round = length(u, toUs) || 1;
     const slope = (radiusOf(up + 0.05) - radiusOf(up - 0.05)) / 0.1;
-    const long = Math.hypot(1, slope);
+    const long = length(1, slope);
     const [aside, front] = [u / round / long, toUs / round / long];
     const rise = Math.max(0, -slope / long);
     // Under the edge of the roof there is a little shade, and at the foot.
@@ -217,7 +220,7 @@ export function drawYurt(
       const dx = bulb.right - u;
       const dy = bulb.toUs - toUs;
       const dz = bulb.up - up;
-      const off = Math.hypot(dx, dy, dz) || 1;
+      const off = length(dx, dy, dz) || 1;
       const meets = (dx * aside + dy * front + dz * rise) / off;
       const share =
         (strength * (0.18 + 0.82 * Math.max(0, meets))) /
@@ -282,11 +285,8 @@ export function shadeOf(
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) return 1;
     let off = Number.POSITIVE_INFINITY;
     for (const { up, radius } of heights)
-      off = Math.min(
-        off,
-        Math.hypot(dx - aside * up, dz - front * up) - radius,
-      );
-    const near = Math.hypot(dx, dz) - yurt.radius;
+      off = Math.min(off, length(dx - aside * up, dz - front * up) - radius);
+    const near = length(dx, dz) - yurt.radius;
     return (1 - dark * ease(0.4, -0.4, off)) * (1 - 0.4 * ease(1.1, 0, near));
   };
 }

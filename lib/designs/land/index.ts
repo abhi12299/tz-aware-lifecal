@@ -9,6 +9,7 @@ import {
 } from "../landmark";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
+import { shadeOn } from "../occasion/shade";
 import { pngLink } from "../png";
 import { clamp, mix, n, WIDTH } from "../svg";
 import type { Box } from "../weather";
@@ -23,6 +24,7 @@ import {
   isNearLeft,
   NEAR_SHADE,
   type NearPlace,
+  type SeenIn,
   shadeAt,
   type Words,
 } from "./near";
@@ -256,6 +258,8 @@ export function drawLand(options: LandOptions): {
   };
 
   const landmark = landmarkIn(terrain, day);
+  /** Where the trees next to us stand, in units below the horizon. */
+  let feet: ((x: number) => number) | null = null;
   const side = (x: number) => (isMirrored ? 1000 - x : x);
   let stands: [from: number, to: number] | null = null;
   const place = (stand: Stand) => {
@@ -355,8 +359,9 @@ export function drawLand(options: LandOptions): {
       });
       drawLamps(view, 9, () => 32, seed + 90);
     }
+    feet = nearEdge(isMirrored);
     drawWood(view, veilFor(view, 0.05, 130), {
-      foot: nearEdge(isMirrored),
+      foot: feet,
       size: 27,
       count: 44,
       seed: seed + 80,
@@ -503,8 +508,9 @@ export function drawLand(options: LandOptions): {
     if (isWild) {
       const kind = look.trees;
       const edge = nearEdge(isMirrored);
+      feet = (x) => edge(x) + 14;
       drawWood(view, veilFor(view, 0.05, 130), {
-        foot: (x) => edge(x) + 14,
+        foot: feet,
         size: kind === "fir" ? 32 : 26,
         count: kind === "fir" ? 120 : 44,
         gap: (x) => (kind === "fir" && Math.abs(x - 500) < 230 ? 0.35 : 0),
@@ -557,10 +563,21 @@ export function drawLand(options: LandOptions): {
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
     const hasSea = spots.sea !== null;
-    const own = { ...view, canvas: layer, lamp, spots: undefined, hasSea };
+    const edge = feet;
+    const woodAt = edge && ((x: number) => edge(isFlipped ? 1000 - x : x));
+    const own = {
+      ...view,
+      canvas: layer,
+      lamp,
+      spots: undefined,
+      hasSea,
+      woodAt: woodAt ?? undefined,
+    };
     const { draw } = close.heights?.[which] ?? close;
     const drawn = draw(own, options.words);
     spots.near = { place: close, near: drawn, isFlipped };
+    if (close.seen)
+      liftOut(canvas, view, near, close.seen(own, options.words), isFlipped);
     if (close.isLater) return;
     if (options.words && !close.isBehindWords)
       sinkBeside(layer, options.words, near);
@@ -616,6 +633,63 @@ export function drawLand(options: LandOptions): {
     landmark: isNear ? stands : null,
   };
 }
+
+/**
+ * Lets the shade begin lower on the side of a place that is a part of the land.
+ * The land has gone into its own shade here already, and that of the words comes
+ * over it later, so it gets back as much contrast as both of them take.
+ */
+function liftOut(
+  canvas: Canvas,
+  { horizon }: View,
+  shade: Rgb,
+  seen: SeenIn,
+  isFlipped: boolean,
+) {
+  const { data, width, rows, scale } = canvas;
+  const height = horizon / 0.665;
+  const top = Math.max(0, Math.floor(canvas.row(SHADE[0] * height)));
+  // The other side stays as it is.
+  const from = isFlipped ? 0 : Math.floor(0.3 * width);
+  const to = isFlipped ? Math.floor(0.7 * width) : width;
+  // It changes slowly, so a few dots of two rows share it: four on a large screen.
+  const step = Math.max(1, Math.round(3.3 * scale));
+  for (let row = top; row < rows; row += 2) {
+    const y = canvas.y(row + 0.5);
+    const sunk = ease(SHADE[0] * height, SHADE[1] * height, y);
+    const plain = (1 - sunk) * (1 - shadeOn({ horizon }, y));
+    const shareAt = seen(y, plain);
+    const end = Math.min(rows, row + 2);
+    for (let column = from; column < to; column += step) {
+      const x = (column + step / 2) / scale;
+      const share = shareAt(isFlipped ? 1000 - x : x);
+      const most = Math.min(MOST, share / Math.max(plain, 0.001));
+      if (Math.abs(most - 1) < 0.01) continue;
+      const last = Math.min(to, column + step);
+      for (let one = row; one < end; one++)
+        for (let i = column; i < last; i++)
+          stretch(data, (one * width + i) * 4, shade, most);
+    }
+  }
+}
+
+/** Gives a dot so many times its contrast to the shade. */
+function stretch(data: Float32Array, at: number, shade: Rgb, most: number) {
+  const cover = data[at + 3];
+  const [r, g, b] = [shade[0] * cover, shade[1] * cover, shade[2] * cover];
+  const [dr, dg, db] = [data[at] - r, data[at + 1] - g, data[at + 2] - b];
+  // No part of a colour may come to its end before the others, or pale sand
+  // would turn green.
+  let more = most;
+  if (r + dr * more > 255 * cover) more = (255 * cover - r) / dr;
+  if (g + dg * more > 255 * cover) more = (255 * cover - g) / dg;
+  if (b + db * more > 255 * cover) more = (255 * cover - b) / db;
+  data[at] = r + dr * more;
+  data[at + 1] = g + dg * more;
+  data[at + 2] = b + db * more;
+}
+/** Deeper in the shade there is nothing left to bring back. */
+const MOST = 14;
 
 /** Lets the walls of a near place go into the shade beside long words. */
 function sinkBeside(canvas: Canvas, words: Words, shade: Rgb) {

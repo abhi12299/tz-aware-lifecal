@@ -24,7 +24,7 @@ export const FAINT = 0.16;
 export const AGAIN = 1 - LEFT;
 
 /** How dark the shade is at a height, from 0 to 1. */
-export const shadeOn = ({ horizon }: Evening, y: number) =>
+export const shadeOn = ({ horizon }: Pick<Evening, "horizon">, y: number) =>
   valueAt(SHADE, (y * 0.665) / horizon);
 
 /** A colour with a part of the shade over it. */
