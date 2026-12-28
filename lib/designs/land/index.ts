@@ -237,7 +237,7 @@ export function drawLand(options: LandOptions): {
         foot,
         tall: 54,
         away: scene === "mountains" ? 0.24 : 0.36,
-        isBare: isFrozen || !isWooded(look.cover),
+        isBare: isFrozen,
       });
       if (isWild) {
         const veil = veilFor(view, 0.3, foot + 16);

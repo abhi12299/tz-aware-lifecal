@@ -71,7 +71,7 @@ Retain the altitude-based morning and evening interpolation. Use these anchors i
 
 ## Landscapes in Live sky
 
-The place decides the land: coast, plains, hills, mountains or desert, with a town near a big city, palms or broad trees where it is warm all year, snow on high peaks, and ice where it never thaws. Every place on Earth gets one of them. If the lookup fails, the land is the ordinary hills in this same style, so a failure never looks like one.
+Measurements decide the land, never the name of a place. Heights give its shape: coast, plains, hills, mountains or desert. Rain and warmth give what grows on it: bare ground, dry grass, savanna, fields, forest or tundra, and ice where it never thaws. Any shape can meet any climate. A town stands near a big city, palms where it is warm all year, snow on high peaks. If the lookup fails, the land is the ordinary hills in this same style, so a failure never looks like one.
 
 ### One picture, one light
 
@@ -95,8 +95,8 @@ Compose every scene as seen from just above the trees near us: one dark, broken 
 
 | Land | Shapes | What catches the light |
 | --- | --- | --- |
-| Delhi | Two blocks of flats 128 and 112 high at x 244–420, a lower group at 688–828, a low town seen between the piers of the Metro, the far city gathering near 550 | End walls, and the glass of a few rooms at sunset |
-| Other flat cities | The same view without the Metro: flats, offices, or old houses with a spire and a dome, by part of the world | End walls |
+| Cities on flat land | Two high blocks at x 244–420, a lower group at 688–828, the far city gathering near 550. Flats, offices, or old houses with a spire and a dome, by part of the world | End walls, and the glass of a few rooms at sunset |
+| The largest of them | The same, with a low town seen between the piers of a raised railway | End walls, and the train |
 | Plains | A level horizon, strips of crops that open like a fan, one spreading tree 65 high at x 305, a dark hedge coming in from the other side | A band of pale stubble |
 | Hills | A wooded shoulder 102 high at x 235, a nearer spur falling the other way, a pale hill in the gap | A meadow on the shoulder |
 | Mountains | One uneven massif, a low pass, a farther range through it, firs close to us | Snow, and the edges of the ridges |
@@ -104,11 +104,26 @@ Compose every scene as seen from just above the trees near us: one dark, broken 
 | Coast | A ruler-level sea, a headland 49 high on one side, a beach that hooks in from the other with rocks or two palms | A broken path below the Sun or Moon, which stops at land |
 | Ice | Long low drifts and a few far peaks, no trees | The tops of the drifts |
 
+### What grows there
+
+The colours are in `lib/designs/land/growth.ts`. Woods and fields share one set, the others have their own.
+
+| Cover | Ground | Trees |
+| --- | --- | --- |
+| Bare | Warm rock and dust, cut by gullies. Level and dry is sand | None. Palms by the sea only near a town |
+| Dry grass | Straw, a little green in the folds | A few in the open where winters are mild, none on mountains |
+| Savanna | Gold and olive | Single broad trees and small clumps |
+| Fields | Crops, meadows and woods | Woods that also frame the view |
+| Forest | On flat land tree tops to the horizon and one river that winds toward us | Broad, or firs where winters freeze |
+| Tundra | Moss green and brown. On flat land ponds that give back the sky | None |
+
+Only woods and fields put dark trees along the near edge. On open land nothing stands close to us, because nothing would.
+
 ### People
 
 - A town in hills, mountains, desert or by the sea is a small ribbon, lower than the land around it. Towers never stand above peaks. In the desert it lies in the gap beside the dune. By the sea a wall along the water carries every house.
 - Lit windows follow the hour: about 4 in 10 at half past seven in the evening, 1 in 20 at three in the morning. A dark wet or foggy day has a few.
-- The train belongs to Delhi. It has four cars, stands clear of the flats, is not there every hour, and stops for the night. It is a drawing, not a timetable.
+- The railway belongs to cities that reach 24 km out or more, except old ones. The train has four cars, stands clear of the flats, is not there every hour, and stops for the night. It is a drawing, not a timetable.
 - No famous buildings. They compete with the Sun, promise a view that may be wrong, and make ordinary places second best.
 
 - A single tree needs a dark footprint and roots, or it floats. Its shadow fades with the air, as the tree does.

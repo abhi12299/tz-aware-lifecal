@@ -882,8 +882,9 @@ export const live: Design = {
       const lowness = clamp((14 - moon.altitude) / 14, 0, 1) * 0.55;
       const lit = mix(
         mix("#fbf5e6", "#ffab66", lowness),
-        light.middle,
-        (1 - darkness) * 0.22,
+        // Fog is as pale as the Moon by day, so there the Moon is the darker.
+        weather?.isFoggy ? "#66768f" : light.middle,
+        (1 - darkness) * (weather?.isFoggy ? 0.8 : 0.22),
       );
       const toSun = bearing(moon, sun);
       const toShadow = shadowBearing(place, now) * RAD;
@@ -1032,10 +1033,12 @@ export const live: Design = {
     const moonLayer = drawMoon();
     const milkLayer = starlight > 0.3 ? milkyWay() : "";
 
-    // A pale Moon would be lost against bright cloud without some shade.
-    const shade = isMoonDrawn
-      ? 0.3 * ease(0.25, 0.8, cover) * (1 - darkness)
-      : 0;
+    // A pale Moon would be lost against bright cloud without some shade. On
+    // smooth fog that would show as a stain.
+    const shade =
+      isMoonDrawn && !weather?.isFoggy
+        ? 0.3 * ease(0.25, 0.8, cover) * (1 - darkness)
+        : 0;
     // White letters need the same help at the top.
     const wash = 0.24 * ease(0.2, 0.8, cover) * (1 - darkness);
     if (shade > 0.02)

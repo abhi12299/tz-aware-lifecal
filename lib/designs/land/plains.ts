@@ -4,6 +4,7 @@ import { hash, noise2, type Rgb } from "./canvas";
 import { curve } from "./country";
 import { growthOf, isWooded } from "./growth";
 import { blend } from "./light";
+import { nearEdge } from "./town";
 import { drawOak, drawWood } from "./trees";
 import { type View, veilFor } from "./view";
 
@@ -129,25 +130,79 @@ function drawFields(view: View) {
   }
 }
 
-/** Forest without an end, seen across the tops of its trees. */
+/**
+ * A river that winds toward us out of the forest. It gives back the low sky,
+ * and the trees on its banks darken it along the edges.
+ */
+function drawRiver(view: View) {
+  const { canvas, look, horizon, k, lamp } = view;
+  const { seed, isMirrored } = look;
+  const { width, scale, rows } = canvas;
+  const veil = veilFor(view, 0.3, 40);
+  const swing = 2 * Math.PI * hash(seed, 6, 50);
+  const [near, far] = [64, 5];
+  const first = Math.max(0, Math.ceil(canvas.row(horizon + far * k)));
+  for (let y = first; y < rows; y++) {
+    const down = (canvas.y(y) - horizon) / k;
+    if (down > near) break;
+    // Bends look shorter and closer together the farther off they are.
+    const bend = Math.sin(Math.log(down) * 3.4 + swing);
+    const middle = (isMirrored ? 420 : 580) + (30 + down * 3.1) * bend;
+    const half = 3 + 0.052 * down ** 1.75 + 6 * ease(far, 14, down);
+    const from = Math.max(0, Math.floor((middle - half) * scale));
+    const to = Math.min(width, Math.ceil((middle + half) * scale));
+    for (let px = from; px < to; px++) {
+      const x = px / scale;
+      const bank = half - Math.abs(x - middle);
+      const cover = clamp(bank * scale, 0, 1) * ease(far, far + 3, down);
+      const wave = noise2(x / (9 + down), down * 0.9, seed + 51) - 0.5;
+      const shade = 0.62 * (1 - ease(0, 5 + half * 0.35, bank)) - wave * 0.12;
+      canvas.dot(
+        px,
+        y,
+        (POND[0] * (1 - shade) + 34 * shade) *
+          (lamp.sky[0] + lamp.direct[0] * 0.3),
+        (POND[1] * (1 - shade) + 52 * shade) *
+          (lamp.sky[1] + lamp.direct[1] * 0.3),
+        (POND[2] * (1 - shade) + 40 * shade) *
+          (lamp.sky[2] + lamp.direct[2] * 0.3),
+        cover,
+        veil[y] * 0.7,
+      );
+    }
+  }
+}
+
+/** Forest without an end, seen across the tops of its trees, and its river. */
 function drawCanopy(view: View) {
-  const { seed, trees } = view.look;
+  const { seed, trees, isMirrored } = view.look;
   const isFir = trees === "fir";
-  const rows = 7;
-  for (let i = 0; i < rows; i++) {
-    const near = i / (rows - 1);
-    const foot = 3 + 66 * near ** 1.7;
-    const size = 7 + 21 * near;
-    drawWood(view, veilFor(view, 0.8 - 0.72 * near ** 0.7, foot + 14), {
+  const wood = (foot: number, size: number, away: number, count: number) =>
+    drawWood(view, veilFor(view, away, foot + 16), {
       // The land beneath rolls a little, and the tree tops follow it.
-      foot: (x) => foot + size * 0.5 * Math.sin(x / (60 + 50 * near) + i * 2.1),
-      size: isFir ? size * 1.15 : size,
-      count: Math.round((isFir ? 210 : 150) - 100 * near),
-      seed: seed + 10 * i,
+      foot: (x) => foot + size * 0.5 * Math.sin(x / (50 + 4 * size) + foot),
+      size: isFir ? size * 1.1 : size,
+      count: isFir ? Math.round(count * 1.4) : count,
+      seed: seed + foot,
       kind: trees,
       isDense: true,
     });
-  }
+  wood(1, 3.4, 0.95, 300);
+  wood(4, 4.4, 0.8, 260);
+  wood(9, 6, 0.62, 210);
+  wood(16, 8.5, 0.46, 160);
+  wood(27, 12, 0.32, 120);
+  wood(43, 16, 0.2, 90);
+  drawRiver(view);
+  const edge = nearEdge(isMirrored);
+  drawWood(view, veilFor(view, 0.05, 130), {
+    foot: (x) => edge(x) + 12,
+    size: isFir ? 32 : 27,
+    count: isFir ? 120 : 48,
+    seed: seed + 80,
+    kind: trees,
+    isDense: true,
+  });
 }
 
 /** Grass to the horizon, with as many trees as the rain allows. */

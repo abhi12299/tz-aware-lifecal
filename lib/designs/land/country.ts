@@ -162,7 +162,8 @@ export function mountains(look: Look): Ground {
     zoom: 640,
     wide,
     trees:
-      growth.trees > 0
+      // Dry mountains are bare: what rain there is runs off.
+      growth.trees > 0.2
         ? {
             kind: look.trees,
             size: 0.075,
@@ -339,7 +340,11 @@ export function hills(look: Look): Ground {
       paint(into, growth.tint, fine * 0.4);
       if (isOpen) paint(into, growth.rock, ease(0.45, 1.1, slope) * 0.7);
       const trees = wood(x, z);
-      paint(into, isWarm ? [54, 90, 46] : [56, 80, 52], trees * 0.95);
+      paint(
+        into,
+        isWarm ? [54, 90, 46] : [56, 80, 52],
+        trees * (isOpen ? 0.4 : 0.95),
+      );
       const snow = white * (0.94 - 0.2 * trees) * ease(1.6, 0.3, slope);
       paint(into, SNOW, snow);
     },
