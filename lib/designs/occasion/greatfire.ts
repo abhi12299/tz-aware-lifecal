@@ -16,8 +16,7 @@ export interface Hearth {
   isAfloat: boolean;
 }
 
-/** Sizes in metres. The wood is piled up like a tent, higher than a house. */
-const PILE = { wide: 5.4, tall: 6.6, log: 0.26 };
+/** How high the flames go, in metres. The wood under them is 6 to 7 high. */
 const FLAMES = 17;
 
 /** Each tongue in metres: where it begins, its height and half its width. */
@@ -150,7 +149,8 @@ export function drawGreatFire(
   const { x, foot, metre: m, isAfloat } = hearth;
   const ground = isAfloat ? rock(evening, hearth) : trodden(hearth);
   if (isBurnt) return ground + ashes(evening, hearth, embers);
-  if (flames < 0.05) return ground + pile(evening, hearth, 0);
+  if (flames < 0.05)
+    return ground + pile(evening, hearth, 0) + pile(evening, hearth, 0, true);
 
   const share = 0.3 + 0.7 * flames;
   const rows = rowsOf(seed % 97, share);
@@ -220,14 +220,82 @@ function mirror(
   );
 }
 
-/** A flat rock in the water, bright on top and dark where it is wet. */
+/** Small stones beside the rock: across, down and half as wide, in metres. */
+const STONES = [
+  [-11, 1.9, 0.8],
+  [8.2, 2.5, 0.7],
+  [12, 1.6, 1.5],
+  [14, 1.2, 0.7],
+];
+/** Where the water breaks around them, and how long each line is. */
+const RIPPLES = [
+  [-12.9, 1.9, 3],
+  [-9.6, 2.8, 4.4],
+  [-3.6, 2.7, 2.6],
+  [1.4, 3, 3.4],
+  [5.6, 2.6, 2.2],
+  [10.4, 2.1, 5],
+];
+
+/** A broken rock in the water: a pale top, a dark side, and a few stones. */
 function rock(evening: Evening, { x, foot, metre: m }: Hearth): string {
   const { horizon } = evening;
   const tone = (color: string, lit: number, open: number) =>
     paint(evening, color, horizon, { lit, open });
-  const at = (dx: number, dy: number) => `${n(x + dx * m)} ${n(foot + dy * m)}`;
-  const line = `M${at(-6.1, 1.1)}Q${at(-5.6, 0.2)} ${at(-4, 0.05)}Q${at(-2, -0.32)} ${at(0.4, -0.2)}T${at(4.2, 0)}Q${at(5.8, 0.25)} ${at(6.3, 1.1)}`;
-  return `<ellipse cx="${n(x)}" cy="${n(foot + 1.25 * m)}" rx="${n(7 * m)}" ry="${n(0.55 * m)}" fill="#0b1626" fill-opacity=".4"/><path d="${line}Q${at(0, 1.9)} ${at(-6.1, 1.1)}Z" fill="${tone("#6f675f", 0.12, 0.55)}"/><path d="M${at(-5.2, 0.5)}Q${at(-4.6, 0.1)} ${at(-3.6, 0)}Q${at(-1.6, -0.3)} ${at(0.6, -0.18)}T${at(4.2, 0.04)}Q${at(5.2, 0.2)} ${at(5.4, 0.55)}Q${at(1.4, 0.75)} ${at(-5.2, 0.5)}Z" fill="${tone("#9c9288", 0.4, 0.85)}"/>`;
+  const at = ([across, down]: readonly number[]) =>
+    `${n(x + across * m)} ${n(foot + down * m)}`;
+  const shape = (corners: number[][]) => `M${corners.map(at).join("L")}Z`;
+  // It rises on one side, and goes flat into the water on the other.
+  const top = [
+    [-9.2, 1.3],
+    [-8.4, 0],
+    [-7.2, -1.1],
+    [-6, -0.8],
+    [-5, -0.2],
+    [-3.6, -0.35],
+    [3.4, -0.3],
+    [5.4, 0.1],
+    [6.9, 0.15],
+    [8.4, 0.8],
+    [9.8, 1.35],
+  ];
+  const edge = [
+    [7.4, 1.25],
+    [4.4, 0.85],
+    [2.6, 1.2],
+    [-0.8, 0.9],
+    [-3.4, 1.25],
+    [-5.4, 0.7],
+    [-6.6, 0.2],
+    [-7.8, 0.9],
+  ];
+  const wet = [
+    [9.6, 1.6],
+    [5, 2],
+    [1.2, 1.85],
+    [-2.6, 2.1],
+    [-6.4, 1.85],
+    [-9, 1.7],
+  ];
+  const stones = STONES.map(([across, down, half]) => ({
+    dark: shape([
+      [across - half, down],
+      [across - 0.5 * half, down - 0.75 * half],
+      [across + 0.45 * half, down - 0.65 * half],
+      [across + half, down],
+    ]),
+    pale: shape([
+      [across - 0.75 * half, down - 0.35 * half],
+      [across - 0.5 * half, down - 0.75 * half],
+      [across + 0.45 * half, down - 0.65 * half],
+      [across + 0.35 * half, down - 0.3 * half],
+    ]),
+  }));
+  const ripples = RIPPLES.map(
+    ([across, down, long]) => `M${at([across, down])}h${n(long * m)}`,
+  );
+  const cracks = `M${at([-4.6, 1])}L${at([-5, 1.8])}M${at([1.2, 1])}L${at([0.7, 1.8])}M${at([5.4, 0.9])}L${at([5.9, 1.7])}`;
+  return `<ellipse cx="${n(x)}" cy="${n(foot + 1.95 * m)}" rx="${n(9 * m)}" ry="${n(0.55 * m)}" fill="#0b1626" fill-opacity=".4"/><path d="${shape([...top, ...wet])}${stones.map(({ dark }) => dark).join("")}" fill="${tone("#6a625c", 0.12, 0.6)}"/><path d="${shape([...top, ...edge])}${stones.map(({ pale }) => pale).join("")}" fill="${tone("#aba198", 0.42, 0.9)}"/><path d="${cracks}" stroke="${tone("#3d3733", 0.05, 0.5)}" stroke-width="${n(0.16 * m)}"/><path d="${ripples.join("")}" stroke="${tone("#c4d6df", 0.4, 0.95)}" stroke-opacity=".42" stroke-width="${n(0.2 * m)}" stroke-linecap="round"/>`;
 }
 
 /** Bare earth around the wood, so that the grass does not burn. */
@@ -237,40 +305,109 @@ const trodden = ({ x, foot, metre: m }: Hearth) =>
 export const fireOf = ({ uid, air }: Evening) =>
   `<radialGradient id="${uid}fire"><stop offset="0" stop-color="#ffad52" stop-opacity=".72"/><stop offset=".4" stop-color="#ff8a35" stop-opacity=".32"/><stop offset="1" stop-color="#ff7a2c" stop-opacity="0"/></radialGradient><radialGradient id="${uid}smoke"><stop offset="0" stop-color="${mix("#8a7a7c", air, 0.35)}" stop-opacity=".3"/><stop offset="1" stop-color="${air}" stop-opacity="0"/></radialGradient>`;
 
-/** Trunks that lean on each other like the poles of a tent. */
+/**
+ * A log of the pile, in metres from the middle of its foot: across and up where
+ * it begins, the same where it ends, how thick it is, and how pale from 0 to 1.
+ */
+type Log = readonly [number, number, number, number, number, number];
+
+/** Behind the others. Their ends cross at the top, each at another height. */
+const BACK: Log[] = [
+  [-3.4, 0, 1.3, 6.1, 0.34, 0.2],
+  [2.9, 0, -1.9, 5.7, 0.38, 0.5],
+  [-1.9, 0, 2.3, 5.2, 0.3, 0.75],
+  [0.7, 0, 0.2, 7, 0.34, 0.35],
+  [3.5, 0, -0.7, 6.4, 0.28, 0.1],
+  [1.6, 0, -2.6, 4.6, 0.3, 0.6],
+];
+/** On our side, with gaps between them that let the dark inside be seen. */
+const FRONT: Log[] = [
+  [-4.2, -0.1, -1, 4.2, 0.42, 0.7],
+  [-3.3, -0.25, 0.1, 5, 0.36, 0.3],
+  [-2.4, -0.4, -1.7, 4.6, 0.42, 0.9],
+  [-1.6, -0.5, 0.7, 5.6, 0.34, 0.5],
+  [-0.8, -0.5, -0.6, 4.1, 0.42, 0.75],
+  [0.2, -0.55, 1.6, 4.8, 0.36, 0.3],
+  [1, -0.5, 0.1, 5.2, 0.42, 1],
+  [1.9, -0.5, -0.3, 4.5, 0.34, 0.55],
+  [2.7, -0.4, 1.2, 4, 0.42, 0.8],
+  [3.6, -0.3, 0.7, 3.8, 0.36, 0.25],
+  [5.1, -0.1, 2.2, 3, 0.4, 0.75],
+  // A thin one that lies across, and two along the foot.
+  [-3, 0.9, 2.9, 2.5, 0.26, 0.15],
+  [-5.2, -0.15, -2, -0.45, 0.46, 0.45],
+  [2.2, -0.6, 5.7, -0.3, 0.48, 0.6],
+];
+/** Young birches among them with their leaves: each one to its tip. */
+const BIRCHES = [
+  [-3.6, 0.6, -2.4, 4.3],
+  [0.8, 1.8, 2.5, 5],
+  [3.4, 0.1, 5, 1.7],
+] as const;
+/** The dark inside, which is less even than a tent. */
+const INSIDE = [
+  [-3.7, 0],
+  [-2.9, 1.5],
+  [-1.9, 2.6],
+  [-1.4, 3.9],
+  [-0.2, 4.4],
+  [0.9, 4.1],
+  [1.6, 2.9],
+  [3, 1.9],
+  [4, 0],
+  [0, -0.5],
+] as const;
+
+/** Trunks and branches in a heap. With flames only the logs are left of it. */
 function pile(
   evening: Evening,
-  { x, foot, metre }: Hearth,
+  hearth: Hearth,
   flames: number,
   isFront = false,
 ): string {
-  const { seed, horizon } = evening;
-  const { wide, tall, log } = PILE;
-  const count = isFront ? 8 : 21;
-  return `<g fill="none" stroke-linecap="round">${Array.from(
-    { length: count },
-    (_, i) => {
-      const [a, b, c] = [1, 2, 3].map((j) =>
-        hash(i, j, seed + (isFront ? 860 : 870)),
-      );
-      const side = ((i + 0.5) / count) * 2 - 1;
-      // The ones on our side come last, and stand a little nearer.
-      const front = i % 3 === 0 || isFront ? 0.35 : -0.1;
-      const from = {
-        x: x + side * (wide / 2) * metre,
-        y: foot + front * (1 - side * side) * metre,
-      };
-      const to = {
-        x: x + (-0.16 * side + 0.16 * (a - 0.5)) * (wide / 2) * metre,
-        y: foot - tall * (isFront ? 0.5 + 0.28 * b : 0.82 + 0.24 * b) * metre,
-      };
-      const bark = paint(evening, mix("#8a6848", "#c2a27a", c), horizon, {
-        lit: lightOn(evening, side < 0 ? -1 : 1),
-      });
-      const color = mix(bark, isFront ? "#3a190d" : "#7a3312", 0.92 * flames);
-      return `<path d="M${n(from.x)} ${n(from.y)}L${n(to.x)} ${n(to.y)}" stroke="${color}" stroke-width="${n(log * (0.8 + 0.5 * c) * metre)}"/>`;
+  const { horizon } = evening;
+  const { x, foot, metre: m } = hearth;
+  const at = (across: number, up: number) =>
+    `${n(x + across * m)} ${n(foot - up * m)}`;
+  const tone = (color: string, lit: number, open = 0.92) =>
+    paint(evening, color, horizon, { lit, open });
+  const burnt = isFront ? "#3a190d" : "#7a3312";
+  const logs = (isFront ? FRONT : BACK).map(
+    ([x0, up0, x1, up1, thick, pale]) => {
+      const lit = lightOn(evening, x0 < 0 ? -1 : 1) * (isFront ? 1 : 0.6);
+      const bark = tone(mix("#6b4a31", "#cfae84", pale), lit);
+      return `<path d="M${at(x0, up0)}L${at(x1, up1)}" stroke="${mix(bark, burnt, 0.92 * flames)}" stroke-width="${n(thick * (1 - 0.3 * flames) * m)}"/>`;
     },
-  ).join("")}</g>`;
+  );
+  const inside = isFront
+    ? ""
+    : `<path d="M${INSIDE.map(([across, up]) => at(across, up)).join("L")}Z" fill="${mix(tone("#46342a", 0.12, 0.75), "#5a230d", 0.92 * flames)}"/>`;
+  const green = isFront && flames < 0.05 ? branches(hearth, tone) : "";
+  return `<g fill="none" stroke-linecap="butt">${isFront ? "" : logs.join("")}${inside}${isFront ? logs.join("") : ""}${green}</g>`;
+}
+
+/** White stems, and leaves that stick out over the side of the pile. */
+function branches(
+  { x, foot, metre: m }: Hearth,
+  tone: (color: string, lit: number) => string,
+): string {
+  const stems = BIRCHES.map(
+    ([x0, up0, x1, up1]) =>
+      `M${n(x + x0 * m)} ${n(foot - up0 * m)}L${n(x + x1 * m)} ${n(foot - up1 * m)}`,
+  );
+  const leaves = ["#5f8a33", "#9cc052"].map((color, kind) => {
+    const dots = BIRCHES.flatMap(([x0, up0, x1, up1], birch) =>
+      Array.from({ length: 7 }, (_, i) => {
+        const [a, b] = [1, 2].map((j) => hash(i + 20 * birch, j, 77 + kind));
+        const t = 0.45 + 0.65 * a;
+        const across = x0 + (x1 - x0) * t + (b - 0.5) * 1.5 * (1.25 - t);
+        const up = up0 + (up1 - up0) * t;
+        return `M${n(x + across * m)} ${n(foot - up * m)}h0`;
+      }),
+    );
+    return `<path d="${dots.join("")}" stroke="${tone(color, 0.25 + 0.3 * kind)}" stroke-width="${n((0.62 - 0.14 * kind) * m)}" stroke-linecap="round"/>`;
+  });
+  return `<path d="${stems.join("")}" stroke="${tone("#f0ece2", 0.5)}" stroke-width="${n(0.2 * m)}"/>${leaves.join("")}`;
 }
 
 /** Sparks that rise with the hot air, fewer and smaller the higher they are. */
@@ -298,7 +435,7 @@ function smoke(
   share: number,
 ): string {
   const { seed, taken, uid } = evening;
-  return Array.from({ length: 9 }, (_, i) => {
+  return Array.from({ length: 7 }, (_, i) => {
     const t = i / 8;
     const r = (1.8 + 3 * t) * metre;
     const p = {
@@ -319,7 +456,7 @@ function ashes(
   const { seed, horizon } = evening;
   const ash = paint(evening, "#a39c98", horizon, { lit: 0.4 });
   const coal = paint(evening, "#2e2724", horizon);
-  const logs = Array.from({ length: 9 }, (_, i) => {
+  const logs = Array.from({ length: 7 }, (_, i) => {
     const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, seed + 900));
     const from = x + (2 * a - 1) * 2.4 * m;
     const long = (1.2 + 1.3 * b) * m;
