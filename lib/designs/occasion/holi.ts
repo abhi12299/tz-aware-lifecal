@@ -3,6 +3,7 @@ import { type Ledge, ledge } from "../land/ledge";
 import { yard } from "../land/yard";
 import { clamp, mix, n } from "../svg";
 import { drawBonfire, smokeOf } from "./bonfire";
+import { glassBefore, glassBehind } from "./glass";
 import { type Evening, glowOf } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
 import { drawPowder, POWDERS, partyAt } from "./powder";
@@ -14,6 +15,8 @@ const SIZE = {
   /** As steep as powder lies by itself, and round on top. */
   heap: { wide: 0.29, tall: 0.145 },
   gun: { long: 0.44, wide: 0.036 },
+  /** A cover of glass, for each millimetre of the one in `glass.ts`. */
+  glass: { wide: 0.00129, tall: 0.00124 },
 };
 
 /** The fire goes out in the night, and then the plates are set out. */
@@ -61,14 +64,19 @@ function matt(evening: Evening, color: string, y: number, lit?: number) {
 }
 
 /** Powder and paint are the brightest things here, also in the shade. */
-const vivid = (evening: Evening, color: string, y: number, lit?: number) =>
-  mix(
-    matt(evening, color, y, lit),
-    color,
-    0.42 * (1 - evening.strength) * (1 - 0.6 * evening.haze),
-  );
+const vivid = (
+  evening: Evening,
+  color: string,
+  y: number,
+  lit?: number,
+  /** How much of its own colour it keeps, whatever the light is. */
+  own = 0.42 * (1 - evening.strength),
+) => mix(matt(evening, color, y, lit), color, own * (1 - 0.6 * evening.haze));
 
-/** Plates with heaps of powder and a water gun. The wall itself stays plain. */
+/**
+ * Plates with heaps of powder and a water gun. The wall itself stays plain. When
+ * something falls, each heap is under a cover of glass.
+ */
 function drawPlates(
   evening: Evening,
   ledge: Ledge,
@@ -80,8 +88,14 @@ function drawPlates(
   const y = foot - 0.42 * deep;
   const first = 1000 - 3 * step - 4 + step / 2;
   // One of them is on the post, and the others fill the wall.
+  // A cover needs some room beside the water gun.
+  const aside = isFalling ? 0.03 * metre : 0;
   const heaps = [
-    { x: (post.from + post.to) / 2, y: post.top - 0.42 * deep, color: green },
+    {
+      x: (post.from + post.to) / 2 - aside,
+      y: post.top - 0.42 * deep,
+      color: green,
+    },
     ...[pink, yellow, blue].map((color, i) => ({
       x: first + i * step,
       y,
@@ -92,10 +106,11 @@ function drawPlates(
     sunlit(evening, ledge, isFalling && !evening.isRaining) +
     doorLight(evening, ledge) +
     (isFalling
-      ? ""
+      ? (evening.isRaining ? runs(evening, ledge, heaps) : "") +
+        heaps.map((one, i) => covered(evening, metre, one, i)).join("")
       : spilt(evening, ledge, [pink, yellow, orange, blue]) +
         heaps.map((one, i) => heap(evening, metre, one, i)).join("")) +
-    waterGun(evening, ledge)
+    waterGun(evening, ledge, isFalling)
   );
 }
 
@@ -171,12 +186,82 @@ function doorLight(evening: Evening, ledge: Ledge) {
   return `<clipPath id="${uid}wall"><path d="${d}"/></clipPath><ellipse clip-path="url(#${uid}wall)" cx="${n(cx)}" cy="${n(foot)}" rx="${n(wide)}" ry="${n(lowOf(ledge) * metre)}" fill="url(#${uid}door)" fill-opacity="${n(strength)}"/>`;
 }
 
+interface Heap {
+  x: number;
+  y: number;
+  color: string;
+}
+
+/** Under clouds the powder needs more of its own colour, or it would be grey. */
+const dull = ({ strength }: Evening) => 0.9 - 0.4 * strength;
+
+/** A plate that the rain or the snow cannot reach. */
+function covered(evening: Evening, metre: number, one: Heap, i: number) {
+  const { uid, seed, isRaining } = evening;
+  const tone = (color: string) => matt(evening, color, one.y, 0.9);
+  const shine = { left: lightOn(evening, -1), right: lightOn(evening, 1) };
+  const { wide, tall } = SIZE.glass;
+  const [across, up] = [wide, tall].map((v) => (v * metre).toFixed(4));
+  const foot = one.y - SIZE.plate.thick * metre;
+  const put = (part: string) =>
+    `<g transform="translate(${n(one.x)} ${n(foot)})scale(${across} ${up})">${part}</g>`;
+  const snow = isRaining
+    ? ""
+    : `<path d="M-112 -112C-100 -152 -52 -177 0 -177S102 -152 112 -110C104 -100 92 -118 74 -124C56 -130 50 -112 30 -120C14 -128 2 -122 -14 -128C-34 -134 -42 -116 -60 -122C-80 -128 -98 -98 -112 -112Z" fill="${tone("#f3f6fb")}"/>`;
+  return (
+    put(glassBehind(tone)) +
+    heap(evening, metre, one, i, dull(evening)) +
+    put(glassBefore(`${uid}g${i}`, tone, shine, seed + i) + snow)
+  );
+}
+
+/**
+ * Powder that got wet: a thin pool around each plate, and a little of it that
+ * the rain washes over the edge and down the wall. None beside long words.
+ */
+function runs(evening: Evening, ledge: Ledge, heaps: Heap[]): string {
+  const { seed, uid } = evening;
+  const { metre, foot, deep, post, words } = ledge;
+  const most = 0.9 * lowOf(ledge) * metre;
+  const start = (words?.right ?? 0) + 30;
+  return heaps
+    .map(({ x, color }, i) => {
+      const roll = (j: number, salt: number) =>
+        hash(i * 20 + j, salt, seed + 893);
+      const edge = x < post.to ? post.top : foot;
+      const tone = vivid(evening, color, foot, 0.6, 0.8 * dull(evening));
+      const fade = (id: string, long: number, open: number) =>
+        `<linearGradient id="${uid}${id}${i}" gradientUnits="userSpaceOnUse" x1="0" y1="${n(edge)}" x2="0" y2="${n(edge + long)}"><stop offset="0" stop-color="${tone}" stop-opacity="${open}"/><stop offset=".45" stop-color="${tone}" stop-opacity="${0.6 * open}"/><stop offset="1" stop-color="${tone}" stop-opacity="0"/></linearGradient>`;
+      const free = (at: number) => at > start && at < 1004;
+      // One is long and the other short. They get thinner on their way.
+      const threads = [0, 1].map((j) => {
+        const off = (j === 0 ? -1 : 1) * (0.05 + 0.13 * roll(j, 1));
+        const at = x + (roll(9, 1) < 0.5 ? off : -off) * metre;
+        if (!free(at)) return "";
+        const long = most * (j === 0 ? 0.62 + 0.38 * roll(j, 2) : 0.3);
+        const half = (0.005 + 0.005 * roll(j, 3)) * metre;
+        const bend = 0.012 * (roll(j, 4) - 0.5) * metre;
+        const [mid, end] = [edge + 0.5 * long, edge + long];
+        const [low, tip] = [at + bend, 0.45 * half];
+        return `M${n(at - 1.7 * half)} ${n(edge)}Q${n(at - half)} ${n(edge + 1)} ${n(at - half)} ${n(edge + 4)}Q${n(at - half + bend)} ${n(mid)} ${n(low - tip)} ${n(end)}A${n(tip)} ${n(tip)} 0 0 0 ${n(low + tip)} ${n(end)}Q${n(at + half + bend)} ${n(mid)} ${n(at + half)} ${n(edge + 4)}Q${n(at + half)} ${n(edge + 1)} ${n(at + 1.7 * half)} ${n(edge)}Z`;
+      });
+      const wide = 0.17 * metre;
+      const wash = free(x - wide)
+        ? `<ellipse cx="${n(x)}" cy="${n(edge)}" rx="${n(wide)}" ry="${n(0.075 * metre)}" fill="url(#${uid}wash${i})"/>`
+        : "";
+      const pool = `<ellipse cx="${n(x)}" cy="${n(edge - 0.24 * deep)}" rx="${n(0.19 * metre)}" ry="${n(0.24 * deep)}" fill="${tone}" fill-opacity=".62"/>`;
+      return `${fade("wash", 0.075 * metre, 0.4)}${fade("run", most, 0.8)}${wash}${pool}<path d="${threads.join("")}" fill="url(#${uid}run${i})"/>`;
+    })
+    .join("");
+}
+
 /** One plate with a soft mound, which is bright on the side of the Sun. */
 function heap(
   evening: Evening,
   metre: number,
-  { x, y, color }: { x: number; y: number; color: string },
+  { x, y, color }: Heap,
   i: number,
+  own?: number,
 ): string {
   const { seed, spots, uid } = evening;
   const roll = (j: number, salt: number) => hash(i * 40 + j, salt, seed + 881);
@@ -201,7 +286,7 @@ function heap(
   const isRight = spots.lamp.right >= 0;
   const lit = lightOn(evening, isRight ? 1 : -1);
   const tone = (share: number, by: string, light: number) =>
-    vivid(evening, mix(color, by, share), y, light);
+    vivid(evening, mix(color, by, share), y, light, own);
   const bright = tone(0.2, "#ffffff", 0.55 + 0.45 * lit);
   const plain = tone(0, "#ffffff", 0.5 + 0.3 * lit);
   const dark = tone(0.3, "#3b1030", 0.16);
@@ -270,9 +355,16 @@ function spilt(
 }
 
 /** A brass water gun that leans on the post, with its foot on the wall. */
-function waterGun(evening: Evening, { post, foot, metre, deep }: Ledge) {
+function waterGun(
+  evening: Evening,
+  { post, foot, metre, deep }: Ledge,
+  isSteep: boolean,
+) {
   const { long, wide } = SIZE.gun;
-  const from = { x: post.to + 0.115 * metre, y: foot - 0.3 * deep };
+  const from = {
+    x: post.to + (isSteep ? 0.074 : 0.115) * metre,
+    y: foot - 0.3 * deep,
+  };
   // It rests on the edge of the slab on the post.
   const rest = { x: post.to + 7, y: post.top - 0.5 * wide * metre };
   const share = (long * metre) / Math.hypot(rest.x - from.x, rest.y - from.y);
