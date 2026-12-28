@@ -46,7 +46,8 @@ export const songkran: Festive = {
     let parts: Parts | null = null;
     const put = (draw: (parts: Parts) => string) =>
       scene.onNear(counter, (own, near) => {
-        parts ??= partsOf(own, near, isThrown, isDay || isFalling);
+        // What falls and is no rain is snow, and then no water stands there.
+        parts ??= partsOf(own, near, isThrown, !isFalling || own.isRaining);
         return draw(parts);
       }).land;
     // The shade behind the words would make the things and the bulbs dull.

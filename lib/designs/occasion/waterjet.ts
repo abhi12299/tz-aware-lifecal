@@ -37,15 +37,23 @@ const OUT: Throw[] = [
   { from: HEAD.right - ASIDE, left: 0.9, up: 3.15, away: 0.9 },
 ];
 
-/** How the water comes down in a bucket that is so far from the pipe. */
-function intoBucket(bucket: Place): Throw & { end: number } {
-  const up = 2.9;
+/** How fast two jets go up that fill the bucket, and where they come down. */
+const IN = [
+  { up: 2.75, aside: 0.045 },
+  { up: 3.3, aside: -0.045 },
+];
+
+/** A throw that comes down in a bucket which is so far from the pipe. */
+function intoBucket(
+  bucket: Place,
+  { up, aside }: (typeof IN)[number],
+): Throw & { end: number } {
   const rise = bucket.up - HEAD.up;
   const end = (up + Math.sqrt(up * up - 2 * FALL * rise)) / FALL;
   const from = HEAD.right + ASIDE;
   return {
     from,
-    left: (from - bucket.right) / end,
+    left: (from - bucket.right - aside) / end,
     up,
     away: (bucket.away - HEAD.away) / end,
     end,
@@ -54,7 +62,7 @@ function intoBucket(bucket: Place): Throw & { end: number } {
 
 /**
  * Two arcs of water from the pipe at the end of the counter. Where a landmark or
- * something in the sky is in their way, one arc fills the bucket instead.
+ * something in the sky is in their way, they fill the bucket instead.
  */
 export function jetsOf(evening: Evening, near: Counter, bucket: Place): Jet[] {
   const out = OUT.flatMap((one) =>
@@ -65,8 +73,10 @@ export function jetsOf(evening: Evening, near: Counter, bucket: Place): Jet[] {
       .slice(0, 1),
   );
   if (out.length > 0) return out;
-  const filling = { ...intoBucket(bucket), isInBucket: true };
-  return isOpen(evening, near, filling) ? [filling] : [];
+  return IN.map((one) => ({
+    ...intoBucket(bucket, one),
+    isInBucket: true,
+  })).filter((each) => isOpen(evening, near, each));
 }
 
 /** Which way a jet leaves the pipe, in degrees to the right of straight up. */
@@ -97,11 +107,16 @@ export function drawSplash(
 
 /**
  * The deep, the pale and the bright colour of water in the air. It is as clear as
- * glass, so at night it has the colour of the sky behind it.
+ * glass, so it takes the colour of the sky behind it from a low Sun on.
  */
-function watery({ strength, air }: Evening): [string, string, string] {
+function watery({
+  strength,
+  air,
+  spots: { lamp },
+}: Evening): [string, string, string] {
+  const share = Math.max(strength, 0.6 * ease(0.24, 0.06, lamp.up));
   const at = (day: string, night: string, own: number) =>
-    mix(day, mix(air, night, own), strength);
+    mix(day, mix(air, night, own), share);
   return [
     at("#4d9fdb", "#35538c", 0.45),
     at("#d8f1ff", "#a9c4ea", 0.42),
@@ -169,7 +184,7 @@ function drawJet(evening: Evening, near: Counter, one: Jet, salt: number) {
   const { seed, strength } = evening;
   const { end, isInBucket } = one;
   // What goes into the bucket holds together until it is there.
-  const loose = isInBucket ? 0.3 : 1;
+  const loose = isInBucket ? 0.42 : 1;
   const taken = keepsClear(evening, isInBucket);
   const rand = (i: number, j: number) => hash(i + 300 * salt, j, seed + 960);
   /** The same throw, but a little off, as every part of it is. */
@@ -204,7 +219,7 @@ function drawJet(evening: Evening, near: Counter, one: Jet, salt: number) {
     middle: [],
     big: [],
   };
-  for (let i = 0; i < (isInBucket ? 120 : 240); i++) {
+  for (let i = 0; i < (isInBucket ? 170 : 240); i++) {
     const share = 0.16 + 0.84 * rand(i, 5) ** 0.75;
     const own = off(i + 100, 0.05 + 0.2 * share + 0.34 * share ** 3);
     const p = placeAt(near, own, share * end);

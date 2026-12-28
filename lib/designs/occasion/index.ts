@@ -19,6 +19,7 @@ import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
 import { lunar } from "./lunar";
 import { midautumn } from "./midautumn";
+import { fire, flowers } from "./midsummer";
 import { nauryz } from "./nauryz";
 import { party } from "./party";
 import { rakhi } from "./rakhi";
@@ -38,6 +39,8 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   lamps: diwali,
   lanterns: lunar,
   colors: holi,
+  flowers,
+  fire,
   water: songkran,
   thread: rakhi,
   pumpkin: halloween,
@@ -96,7 +99,8 @@ function isShown(now: OccasionNow, moment: Moment): boolean {
 /** The place close to us that its main thing is on. */
 export const placeOf = (now: OccasionNow, moment: Moment) =>
   isShown(now, moment)
-    ? (FESTIVE[now.custom]?.place?.(now, moment.minute) ?? null)
+    ? (FESTIVE[now.custom]?.place?.(now, moment.minute, whenAt(now, moment)) ??
+      null)
     : null;
 
 /** Whether people are up late, so that more windows are lit. */
@@ -178,6 +182,7 @@ export function drawOccasion({
     strength,
     near: light.near,
     isRaining: falling === "rain" || falling === "storm",
+    isStormy: falling === "storm",
     isEve,
     hour,
     seed,

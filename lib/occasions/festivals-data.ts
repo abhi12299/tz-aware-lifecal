@@ -69,6 +69,9 @@ const NAMED: Record<string, string> = {
  */
 const BORROWED: Record<string, { from: string; names: RegExp }> = {
   IN: { from: "GB", names: /^Halloween$/ },
+  // China lists the evening of the full Moon itself, others the day after it.
+  SG: { from: "CN", names: /^Mid-Autumn Festival$/ },
+  VN: { from: "CN", names: /^Mid-Autumn Festival$/ },
 };
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];

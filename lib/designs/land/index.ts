@@ -556,7 +556,8 @@ export function drawLand(options: LandOptions): {
     // On the left it is the same as in a mirror, but for the light.
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
-    const own = { ...view, canvas: layer, lamp, spots: undefined };
+    const hasSea = spots.sea !== null;
+    const own = { ...view, canvas: layer, lamp, spots: undefined, hasSea };
     const { draw } = close.heights?.[which] ?? close;
     const drawn = draw(own, options.words);
     spots.near = { place: close, near: drawn, isFlipped };
@@ -572,7 +573,7 @@ export function drawLand(options: LandOptions): {
     tops = canvas.skyline();
   };
   const isLeft =
-    spots && close ? isNearLeft(spots, sun, moon, close.busy) : false;
+    spots && close ? isNearLeft(spots, sun, moon, close, view) : false;
   // Planets and names go above most of them, so those are there first.
   if (!close?.heights) stand(isLeft);
 

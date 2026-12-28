@@ -78,9 +78,10 @@ export interface Festive {
   isShown?: (when: When) => boolean;
   /**
    * The place close to us that its main thing is on, if there is one. It can be
-   * another one later in the day, which is given in minutes since midnight.
+   * another one later in the day, which is given in minutes since midnight, or
+   * in other weather.
    */
-  place?: (now: OccasionNow, minute: number) => NearPlace | null;
+  place?: (now: OccasionNow, minute: number, when: When) => NearPlace | null;
   /** Whether more windows than usual are lit. */
   isLate?: boolean;
   /** From behind to the front. */

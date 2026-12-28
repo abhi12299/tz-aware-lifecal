@@ -13,8 +13,6 @@ const SIZE = {
   plate: { wide: 0.34, thick: 0.014 },
   /** As steep as powder lies by itself, and round on top. */
   heap: { wide: 0.29, tall: 0.145 },
-  /** A hand in paint, from the wrist to the tip of the longest finger. */
-  hand: 0.18,
   gun: { long: 0.44, wide: 0.036 },
 };
 
@@ -68,7 +66,7 @@ const vivid = (evening: Evening, color: string, y: number, lit?: number) =>
     0.42 * (1 - evening.strength) * (1 - 0.6 * evening.haze),
   );
 
-/** Plates with heaps of powder, a water gun, and hands in paint on the wall. */
+/** Plates with heaps of powder and a water gun. The wall itself stays plain. */
 function drawPlates(
   evening: Evening,
   ledge: Ledge,
@@ -91,7 +89,6 @@ function drawPlates(
   return (
     sunlit(evening, ledge, isFalling && !evening.isRaining) +
     doorLight(evening, ledge) +
-    hands(evening, ledge) +
     (isFalling
       ? ""
       : spilt(evening, ledge, [pink, yellow, orange, blue]) +
@@ -268,42 +265,6 @@ function spilt(
       return `<g fill="${tone}"><path d="M${n(x - 0.1 * metre)} ${n(y)}Q${n(x)} ${n(y - 2.4)} ${n(x + 0.1 * metre)} ${n(y)}L${n(x + 0.06 * metre)} ${n(foot + 1)}Q${n(x + 0.03 * metre)} ${n(foot + 0.045 * metre)} ${n(x - 0.01 * metre)} ${n(foot + 0.02 * metre)}T${n(x - 0.07 * metre)} ${n(foot + 1)}Z" fill-opacity=".85"/>${specks.join("")}</g>`;
     })
     .join("");
-}
-
-/** Hands that were pressed on the wall with paint, with the fingers apart. */
-function hands(evening: Evening, { post, foot, metre, words }: Ledge): string {
-  const { pink, yellow, blue, orange } = POWDERS;
-  const long = SIZE.hand * metre;
-  const print = (
-    x: number,
-    y: number,
-    turn: number,
-    color: string,
-    isLeft = false,
-  ) => {
-    // The thumb and the fingers need room beside long words as well.
-    if (words && x - 0.6 * long < words.right + 18) return "";
-    const tone = vivid(evening, color, y - 0.5 * long, 0.5);
-    const u = long / 18;
-    // Four fingers and the thumb: from the palm, to the tip.
-    const fingers = [
-      [-3.1, -7.4, -4.6, -13],
-      [-1, -8.2, -1.4, -15.6],
-      [1.2, -8, 1.8, -15],
-      [3.2, -7, 4.9, -12.2],
-      [3.6, -2.8, 8, -6.4],
-    ]
-      .map((c) => `M${c[0] * u} ${c[1] * u}L${n(c[2] * u)} ${n(c[3] * u)}`)
-      .join("");
-    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${turn}) scale(${isLeft ? -1 : 1} 1)" fill="${tone}" stroke="${tone}"><path d="${fingers}" stroke-width="${n(2.1 * u)}" stroke-linecap="round"/><path stroke="none" d="M${n(-4.2 * u)} ${n(-7.4 * u)}Q${n(0)} ${n(-9.4 * u)} ${n(4.2 * u)} ${n(-7 * u)}Q${n(5 * u)} ${n(-2.6 * u)} ${n(2.8 * u)} ${n(0.6 * u)}Q0 ${n(1.8 * u)} ${n(-2.8 * u)} ${n(0.4 * u)}Q${n(-4.9 * u)} ${n(-3 * u)} ${n(-4.2 * u)} ${n(-7.4 * u)}Z"/></g>`;
-  };
-  const low = foot + 0.31 * metre;
-  return (
-    print((post.from + post.to) / 2, foot + 0.17 * metre, -8, pink) +
-    print(post.to + 0.34 * metre, low, 10, yellow, true) +
-    print(post.to + 0.6 * metre, low - 0.02 * metre, -12, blue) +
-    print(post.to + 0.93 * metre, low, 7, orange, true)
-  );
 }
 
 /** A brass water gun that leans on the post, with its foot on the wall. */

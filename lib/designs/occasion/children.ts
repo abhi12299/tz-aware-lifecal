@@ -1,5 +1,5 @@
 import { hash } from "../land/canvas";
-import { LENS } from "../land/near";
+import { LENS, type NearPlace, type Outline } from "../land/near";
 import {
   facesOf,
   onPost,
@@ -14,7 +14,7 @@ import type { Evening } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
 import { isFree, type Point, type Taken } from "./room";
 import type { Festive, Scene } from "./scene";
-import { besideWords } from "./streamers";
+import { figuresOf } from "./streamers";
 
 /**
  * Children's Day in Korea, Taiwan and elsewhere: large pinwheels in painted pots
@@ -62,7 +62,7 @@ const PINWHEELS: Pinwheel[] = [
     pot: ["#4a78a6", CREAM],
   },
   {
-    ...{ away: 3.02, half: 0.125 },
+    ...{ away: 2.98, half: 0.125 },
     papers: [
       [PINK, "#ebc6cc"],
       [VIOLET, "#bfa8d2"],
@@ -70,7 +70,7 @@ const PINWHEELS: Pinwheel[] = [
     pot: ["#d3a349", "#b0483c"],
   },
   {
-    ...{ away: 3.78, half: 0.12 },
+    ...{ away: 3.7, half: 0.12 },
     papers: [
       [ORANGE, "#ead09a"],
       [TEAL, "#a9d0c6"],
@@ -80,18 +80,45 @@ const PINWHEELS: Pinwheel[] = [
 ];
 
 const BALLOONS: { at: [number, number]; color: string }[] = [
-  { at: [-0.12, 0.29], color: RED },
-  { at: [0.08, 0.32], color: YELLOW },
-  { at: [-0.03, 0.45], color: BLUE },
+  { at: [-0.13, 0.29], color: RED },
+  { at: [0.05, 0.33], color: YELLOW },
+  { at: [-0.05, 0.45], color: BLUE },
 ];
 
+/** The wall of our terrace on the side where all of this has room. */
+const playWall: NearPlace<Parapet> = {
+  ...parapet,
+  heights: [
+    {
+      outline({ horizon, k }): Outline {
+        const [balloons, low, high, wall] = [92, 52, 80, -50].map(
+          (up) => horizon - up * k,
+        );
+        return [
+          [650, balloons],
+          [722, balloons],
+          [722.1, low],
+          [820, low],
+          [820.1, high],
+          [925, high],
+          [925.1, wall],
+          [1000, wall],
+        ];
+      },
+      draw: parapet.draw,
+    },
+  ],
+};
+
 export const children: Festive = {
-  place: () => parapet,
+  place: () => playWall,
   draw(scene) {
     const { evening, isDry, isFalling, isFlying, onNear } = scene;
     return [
       { defs: shadeOf(evening) },
-      onNear(parapet, (own, wall) => drawWall(own, wall, { isDry, isFalling })),
+      onNear(playWall, (own, wall) =>
+        drawWall(own, wall, { isDry, isFalling }),
+      ),
       ...(isFlying ? [{ sky: drawPlane(scene) }] : []),
     ];
   },
@@ -136,12 +163,13 @@ function drawWall(
   { isDry, isFalling }: Pick<Scene, "isDry" | "isFalling">,
 ): string {
   const { strength } = evening;
+  const wheels = placeWheels(evening, wall);
   return (
     (strength > 0 ? doorlight(evening, wall) : "") +
     // Rain washes chalk away, and nobody leaves balloons out in it.
     (isFalling ? "" : drawChalk(evening, wall)) +
-    (isDry ? drawBalloons(evening, wall) : "") +
-    placeWheels(evening, wall)
+    (isDry ? drawBalloons(evening, wall, wheels) : "") +
+    [...wheels]
       .reverse()
       .map((one, i) => drawPinwheel(evening, one, i))
       .join("")
@@ -163,15 +191,16 @@ function doorlight(evening: Evening, wall: Parapet): string {
     [nearEnd[0], low],
     [farEnd[0], low],
   ];
-  const lit =
+  // Beside long words the light ends above them, like the wall itself.
+  const isBeside = words && words.right + 40 > wall.from;
+  const end = isBeside ? Math.min(low, words.top - 4) : low;
+  return (
+    `<linearGradient id="${uid}door" gradientUnits="userSpaceOnUse" x1="0" y1="${n(y)}" x2="0" y2="${n(end)}"><stop offset="0" stop-color="#ffc788"/><stop offset=".45" stop-color="#f3a864" stop-opacity=".72"/><stop offset="1" stop-color="#e08a4a" stop-opacity="0"/></linearGradient>` +
     face(post, 0.42) +
     face(cap, 0.7) +
     face(down, 0.4) +
     face(slab, 0.52) +
-    face(top, 0.78);
-  return (
-    `<linearGradient id="${uid}door" gradientUnits="userSpaceOnUse" x1="0" y1="${n(y)}" x2="0" y2="${n(low)}"><stop offset="0" stop-color="#ffc788"/><stop offset=".45" stop-color="#f3a864" stop-opacity=".72"/><stop offset="1" stop-color="#e08a4a" stop-opacity="0"/></linearGradient>` +
-    besideWords(evening, words, low, lit)
+    face(top, 0.78)
   );
 }
 
@@ -183,9 +212,11 @@ interface Placed extends Pinwheel {
 }
 
 /** Each stands where no planet, no name and neither Sun nor Moon is behind it. */
-function placeWheels({ taken }: Evening, wall: Parapet): Placed[] {
+function placeWheels({ taken, strength }: Evening, wall: Parapet): Placed[] {
   const placed: Placed[] = [];
   const big: Taken = { ...taken, stars: [], lines: [] };
+  // By day the only lines are the dotted ways of the Sun and the Moon.
+  const skies = strength > 0 ? [figuresOf(taken), big] : [big];
   for (const one of PINWHEELS) {
     const sized = (size: number, shifts: number[]) =>
       shifts.map((shift): Placed => {
@@ -199,7 +230,7 @@ function placeWheels({ taken }: Evening, wall: Parapet): Placed[] {
     // A large one before a dotted line is better than a small one beside it.
     const best = [1, 0.8, 0.62]
       .flatMap((size) => [
-        ...[taken, big].map((sky) => ({ sky, size, shifts: [0, 0.1, -0.1] })),
+        ...skies.map((sky) => ({ sky, size, shifts: [0, 0.1, -0.1] })),
         { sky: big, size, shifts: [0.26, -0.26, 0.4] },
       ])
       .map(({ sky, size, shifts }) =>
@@ -310,7 +341,11 @@ function landmarkOf({ spots: { landmark, near } }: Evening): [number, number] {
 }
 
 /** Three balloons on strings that are tied around the post. */
-function drawBalloons(evening: Evening, wall: Parapet): string {
+function drawBalloons(
+  evening: Evening,
+  wall: Parapet,
+  wheels: Placed[],
+): string {
   const { uid, taken, hour, seed, spots } = evening;
   const { x, y, metre } = onPost(wall);
   const w = (METRES.balloon / 2) * metre;
@@ -331,12 +366,20 @@ function drawBalloons(evening: Evening, wall: Parapet): string {
   const fits = (all: (typeof ways)[number], sky: Taken) =>
     all.every(
       (p) =>
-        isFree(sky, p, 1.1 * w) && (p.x + w < from - 10 || p.x - w > to + 10),
+        isFree(sky, p, 1.1 * w) && (p.x + w < from - 6 || p.x - w > to + 6),
     );
-  // They may hide a small star, like the wall, but no line and no disc.
-  const placed =
-    ways.find((all) => fits(all, taken)) ??
-    ways.find((all) => fits(all, { ...taken, stars: [] }));
+  const isApart = (all: (typeof ways)[number]) =>
+    all.every((p) =>
+      wheels.every(
+        ({ hub, r }) => Math.hypot(p.x - hub.x, p.y - hub.y) > 1.05 * w + r,
+      ),
+    );
+  // They may hide a small star, like the wall, but no line and no disc. It is
+  // best if no pinwheel is before them.
+  const skies = [taken, figuresOf(taken)];
+  const placed = [ways.filter(isApart), ways]
+    .flatMap((some) => skies.map((sky) => some.find((all) => fits(all, sky))))
+    .find((found) => found);
   if (!placed) return "";
   const tone = toneOf(evening, y - metre * 0.5);
   const strings = placed
@@ -422,8 +465,12 @@ function drawChalk(evening: Evening, wall: Parapet): string {
   return drawings
     .map(([away, down, draw]) => {
       const { metre } = onSide(wall, away, 0);
+      // Each is about 25 cm high. It is smaller where words begin higher up.
+      const room = wall.low - 8 - onSide(wall, away, down).y;
+      const size = Math.min(1, room / (0.14 * metre));
+      if (size < 0.5) return "";
       const pen: Pen = (right, below) =>
-        onSide(wall, away - STRETCH * right, down + below);
+        onSide(wall, away - STRETCH * size * right, down + size * below);
       if (words && pen(-0.1, 0).x < words.right + 24) return "";
       return draw(pen)
         .map(

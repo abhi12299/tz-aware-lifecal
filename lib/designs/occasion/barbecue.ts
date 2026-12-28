@@ -1,4 +1,4 @@
-import { type Balcony, balcony } from "../land/balcony";
+import { type Balcony, balconyFor } from "../land/balcony";
 import { hash } from "../land/canvas";
 import { mix, n } from "../svg";
 import { type Evening, glowOf, light } from "./lights";
@@ -6,6 +6,7 @@ import { isFree } from "./room";
 import type { Festive } from "./scene";
 import {
   above,
+  drawTop,
   edges,
   oval,
   placeOn,
@@ -23,12 +24,23 @@ import {
 /** What the coals give to all around them. */
 const EMBER = "#ff8a3c";
 
+/** The stove with the food on it, and the fruit. */
+const balcony = balconyFor([
+  {
+    things: [
+      [-0.4, 0.02, 0.33],
+      [0.22, 0.43, 0.24],
+    ],
+  },
+]);
+
 /**
  * Mid-Autumn in Taiwan: families grill outdoors under the full Moon. A stove of
  * clay with coals in it stands on our table, and there is a lot on its grate.
  */
 export const barbecue: Festive = {
   place: () => balcony,
+  // Rain is what everybody fears that day: then nobody grills.
   isShown: ({ isFalling }) => !isFalling,
   draw: (scene) => [
     {
@@ -55,6 +67,7 @@ function drawTable(evening: Evening, place: Balcony): string {
   const cm = metre / 100;
   return (
     edges(evening, place) +
+    drawTop(evening, place) +
     pool(evening, "bricks", [x, top], [82 * cm, 40 * cm]) +
     pool(evening, "bricks", [x, top], [46 * cm, 26 * cm]) +
     pool(evening, "top", [x, y], [90 * cm, 7 * cm], 1.1) +

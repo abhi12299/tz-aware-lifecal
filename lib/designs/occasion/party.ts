@@ -1,5 +1,5 @@
 import { hash } from "../land/canvas";
-import { greenRoof, type Roof } from "../land/roof";
+import { type Roof, roof } from "../land/roof";
 import { mix, n } from "../svg";
 import { type Evening, glowOf, light, stringColor } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
@@ -19,13 +19,13 @@ import { drawBalloons } from "./sky";
 
 /** New Year: a party on the roof, and fireworks beyond the town. */
 export const party: Festive = {
-  place: () => greenRoof,
+  place: () => roof,
   isLate: true,
   draw(scene) {
     const { evening, isDark, isEve, isFlying, minute, sky } = scene;
     if (!isDark)
       return [
-        scene.onNear(greenRoof, drawPaper),
+        scene.onNear(roof, drawPaper),
         ...(isFlying ? [scene.fly(drawBalloons(sky))] : []),
       ];
     return [
@@ -33,7 +33,7 @@ export const party: Festive = {
         defs: glowOf(evening) + poolOf(evening),
         land: drawRoofLines(evening),
       },
-      scene.onNear(greenRoof, drawBulbs),
+      scene.onNear(roof, drawBulbs),
       scene.fireworks(fireworksAt(minute, isEve)),
     ];
   },
