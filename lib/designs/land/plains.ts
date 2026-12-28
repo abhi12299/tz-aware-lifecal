@@ -2,6 +2,7 @@ import { ease } from "../noise";
 import { clamp } from "../svg";
 import { hash, noise2, type Rgb } from "./canvas";
 import { curve } from "./country";
+import { growthOf, isWooded } from "./growth";
 import { blend } from "./light";
 import { drawOak, drawWood } from "./trees";
 import { type View, veilFor } from "./view";
@@ -11,10 +12,13 @@ const WHEAT: Rgb = [150, 164, 86];
 const GREEN: Rgb = [104, 134, 70];
 const STUBBLE: Rgb = [240, 212, 142];
 const EARTH: Rgb = [160, 128, 94];
+/** A pond gives back the sky. */
+const POND: Rgb = [206, 220, 232];
 
 /**
  * Strips of crops that open out like a fan toward us, so that flat land has a
- * near and a far without any lines running to a point.
+ * near and a far without any lines running to a point. Where nobody can farm it
+ * is grass instead, in drifts, with ponds on frozen ground.
  */
 function drawFields(view: View) {
   const { canvas, lamp, look, horizon, k } = view;
@@ -26,14 +30,20 @@ function drawFields(view: View) {
   const lit = 0.16 + 0.84 * lamp.up;
   const first = Math.floor(canvas.row(horizon - 1 * k));
   const swap = hash(seed, 1, 40) < 0.5;
-  const crops: [end: number, color: Rgb][] = [
-    [0.024, swap ? GREEN : WHEAT],
-    [0.05, swap ? WHEAT : GREEN],
-    [0.062, blend(GREEN, EARTH, 0.5)],
-    [0.098, STUBBLE],
-    [0.17, swap ? WHEAT : GREEN],
-    [Number.POSITIVE_INFINITY, swap ? EARTH : WHEAT],
-  ];
+  const growth = growthOf(look);
+  const isGrass = !isWooded(look.cover);
+  const isWet = look.cover === "tundra";
+  const furrows = isGrass ? 0 : 0.2;
+  const crops: [end: number, color: Rgb][] = isGrass
+    ? [[Number.POSITIVE_INFINITY, growth.grass]]
+    : [
+        [0.024, swap ? GREEN : WHEAT],
+        [0.05, swap ? WHEAT : GREEN],
+        [0.062, blend(GREEN, EARTH, 0.5)],
+        [0.098, STUBBLE],
+        [0.17, swap ? WHEAT : GREEN],
+        [Number.POSITIVE_INFINITY, swap ? EARTH : WHEAT],
+      ];
   // How each column leans: the ground is not quite level, and the fan opens.
   const fold = new Float32Array(width);
   const open = new Float32Array(width);
@@ -75,9 +85,29 @@ function drawFields(view: View) {
         g1 = other[1] + (g1 - other[1]) * edge;
         b1 = other[2] + (b1 - other[2]) * edge;
       }
+      let pond = 0;
+      if (isGrass) {
+        const drift = noise2(x / (70 + down * 5), line * 0.42, seed + 44);
+        const dry = ease(0.42, 0.66, drift);
+        const tuft = 0.5 * ease(0.5, 0.8, noise2(x / size, line * 1.6, seed));
+        r1 += (growth.dry[0] - r1) * dry;
+        g1 += (growth.dry[1] - g1) * dry;
+        b1 += (growth.dry[2] - b1) * dry;
+        r1 += (growth.tint[0] - r1) * tuft;
+        g1 += (growth.tint[1] - g1) * tuft;
+        b1 += (growth.tint[2] - b1) * tuft;
+        if (isWet) {
+          const pool = noise2(x / (46 + down * 4), line * 0.6, seed + 45);
+          pond = ease(0.67, 0.69, pool);
+          r1 += (POND[0] - r1) * pond;
+          g1 += (POND[1] - g1) * pond;
+          b1 += (POND[2] - b1) * pond;
+        }
+      }
       const lines = noise2(fan * 900, x / 260, seed + 42) - 0.5;
       const patch = noise2(x / size, line, seed + 43) - 0.5;
-      const tone = 1 + (lines * 0.2 + patch * 0.22) * (1 - 0.5 * far);
+      const tone =
+        1 + (lines * furrows + patch * 0.22) * (1 - 0.5 * far) * (1 - pond);
       const snow = white * clamp(0.86 + patch * 0.5, 0, 1);
       const shine = lit * (1 + patch * 0.8);
       canvas.dot(
@@ -99,10 +129,75 @@ function drawFields(view: View) {
   }
 }
 
+/** Forest without an end, seen across the tops of its trees. */
+function drawCanopy(view: View) {
+  const { seed, trees } = view.look;
+  const isFir = trees === "fir";
+  const rows = 7;
+  for (let i = 0; i < rows; i++) {
+    const near = i / (rows - 1);
+    const foot = 3 + 66 * near ** 1.7;
+    const size = 7 + 21 * near;
+    drawWood(view, veilFor(view, 0.8 - 0.72 * near ** 0.7, foot + 14), {
+      // The land beneath rolls a little, and the tree tops follow it.
+      foot: (x) => foot + size * 0.5 * Math.sin(x / (60 + 50 * near) + i * 2.1),
+      size: isFir ? size * 1.15 : size,
+      count: Math.round((isFir ? 210 : 150) - 100 * near),
+      seed: seed + 10 * i,
+      kind: trees,
+      isDense: true,
+    });
+  }
+}
+
+/** Grass to the horizon, with as many trees as the rain allows. */
+function drawGrassland(view: View) {
+  const { look } = view;
+  const { seed, cover, isMirrored } = look;
+  const side = (x: number) => (isMirrored ? 1000 - x : x);
+  drawFields(view);
+  if (cover === "tundra") return;
+  const isSavanna = cover === "savanna";
+  const thin = isSavanna ? 0.45 : 0.86;
+  const row = (away: number, foot: number, size: number, count: number) =>
+    drawWood(view, veilFor(view, away, foot + 6), {
+      foot: (x) => foot + 2 * Math.sin(x / 60 + foot),
+      size,
+      count,
+      seed: seed + foot,
+      gap: () => thin,
+    });
+  row(0.85, 3, 7, 110);
+  row(0.6, 8, 9, 60);
+  row(0.35, 20, 13, isSavanna ? 26 : 12);
+  // Where winters are hard nothing tall stands alone on the open steppe.
+  if (look.trees === "fir") return;
+  const oak = (
+    x: number,
+    foot: number,
+    tall: number,
+    away: number,
+    i: number,
+  ) =>
+    drawOak(
+      view,
+      veilFor(view, away, foot + 33),
+      side(x),
+      foot,
+      tall * 0.95,
+      tall * (0.92 + 0.16 * hash(seed, 9, i)),
+      seed + 4 + i,
+    );
+  if (isSavanna) oak(705, 17, 56, 0.32, 2);
+  oak(305, 27, isSavanna ? 112 : 84, 0.2, 1);
+}
+
 /** Fields under a wide sky, one spreading tree, and a hedge close to us. */
 export function drawPlains(view: View) {
   const { look } = view;
   const { seed, isMirrored } = look;
+  if (look.cover === "forest") return drawCanopy(view);
+  if (!isWooded(look.cover)) return drawGrassland(view);
   const side = (x: number) => (isMirrored ? 1000 - x : x);
   drawFields(view);
   const belt = veilFor(view, 0.85, 8);

@@ -476,8 +476,7 @@ export function drawBlocks(view: View, site: Site) {
     // The ones that run off the screen have no place in a small town.
     if (small < 1 && (left < 0 || left + wide > 1000)) continue;
     const seed = look.seed * 31 + i;
-    const vary =
-      style === "flats" && !look.seed ? 1 : 0.86 + 0.28 * hash(i, 5, look.seed);
+    const vary = 0.86 + 0.28 * hash(i, 5, look.seed);
     const isNear = away < 0.45;
     if (style === "old" && wasAway > 0.42 && away <= 0.42) {
       const veil = veilFor(view, 0.42 + beyond, 26);
@@ -694,7 +693,7 @@ export function drawLamps(
 
 const CONCRETE: Rgb = [204, 196, 184];
 
-/** The raised railway of Delhi, out of the trees on the left and past us. */
+/** A raised railway, out of the trees on the left and past us. */
 export function drawMetro(view: View, train: number | null) {
   const { canvas, lamp, darkness, horizon, k, look } = view;
   const { scale } = canvas;

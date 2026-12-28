@@ -1,6 +1,8 @@
+import type { Cover } from "@/lib/terrain/climate";
 import { ease } from "../noise";
 import { clamp } from "../svg";
 import { hash, noise2, type Rgb } from "./canvas";
+import { growthOf, isWooded } from "./growth";
 import type { Ground } from "./relief";
 
 /** What a place and its weather do to the land. */
@@ -12,6 +14,9 @@ export interface Look {
   /** How much snow lies about, from 0 to 1. */
   white: number;
   hasSnow: boolean;
+  /** What grows there, and the kind of tree. */
+  cover: Cover;
+  trees: "broad" | "fir";
   isWarm: boolean;
   /** Left and right swapped, so that not every place has the same view. */
   isMirrored: boolean;
@@ -129,14 +134,9 @@ function foldedHeight(
 }
 
 /** One uneven massif, a low pass beside it, and a farther range beyond that. */
-export function mountains({
-  seed,
-  haze,
-  white,
-  hasSnow,
-  isWarm,
-  isMirrored,
-}: Look): Ground {
+export function mountains(look: Look): Ground {
+  const { seed, haze, white, hasSnow, isMirrored } = look;
+  const growth = growthOf(look);
   const spin = hash(seed, 3, 1) * 40;
   const snowline = hasSnow ? 1.5 : 99;
   const eye = 0.42;
@@ -161,15 +161,26 @@ export function mountains({
     eye,
     zoom: 640,
     wide,
-    trees: {
-      kind: isWarm ? "broad" : "fir",
-      size: 0.075,
-      grow: (x, z, h) =>
-        ease(1.25, 0.8, h + 0.7 * (noise2(x * 1.3, z * 1.3, seed + 90) - 0.5)) *
-        ease(0.24, 0.42, noise2(x * 2.6 + spin, z * 2.2, seed + 91)),
-      until: 9.5,
-      gap: 0.032,
-    },
+    trees:
+      growth.trees > 0
+        ? {
+            kind: look.trees,
+            size: 0.075,
+            grow: (x, z, h) =>
+              ease(
+                1.25,
+                0.8,
+                h + 0.7 * (noise2(x * 1.3, z * 1.3, seed + 90) - 0.5),
+              ) *
+              ease(
+                0.24 + 0.5 * (1 - growth.trees),
+                0.42 + 0.5 * (1 - growth.trees),
+                noise2(x * 2.6 + spin, z * 2.2, seed + 91),
+              ),
+            until: 9.5,
+            gap: 0.032,
+          }
+        : undefined,
     height(x, z, fine) {
       const main = ease(9, 16, z) * (1 - ease(20, 26, z));
       const beyond = ease(24, 32, z);
@@ -186,12 +197,10 @@ export function mountains({
     },
     color(x, z, h, slope, into) {
       const grain = noise2(x * 1.3, z * 1.3, seed + 90) - 0.5;
-      paint(into, [131, 124, 120]);
-      paint(
-        into,
-        isWarm ? [82, 112, 62] : [66, 92, 68],
-        ease(1.4, 0.75, h + grain * 0.5),
-      );
+      paint(into, growth.rock);
+      paint(into, growth.low, ease(1.4, 0.75, h + grain * 0.5));
+      if (!isWooded(look.cover))
+        paint(into, growth.dry, ease(0.05, 0.35, grain) * 0.4);
       const lies = ease(
         snowline - 0.35,
         snowline + 0.35,
@@ -210,7 +219,12 @@ export function mountains({
 }
 
 /** Long wooded shoulders that cross each other, with a meadow in the light. */
-export function hills({ seed, haze, white, isWarm, isMirrored }: Look): Ground {
+export function hills(look: Look): Ground {
+  const { seed, haze, white, isWarm, isMirrored } = look;
+  const growth = growthOf(look);
+  const isOpen = !isWooded(look.cover);
+  // Without roots to hold it, the rain cuts the ground into gullies.
+  const gullies = look.cover === "bare" ? 0.2 : 0.09;
   const shift = hash(seed, 4, 5) * 30;
   const frame = { eye: 0.2, zoom: 560, wide: 520 };
   const line = (i: number, ...points: Points) =>
@@ -286,7 +300,13 @@ export function hills({ seed, haze, white, isWarm, isMirrored }: Look): Ground {
       : 0;
     const grown = noise2(x * 1.9 + shift, z * 1.5, seed + 30) + wander * 0.22;
     // Single trees and small clumps stand out in the open.
-    const clump = ease(0.79, 0.82, noise2(x * 10 + shift, z * 8, seed + 32));
+    const rare = isOpen ? 0.2 * (0.55 - growth.trees) : 0;
+    const clump = ease(
+      0.79 + rare,
+      0.82 + rare,
+      noise2(x * 10 + shift, z * 8, seed + 32),
+    );
+    if (isOpen) return growth.trees && clump;
     return Math.max(
       Math.min(ease(0.36, 0.5, grown + 0.1), 1 - ease(-0.45, 0.2, open)),
       clump,
@@ -295,30 +315,29 @@ export function hills({ seed, haze, white, isWarm, isMirrored }: Look): Ground {
   return {
     near: 0.55,
     far: 13,
-    trees: {
-      kind: isWarm ? "broad" : "fir",
-      size: 0.036,
-      grow: wood,
-      until: 4.6,
-      gap: 0.017,
-    },
+    trees: growth.trees
+      ? {
+          kind: look.trees,
+          size: 0.036,
+          grow: wood,
+          until: 4.6,
+          gap: 0.017,
+        }
+      : undefined,
     ...frame,
     height(x, z, fine) {
       return (
         foldedHeight(folds, frame, x, z) +
-        0.09 * z * rough(x / (0.55 * z) + shift, z / 0.8, seed, 3, fine / z)
+        gullies * z * rough(x / (0.55 * z) + shift, z / 0.8, seed, 3, fine / z)
       );
     },
     color(x, z, _h, slope, into) {
       const patch = noise2(x * 1.6 + shift, z * 2.4, seed + 60);
       const fine = noise2(x * 9 + shift, z * 7, seed + 61);
-      paint(into, isWarm ? [126, 156, 72] : [146, 162, 86]);
-      paint(
-        into,
-        isWarm ? [158, 166, 84] : [198, 184, 112],
-        ease(0.42, 0.62, patch) * 0.75,
-      );
-      paint(into, [112, 134, 72], fine * 0.4);
+      paint(into, growth.grass);
+      paint(into, growth.dry, ease(0.42, 0.62, patch) * 0.75);
+      paint(into, growth.tint, fine * 0.4);
+      if (isOpen) paint(into, growth.rock, ease(0.45, 1.1, slope) * 0.7);
       const trees = wood(x, z);
       paint(into, isWarm ? [54, 90, 46] : [56, 80, 52], trees * 0.95);
       const snow = white * (0.94 - 0.2 * trees) * ease(1.6, 0.3, slope);
@@ -541,7 +560,7 @@ export function ice({ seed, haze, isMirrored }: Look): Ground {
 
 /** Cliffs and rocks by the sea: the tops of folds, cut off steeply. */
 export function shore(
-  { seed, haze, white }: Look,
+  look: Look,
   {
     z,
     deep,
@@ -556,6 +575,9 @@ export function shore(
     turf: number;
   },
 ): Ground {
+  const { seed, haze, white } = look;
+  const { rock: stone, grass: green } = growthOf(look);
+  const isGreen = isWooded(look.cover);
   const frame = { eye: 0.07, zoom: 560, wide: 520 };
   const shift = hash(seed, 3, 17) * 30;
   const size = z * 0.075;
@@ -576,9 +598,10 @@ export function shore(
     },
     color(x, at, _h, slope, into) {
       const bed = noise2(x / size + shift, at / size, seed + 8);
-      paint(into, [164 - 26 * bed, 148 - 24 * bed, 134 - 18 * bed]);
+      const [r, g, b] = isGreen ? [164, 148, 134] : stone;
+      paint(into, [r - 26 * bed, g - 24 * bed, b - 18 * bed]);
       const grass = turf * ease(1.5, 0.7, slope + bed * 0.5);
-      paint(into, [124, 140, 82], grass);
+      paint(into, isGreen ? [124, 140, 82] : green, grass);
       paint(into, SNOW, white * ease(1.8, 0.5, slope));
     },
     haze: (at) => 1 - Math.exp(-(at / 12) * (0.8 + 5 * haze)),

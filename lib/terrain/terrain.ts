@@ -1,3 +1,5 @@
+import type { Cover } from "./climate";
+
 export const SCENES = [
   "coast",
   "plains",
@@ -10,6 +12,10 @@ export type Scene = (typeof SCENES)[number];
 /** What the land looks like around a place. */
 export interface Terrain {
   scene: Scene;
+  /** What grows on it. */
+  cover: Cover;
+  /** The kind of tree, where there are any. */
+  trees: "broad" | "fir";
   /** In or right by a big city. */
   isCity: boolean;
   /** Warm enough all year for palms. */
@@ -32,7 +38,10 @@ export function withScene(terrain: Terrain | null, scene: Scene): Terrain {
     isCity: false,
     isTropical: false,
     isFrozen: false,
+    cover: "fields",
+    trees: scene === "plains" ? "broad" : "fir",
     ...terrain,
+    ...(scene === "desert" ? { cover: "bare" } : {}),
     hasSnow: scene === "mountains",
     isAtSea: false,
     scene,

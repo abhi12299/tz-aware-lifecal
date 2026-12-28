@@ -7,6 +7,7 @@ import { clamp, mix, n, WIDTH } from "../svg";
 import { Canvas, hash } from "./canvas";
 import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
+import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
 import { drawPlains } from "./plains";
 import { drawRelief } from "./relief";
@@ -32,6 +33,8 @@ const SHADE = [0.668, 0.722];
 /** For a place that could not be looked up. */
 const UNKNOWN: Terrain = {
   scene: "hills",
+  cover: "fields",
+  trees: "fir",
   isCity: false,
   isTropical: false,
   hasSnow: false,
@@ -39,9 +42,8 @@ const UNKNOWN: Terrain = {
   isAtSea: false,
 };
 
-/** Delhi, and every town that has grown together with it. */
-const isDelhi = (latitude: number, longitude: number) =>
-  Math.hypot(latitude - 28.6, (longitude - 77.15) * 0.88) < 0.4;
+/** Cities that reach this many kilometres out have a railway above the streets. */
+const HUGE = 24;
 
 /** How a city there is built, going by its part of the world. */
 function styleAt(latitude: number, longitude: number): Style {
@@ -141,19 +143,25 @@ export function drawLand(options: LandOptions): {
 
   // One look for a whole city, so that crossing it does not change the view.
   const city = isCity ? cityAt({ latitude, longitude }) : null;
-  const isHome = isCity && scene === "plains" && isDelhi(latitude, longitude);
-  const [lat, lon] = city ?? [Math.round(latitude), Math.round(longitude)];
-  const seed = isHome
-    ? 0
-    : 1 +
-      Math.floor(hash(Math.round(lat * 10), Math.round(lon * 10), 3) * 9000);
+  const [lat, lon, reach] = city ?? [
+    Math.round(latitude),
+    Math.round(longitude),
+    0,
+  ];
+  const seed =
+    1 + Math.floor(hash(Math.round(lat * 10), Math.round(lon * 10), 3) * 9000);
+  const style = isCity ? styleAt(latitude, longitude) : null;
+  // Old towns have theirs under the ground.
+  const hasRailway = scene === "plains" && reach >= HUGE && style !== "old";
   const look: Look = {
     seed,
     haze,
     white: isFrozen ? 1 : options.isSnowing ? 0.9 : 0,
     hasSnow: terrain.hasSnow,
+    cover: terrain.cover,
+    trees: terrain.trees,
     isWarm: terrain.isTropical,
-    isMirrored: !isHome && hash(seed, 2, 3) < 0.5,
+    isMirrored: !hasRailway && hash(seed, 2, 3) < 0.5,
   };
   const { isMirrored } = look;
   const horizon = 0.665 * height;
@@ -166,7 +174,6 @@ export function drawLand(options: LandOptions): {
     darkness: Math.max(darkness, 0.5 * options.gloom),
     awake: awakeAt(hour),
   };
-  const style = isCity ? styleAt(latitude, longitude) : null;
 
   if (scene === "coast")
     drawCoast(view, {
@@ -178,7 +185,7 @@ export function drawLand(options: LandOptions): {
   else if (scene === "plains" && style) {
     drawFarCity(view, style);
     drawBlocks(view, { style });
-    if (isHome) {
+    if (hasRailway) {
       drawLowTown(view);
       drawLamps(view, 9, () => 44, seed + 90);
       drawMetro(view, trainAt(hour, day));
@@ -202,7 +209,8 @@ export function drawLand(options: LandOptions): {
     });
   } else if (scene === "plains" && !isFrozen) drawPlains(view);
   else {
-    const isWild = scene !== "desert" && !isFrozen;
+    // Where trees stand close together, they also frame the view.
+    const isWild = scene !== "desert" && !isFrozen && isWooded(look.cover);
     const ground =
       isFrozen && scene !== "mountains"
         ? ice(look)
@@ -229,7 +237,7 @@ export function drawLand(options: LandOptions): {
         foot,
         tall: 54,
         away: scene === "mountains" ? 0.24 : 0.36,
-        isBare: isFrozen,
+        isBare: isFrozen || !isWooded(look.cover),
       });
       if (isWild) {
         const veil = veilFor(view, 0.3, foot + 16);
@@ -245,7 +253,7 @@ export function drawLand(options: LandOptions): {
       }
     }
     if (isWild) {
-      const kind = terrain.isTropical ? "broad" : "fir";
+      const kind = look.trees;
       const edge = nearEdge(isMirrored);
       drawWood(view, veilFor(view, 0.05, 130), {
         foot: (x) => edge(x) + 14,

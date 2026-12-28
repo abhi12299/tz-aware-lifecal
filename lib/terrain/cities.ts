@@ -1,5 +1,8 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 
+/** The middle of a city, and how many kilometres out it reaches. */
+export type City = [latitude: number, longitude: number, reach: number];
+
 /**
  * The world's big cities as latitude, longitude and how many kilometres out
  * their buildings reach, judged from how many people live there. From GeoNames
@@ -61,14 +64,11 @@ const CITIES = (
   "15;59.9,10.7,14;59.9,30.3,22;60.2,24.9,13"
 )
   .split(";")
-  .map((city) => city.split(",").map(Number));
+  .map((city) => city.split(",").map(Number) as City);
 
 /** The big city that a place is in or right by, and where its middle is. */
-export function cityAt({
-  latitude,
-  longitude,
-}: Place): [latitude: number, longitude: number] | null {
-  let best: number[] | null = null;
+export function cityAt({ latitude, longitude }: Place): City | null {
+  let best: City | null = null;
   for (const city of CITIES) {
     const [lat, lon, reach] = city;
     const north = (latitude - lat) * 111;
@@ -77,5 +77,5 @@ export function cityAt({
     if (Math.hypot(north, east) < reach && reach > (best?.[2] ?? 0))
       best = city;
   }
-  return best && [best[0], best[1]];
+  return best;
 }

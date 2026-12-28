@@ -191,7 +191,9 @@ export function drawCoast(
   },
 ) {
   const { look, canvas } = view;
-  const { seed, isWarm, isMirrored } = look;
+  const { seed, isMirrored } = look;
+  // Nobody plants palms on an empty desert shore, but towns do.
+  const hasPalms = look.isWarm && (look.cover !== "bare" || style !== null);
   const side = (x: number) => (isMirrored ? 1000 - x : x);
   const span = (a: number, b: number) =>
     isMirrored ? { from: 1000 - b, to: 1000 - a } : { from: a, to: b };
@@ -261,7 +263,7 @@ export function drawCoast(
   );
   drawBeach(view, light, hook);
   const close = veilFor(view, 0.1, 80);
-  if (isWarm) {
+  if (hasPalms) {
     drawPalm(view, close, side(26), 46, 128, isMirrored ? -44 : 44, seed + 84);
     drawPalm(view, close, side(-6), 40, 84, isMirrored ? -30 : 30, seed + 85);
   } else {
