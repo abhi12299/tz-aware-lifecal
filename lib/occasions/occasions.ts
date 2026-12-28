@@ -171,7 +171,7 @@ const DRAWINGS: {
   {
     custom: "tents",
     names:
-      /^(Nauryz|Nooruz|Nowruz|Navruz)(?: Holiday| Bayram| Celebration| National Holiday)?$/,
+      /^(Nauryz|Nooruz|Nowruz|Navruz)(?: Holiday| Bayram| Celebration| National Holiday|\/Spring Holiday)?$/,
   },
   { custom: "water", names: /^(Songkran)(?: Holiday)?$|^Maha (Thingyan)\b/ },
   { custom: "thread", names: /^(Raksha Bandhan)$/, isForAll: true },
@@ -234,7 +234,7 @@ const EVENINGS: Partial<Record<Custom, number[]>> = {
   fire: [-1],
   moon: [0],
   grill: [0],
-  harvest: [0, -1],
+  harvest: [-1],
   pumpkin: [0],
 };
 /** On the last evening of the year people come together from this hour. */
@@ -265,7 +265,8 @@ export interface OccasionNow {
  * 3. one that is at home in this part of the country.
  *
  * What has no drawing comes last. If the first one has nothing to show at that
- * hour or in that weather, the next one may.
+ * hour or in that weather, the next one may. The words are always those of the
+ * country's own festival, if there is one that day.
  */
 export function occasionsAt({
   festivals,
@@ -312,6 +313,7 @@ export function occasionsAt({
       {
         now: { name: isDay ? name : null, custom, isDay, isEve, isAfter },
         order,
+        isOwn: !isWorldwide,
       },
     ];
   });
@@ -319,16 +321,19 @@ export function occasionsAt({
     const at = a.findIndex((value, i) => value !== b[i]);
     return at < 0 ? 0 : a[at] - b[at];
   };
-  return found
-    .sort((a, b) => first(a.order, b.order))
-    .map(({ now: one }) => {
-      // Some calendars list the eve too, and the same picture belongs to both.
-      const same = found.filter(({ now }) => now.custom === one.custom);
-      return {
-        ...one,
-        name: one.name ?? same.find(({ now }) => now.name)?.now.name ?? null,
-        isDay: same.some(({ now }) => now.isDay),
-        isEve: same.some(({ now }) => now.isEve),
-      };
-    });
+  found.sort((a, b) => first(a.order, b.order));
+  const own = found.find(({ now, isOwn }) => isOwn && now.name)?.now.name;
+  const all = found.map(({ now: one, isOwn }) => {
+    // Some calendars list the eve too, and the same picture belongs to both.
+    const same = found.filter(({ now }) => now.custom === one.custom);
+    const name = one.name ?? same.find(({ now }) => now.name)?.now.name ?? null;
+    return {
+      ...one,
+      name: isOwn ? name : (own ?? name),
+      isDay: same.some(({ now }) => now.isDay),
+      isEve: same.some(({ now }) => now.isEve),
+    };
+  });
+  const keys = all.map((one) => JSON.stringify(one));
+  return all.filter((_, i) => keys.indexOf(keys[i]) === i);
 }

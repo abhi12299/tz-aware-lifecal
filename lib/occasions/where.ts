@@ -10,7 +10,7 @@ export type Code = (typeof NAMES)[number] | "ID" | "IN" | "LK" | "MY" | "PH";
 /**
  * Whether a holiday is kept at a place in the way that is drawn. A calendar only
  * says that a country has the day, so this can take a drawing away, but it never
- * adds a day. The sources are in DESIGN.md.
+ * adds a day. The sources are in HOLIDAYS.md.
  */
 export type Truth =
   | "drawn"
@@ -30,7 +30,8 @@ interface Rule {
 }
 
 /** Parts of India where few people keep the days of the Hindu calendar. */
-const FAR: Code[] = ["IN-ML", "IN-MZ", "IN-NL", "IN-LD"];
+const HILLS: Code[] = ["IN-ML", "IN-MZ", "IN-NL"];
+const FAR: Code[] = [...HILLS, "IN-LD"];
 
 const RULES: Partial<Record<Custom, Rule>> = {
   party: { other: "drawn", named: ["BN", "SO"] },
@@ -62,7 +63,7 @@ const RULES: Partial<Record<Custom, Rule>> = {
   },
   colors: {
     other: "drawn",
-    named: ["BD", "MU", "IN-AR", "IN-LA", "IN-PY", "IN-SK", "IN-AN", ...FAR],
+    named: ["BD", "MU", "IN-AR", "IN-LA", "IN-PY", "IN-SK", "IN-AN", ...HILLS],
     none: ["IN-KL", "IN-TN", "IN-LD"],
     // The fire there is of another kind, or on another evening.
     noEve: ["NP", "IN-MN"],
@@ -137,6 +138,8 @@ const RULES: Partial<Record<Custom, Rule>> = {
     ],
   },
   tents: { other: "named", drawn: ["KZ", "KG"] },
+  // People on Åland raise a pole and light no fire.
+  fire: { other: "drawn", named: ["FI-01"] },
   water: { other: "drawn", named: ["TH-94", "TH-95", "TH-96"] },
 };
 
