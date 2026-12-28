@@ -181,6 +181,7 @@ export function drawOccasion({
     strength,
     near: light.near,
     isRaining: falling === "rain" || falling === "storm",
+    isStormy: falling === "storm",
     isEve,
     hour,
     seed,

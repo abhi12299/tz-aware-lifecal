@@ -1,5 +1,6 @@
 import { type Ledge, ledge } from "../land/ledge";
-import { LENS } from "../land/near";
+import { LENS, shadeAt } from "../land/near";
+import { ease } from "../noise";
 import { mix, n } from "../svg";
 import { drawDragonBoat, LONG } from "./dragon";
 import type { Evening } from "./lights";
@@ -7,6 +8,7 @@ import { castOf, lightOn, paint } from "./paint";
 import { drawRace } from "./race";
 import type { Point } from "./room";
 import type { Festive, Scene } from "./scene";
+import { above } from "./tabletop";
 
 /**
  * Dragon Boat Festival: a small dragon boat on the terrace wall, dumplings in
@@ -15,14 +17,16 @@ import type { Festive, Scene } from "./scene";
 export const dragonboat: Festive = {
   place: () => ledge,
   draw: (scene) => [
-    { land: isRacing(scene) ? drawRace(scene.evening) : "" },
     scene.onNear(ledge, drawWall),
+    // The shade behind the words would take these, for they are low.
+    above(scene.onNear(ledge, drawHerbs)),
+    { over: isRacing(scene) ? drawRace(scene.evening) : "" },
   ],
 };
 
-/** The races are on the day itself, as long as the weather is good. */
-const isRacing = ({ altitude, isDay, isDry }: Scene) =>
-  isDay && altitude > 4 && isDry;
+/** The races are on the day itself. Rain stops none of them, but thunder does. */
+const isRacing = ({ altitude, isDay, isDry, evening }: Scene) =>
+  isDay && altitude > 4 && (isDry || (evening.isRaining && !evening.isStormy));
 
 /** How thick the slab on the wall is, as in `ledge.ts`. */
 const SLAB = 0.07;
@@ -45,17 +49,16 @@ function drawWall(evening: Evening, wall: Ledge): string {
   const boat = { x: post.to + 13, y: foot - 0.5 * deep };
   const steamer = { x: 957, y: foot - 0.55 * deep };
   const peeled = { x: 910, y: foot - 0.25 * deep };
-  // In the rain the steamer has its lid on, and nothing else to eat is out.
-  const isDry = !evening.isRaining;
+  // In rain or snow the steamer has its lid on, and nothing else to eat is out.
+  const isDry = !evening.isRaining && wall.white === 0;
   const half = (STEAMER.wide / 2000) * metre;
   const middle = boat.x + (0.52 * LONG * metre) / 1000;
   return (
     outlines(evening, wall) +
     shine(evening, wall, middle) +
     shadow(evening, { x: middle, y: boat.y }, 0.4 * LONG * 0.001 * metre) +
-    drawHerbs(evening, wall) +
     shadow(evening, steamer, 1.04 * half) +
-    drawSteamer(evening, steamer, metre) +
+    drawSteamer(evening, steamer, metre, isDry) +
     (isDry ? shadow(evening, peeled, 0.05 * metre) : "") +
     drawDragonBoat(evening, boat, metre) +
     (isDry ? drawPeeled(evening, peeled, metre) : "")
@@ -68,7 +71,8 @@ function outlines({ uid }: Evening, wall: Ledge): string {
   const box = (from: number, y0: number, y1: number) =>
     `M${n(from)} ${n(y0)}H${n(to)}V${n(y1)}H${n(from)}Z`;
   return (
-    `<clipPath id="${uid}top"><path d="${box(post.to + 7, foot - deep, foot)}"/></clipPath>` +
+    `<clipPath id="${uid}top"><path d="${box(post.to, foot - deep, foot)}"/></clipPath>` +
+    `<clipPath id="${uid}post"><path d="M${n(post.from - 20)} ${n(post.top - deep)}H${n(post.to + 7)}V${n(post.top + SLAB * metre)}H${n(post.to)}V${n(post.top + 0.4 * metre)}H${n(post.from)}V${n(post.top + SLAB * metre)}H${n(post.from - 7)}Z"/></clipPath>` +
     `<clipPath id="${uid}front"><path d="${box(post.to, foot, foot + 0.6 * metre)}"/></clipPath>` +
     `<radialGradient id="${uid}spill"><stop offset="0" stop-color="#ffc06a" stop-opacity=".95"/><stop offset=".5" stop-color="#ff9f48" stop-opacity=".46"/><stop offset="1" stop-color="#ff8f3c" stop-opacity="0"/></radialGradient>`
   );
@@ -77,12 +81,22 @@ function outlines({ uid }: Evening, wall: Ledge): string {
 /** The light that comes through the paper, on the wall that the boat is on. */
 function shine(
   { uid, strength }: Evening,
-  { foot, metre }: Ledge,
-  x: number,
+  { foot, metre, post }: Ledge,
+  middle: number,
 ): string {
-  const pool = (clip: string, rx: number, ry: number, share: number) =>
-    `<ellipse clip-path="url(#${uid}${clip})" cx="${n(x)}" cy="${n(foot)}" rx="${n(rx * metre)}" ry="${n(ry * metre)}" fill="url(#${uid}spill)" fill-opacity="${n(share * strength)}"/>`;
-  return pool("top", 0.85, 0.12, 1) + pool("front", 0.72, 0.2, 0.9);
+  const pool = (
+    clip: string,
+    [rx, ry]: [number, number],
+    share: number,
+    [x, y] = [middle, foot],
+  ) =>
+    `<ellipse clip-path="url(#${uid}${clip})" cx="${n(x)}" cy="${n(y)}" rx="${n(rx * metre)}" ry="${n(ry * metre)}" fill="url(#${uid}spill)" fill-opacity="${n(share * strength)}"/>`;
+  return (
+    pool("top", [0.85, 0.12], 1) +
+    pool("front", [0.72, 0.2], 0.9) +
+    // The head shines on the post.
+    pool("post", [0.46, 0.3], 0.8, [post.to + 0.12 * metre, post.top])
+  );
 }
 
 /** Where a thing stands, and its shadow in the light of the day. */
@@ -170,7 +184,12 @@ function lid(tone: Tone, y: number, half: number, tall: number): string {
 }
 
 /** A bamboo steamer, with the dumplings heaped up in it. */
-function drawSteamer(evening: Evening, at: Point, metre: number): string {
+function drawSteamer(
+  evening: Evening,
+  at: Point,
+  metre: number,
+  isOpen: boolean,
+): string {
   const tone = toneOf(evening, 0.5);
   const { wide, tall } = STEAMER;
   const half = wide / 2;
@@ -189,18 +208,17 @@ function drawSteamer(evening: Evening, at: Point, metre: number): string {
     at,
     metre,
     `<ellipse cx="0" cy="${-tall}" rx="${half}" ry="11" fill="${dark}"/>` +
-      (evening.isRaining
-        ? ""
-        : HEAP.map((place, i) => dumpling(tone, y, place, THREADS[i])).join(
-            "",
-          )) +
+      (isOpen
+        ? HEAP.map((place, i) => dumpling(tone, y, place, THREADS[i])).join("")
+        : "") +
       shape(
         `M${-half} ${-tall}Q0 ${-tall + 12} ${half} ${-tall}V-2Q0 8 ${-half} -2Z`,
         tone("#cfa261", y),
       ) +
       line(slats, dark, 2.5) +
-      band(tall + (evening.isRaining ? 20 : 0), evening.isRaining ? 42 : 22) +
-      (evening.isRaining ? lid(tone, y, half, tall) : "") +
+      (isOpen
+        ? band(tall, 22)
+        : band(tall + 20, 42) + lid(tone, y, half, tall)) +
       band(22, 20),
   );
 }
@@ -257,19 +275,47 @@ const STEMS = [
 const SPRIG =
   "M0 0C6 -14 6 -22 2 -36C14 -34 20 -30 24 -22C24 -36 30 -50 44 -62C48 -48 46 -36 40 -26C52 -34 64 -36 78 -32C68 -18 56 -10 42 -10C50 -4 54 2 54 10C34 10 14 8 0 0Z";
 
+/**
+ * Colours on the post. They take the shade behind the words only in part, but
+ * beside long words they go into it with the wall. The lamp in the boat is on
+ * the right of them.
+ */
+function postTone(evening: Evening, { metre, post, words }: Ledge) {
+  const { horizon, k, near, strength } = evening;
+  return (color: string, { x, y }: Point, lit = 1) => {
+    const plain = paint(evening, color, horizon, {
+      lit: lit * lightOn(evening, 0),
+    });
+    const close = ease(post.from - 0.1 * metre, post.to, x);
+    const warm = (0.5 + 0.34 * close) * strength;
+    const seen = mix(plain, mix(color, "#b8682e", 0.3), warm);
+    const low = ease(10 * k, 105 * k, y - horizon) * (0.5 - 0.26 * strength);
+    return mix(
+      mix(seen, near, low),
+      near,
+      words ? 0.9 * shadeAt(words, x, y) : 0,
+    );
+  };
+}
+
 /** Herbs against bad luck: tied to the post, with two small pouches beside. */
-function drawHerbs(evening: Evening, { metre, post }: Ledge): string {
-  const tone = toneOf(evening, 0.36);
+function drawHerbs(evening: Evening, wall: Ledge): string {
+  const { metre, post } = wall;
+  const tone = postTone(evening, wall);
   const tie = {
     x: post.from + 0.42 * (post.to - post.from),
     y: post.top + 0.13 * metre,
   };
-  const high = post.top - 0.05 * metre;
+  /** A place in the bunch, so many millimetres from where it is tied. */
+  const at = (right: number, up: number): Point => ({
+    x: tie.x + (right * metre) / 1000,
+    y: tie.y - (up * metre) / 1000,
+  });
   const blades = BLADES.map(([lean, tall], i) => {
     const bend = 0.3 * lean;
     return shape(
       `M-9 0Q${n(bend - 16)} ${-tall / 2} ${lean} ${-tall}Q${n(bend + 16)} ${-tall / 2} 9 0Z`,
-      tone(i % 2 ? "#7fae58" : "#5f9550", high, 1.3),
+      tone(i % 2 ? "#7fae58" : "#5f9550", at(lean, 0.6 * tall), 1.3),
     );
   }).join("");
   const stems = STEMS.map(([lean, tall], i) => {
@@ -283,18 +329,18 @@ function drawHerbs(evening: Evening, { metre, post }: Ledge): string {
     return (
       line(
         `M0 0Q${n(0.1 * lean)} ${-tall / 2} ${lean} ${-tall}`,
-        tone("#8a9670", high),
+        tone("#8a9670", at(lean, 0.5 * tall)),
         5,
       ) +
-      `<g fill="${tone(i % 2 ? "#b4c39a" : "#94a87c", high, 1.3)}">${leaves}</g>`
+      `<g fill="${tone(i % 2 ? "#b4c39a" : "#94a87c", at(1.4 * lean, 0.6 * tall), 1.3)}">${leaves}</g>`
     );
   }).join("");
   const cut = line(
     "M-14 74L0 0L-4 82M10 70L0 0L22 60",
-    tone("#6f8a4e", tie.y),
+    tone("#6f8a4e", tie),
     8,
   );
-  const red = tone("#dc4637", post.top, 1.5);
+  const red = tone("#d9493a", tie, 1.3);
   const bow =
     shape(
       "M0 0C-22 -34 -62 -34 -58 -4C-56 18 -22 14 0 0C22 -34 62 -34 58 -4C56 18 22 14 0 0Z",
@@ -302,34 +348,38 @@ function drawHerbs(evening: Evening, { metre, post }: Ledge): string {
     ) +
     shape(
       "M-4 2L-34 76L-18 72L-10 84L4 4ZM4 2L30 70L16 70L10 80L-2 4Z",
-      tone("#a82a22", tie.y - 6),
+      tone("#a82a22", tie),
     ) +
-    shape("M-10 -12H10V10H-10Z", tone("#a82a22", tie.y - 6));
+    shape("M-10 -12H10V10H-10Z", tone("#a82a22", tie));
   const high2 = 0.022 * metre;
   // It goes around the post, so its side toward the middle has it too.
   const share = 1 / (1 + (0.32 * metre) / evening.k / LENS);
   const back = (y: number) =>
     `${n(500 + (post.from - 500) * share)} ${n(evening.horizon + (y - evening.horizon) * share)}`;
   const [above, below] = [tie.y - high2, tie.y + high2];
+  // Its colour runs from the shade beside the words to the light of the lamp.
+  const stops = [0, 0.25, 0.5, 0.75, 1].map((share) => {
+    const x = post.from + share * (post.to - post.from);
+    return `<stop offset="${share}" stop-color="${tone("#a82f28", { x, y: tie.y })}"/>`;
+  });
   const ribbon =
+    `<linearGradient id="${evening.uid}ribbon" gradientUnits="userSpaceOnUse" x1="${n(post.from)}" y1="0" x2="${n(post.to)}" y2="0">${stops.join("")}</linearGradient>` +
     shape(
       `M${back(above)}L${n(post.from)} ${n(above)}V${n(below)}L${back(below)}Z`,
-      tone("#8c2620", tie.y - 6, 0.6),
+      tone("#8c2620", { x: 500 + (post.from - 500) * share, y: tie.y }, 0.6),
     ) +
     shape(
       `M${n(post.from)} ${n(above)}H${n(post.to)}V${n(below)}H${n(post.from)}Z`,
-      tone("#a82f28", tie.y - 6),
+      `url(#${evening.uid}ribbon)`,
     );
   return (
     inPlace(tie, metre, blades + stems + cut) +
     ribbon +
     inPlace(tie, metre, bow) +
-    drawPouches(
-      evening,
-      tone,
-      { x: post.to - 0.055 * metre, y: post.top + 0.2 * SLAB * metre },
-      metre,
-    )
+    drawPouches(evening, wall, {
+      x: post.to - 0.055 * metre,
+      y: post.top + 0.2 * SLAB * metre,
+    })
   );
 }
 
@@ -337,13 +387,14 @@ function drawHerbs(evening: Evening, { metre, post }: Ledge): string {
 const SILK = ["#e8ad45", "#3f6fa3"];
 
 /** Two pouches with herbs in them, on cords from one nail. */
-function drawPouches(evening: Evening, tone: Tone, nail: Point, metre: number) {
+function drawPouches(evening: Evening, wall: Ledge, nail: Point): string {
   // Silk would be spoiled in the rain.
-  if (evening.isRaining) return "";
-  // Painted as if they were higher up, or the shade below would take them.
-  const y = evening.horizon;
+  if (evening.isRaining || wall.white > 0) return "";
+  const { metre } = wall;
+  const tone = postTone(evening, wall);
+  const low = { x: nail.x, y: nail.y + 0.12 * metre };
   const pouch = (long: number, color: string, turn: number) => {
-    const gold = tone(color === SILK[0] ? "#c23a30" : "#e2b04a", y, 1.3);
+    const gold = tone(color === SILK[0] ? "#c23a30" : "#e2b04a", low, 1.3);
     return (
       `<g transform="rotate(${turn})">` +
       line(`M0 0V${long}`, gold, 5) +
@@ -351,7 +402,7 @@ function drawPouches(evening: Evening, tone: Tone, nail: Point, metre: number) {
       line("M-9 74V122M-3 74V130M3 74V130M9 74V122", gold, 5) +
       shape(
         "M-14 4C-50 20 -46 64 0 76C46 64 50 20 14 4L22 -10H-22Z",
-        tone(color, y, 1.2),
+        tone(color, low, 1.2),
       ) +
       line("M-15 4H15M-26 44Q-13 28 0 44Q13 60 26 44", gold, 5) +
       "</g></g>"
@@ -362,6 +413,6 @@ function drawPouches(evening: Evening, tone: Tone, nail: Point, metre: number) {
     metre,
     pouch(96, SILK[1], 10) +
       pouch(56, SILK[0], -6) +
-      `<circle r="8" fill="${tone("#4a4038", y)}"/>`,
+      `<circle r="8" fill="${tone("#4a4038", nail)}"/>`,
   );
 }
