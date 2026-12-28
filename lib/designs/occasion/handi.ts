@@ -179,9 +179,9 @@ const DROP =
 const SOFT = [1.14, 1.07, 1, 0.93, 0.86, 0.79, 0.72];
 
 /**
- * The pot hangs more than a metre before the wall, so its shadow is well apart
- * from it, lower and to the side. No coconut can be told in it, or it would look
- * like somebody's head and shoulders.
+ * The pot hangs before the wall, so its shadow is lower and to the side, but it
+ * begins behind the pot. Apart from it, it would look like a stain. No coconut can
+ * be told in it, or it would look like somebody's head and shoulders.
  */
 function drawShadow(evening: Evening, { front, side, hook }: Lane): string {
   const { strength, spots, uid } = evening;
@@ -189,10 +189,10 @@ function drawShadow(evening: Evening, { front, side, hook }: Lane): string {
   const { metre } = front;
   const isLit = strength > BULBS_WIN;
   const share = isLit
-    ? 0.2 * ease(BULBS_WIN, 1, strength)
-    : 0.28 * (1 - strength) * ease(0.15, 0.6, direct[0]);
+    ? 0.13 * ease(BULBS_WIN, 1, strength)
+    : 0.17 * (1 - strength) * ease(0.15, 0.6, direct[0]);
   if (share < 0.02) return "";
-  const aside = -sideOf(evening) * (0.5 + 0.06 * Math.abs(castOf(evening)));
+  const aside = -sideOf(evening) * (0.27 + 0.05 * Math.abs(castOf(evening)));
   const down = (0.09 + 0.06 * up) * metre;
   // The wall is farther off than the pot, so all of it is a little smaller.
   const size = (SIZE.pot * metre) / 100;
@@ -287,7 +287,7 @@ function drawRope(evening: Evening, { piers, hook }: Lane): string {
       if (thing === "strand") return strand(evening, p, isGold) + head;
       // Paper would not last in the rain.
       const color = PAPER[(Math.floor(i / ROUND.length) + half) % 2];
-      return (evening.isRaining ? "" : strip(evening, p, color)) + head;
+      return (evening.isFalling ? "" : strip(evening, p, color)) + head;
     }),
   );
   const ties = ends.map(({ pier, tie }, i) =>
