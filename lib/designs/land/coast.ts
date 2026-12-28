@@ -116,11 +116,10 @@ function drawSea(view: View, light: Light, { source, town }: Glitter) {
 }
 
 /** Lays a piece of rocky shore over what is there. */
-function drawShore(view: View, ...[site]: [Parameters<typeof shore>[1]]) {
-  const { canvas, look, lamp, horizon } = view;
-  const layer = canvas.layer();
-  drawRelief(layer, shore(look, site), lamp, horizon);
-  canvas.over(layer);
+function drawShore(view: View, site: Parameters<typeof shore>[1]) {
+  const layer = view.canvas.layer();
+  drawRelief({ ...view, canvas: layer }, shore(view.look, site));
+  view.canvas.over(layer);
 }
 
 /** Sand that hooks in from one side, wet where the last wave ran back. */
@@ -183,22 +182,20 @@ export function drawCoast(
     source,
     style,
     isAtSea,
-    isMirrored,
   }: {
     light: Light;
     source: Source | null;
     /** The town along the shore, if this is a big city. */
     style: Style | null;
     isAtSea: boolean;
-    isMirrored: boolean;
   },
 ) {
-  const { look } = view;
-  const { seed, isWarm } = look;
+  const { look, canvas } = view;
+  const { seed, isWarm, isMirrored } = look;
   const side = (x: number) => (isMirrored ? 1000 - x : x);
   const span = (a: number, b: number) =>
     isMirrored ? { from: 1000 - b, to: 1000 - a } : { from: a, to: b };
-  const town = style ? span(624, 1010) : null;
+  const town = style && !isAtSea ? span(640, 1000) : null;
   drawSea(view, light, { source, town: town && [town.from, town.to] });
   if (isAtSea) return;
 
@@ -227,14 +224,18 @@ export function drawCoast(
     turf: 1,
   });
   if (town && style) {
-    drawBlocks(view, {
-      style,
-      ...town,
-      size: 0.72,
-      foot: -3,
-      beyond: 0.12,
-      isMirrored: !isMirrored,
-    });
+    drawBlocks(view, { style, ...town, size: 0.72, foot: 2.5, beyond: 0.12 });
+    // A wall along the water, for all of it to stand on.
+    const stone = under([176, 170, 160], view.lamp, 0.25, 0.75);
+    const { horizon, k } = view;
+    canvas.box(
+      town.from - 4,
+      horizon - 0.6 * k,
+      town.to + 4,
+      horizon + 4 * k,
+      stone,
+      land,
+    );
     drawWood(view, land, {
       foot: () => 0.5,
       size: 5,

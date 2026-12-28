@@ -16,10 +16,10 @@ const EARTH: Rgb = [160, 128, 94];
  * Strips of crops that open out like a fan toward us, so that flat land has a
  * near and a far without any lines running to a point.
  */
-function drawFields(view: View, isMirrored: boolean) {
+function drawFields(view: View) {
   const { canvas, lamp, look, horizon, k } = view;
   const { width, rows, scale } = canvas;
-  const { seed, white } = look;
+  const { seed, white, isMirrored } = look;
   const { sky, direct } = lamp;
   const veil = veilFor(view, 0.5, 6);
   // Flat ground takes a low Sun only on the tops of the crops.
@@ -100,11 +100,11 @@ function drawFields(view: View, isMirrored: boolean) {
 }
 
 /** Fields under a wide sky, one spreading tree, and a hedge close to us. */
-export function drawPlains(view: View, isMirrored: boolean) {
+export function drawPlains(view: View) {
   const { look } = view;
-  const { seed } = look;
+  const { seed, isMirrored } = look;
   const side = (x: number) => (isMirrored ? 1000 - x : x);
-  drawFields(view, isMirrored);
+  drawFields(view);
   const belt = veilFor(view, 0.85, 8);
   const open = (x: number) => (side(x) > 530 && side(x) < 800 ? 1 : 0.12);
   drawWood(view, belt, {

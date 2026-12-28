@@ -153,8 +153,9 @@ export function drawLand(options: LandOptions): {
     white: isFrozen ? 1 : options.isSnowing ? 0.9 : 0,
     hasSnow: terrain.hasSnow,
     isWarm: terrain.isTropical,
+    isMirrored: !isHome && hash(seed, 2, 3) < 0.5,
   };
-  const isMirrored = !isHome && hash(seed, 2, 3) < 0.5;
+  const { isMirrored } = look;
   const horizon = 0.665 * height;
   const view: View = {
     canvas,
@@ -173,11 +174,10 @@ export function drawLand(options: LandOptions): {
       source: sun.up > 0 ? sun : moon,
       style,
       isAtSea: terrain.isAtSea,
-      isMirrored,
     });
   else if (scene === "plains" && style) {
-    drawFarCity(view, style, isMirrored);
-    drawBlocks(view, { style, isMirrored });
+    drawFarCity(view, style);
+    drawBlocks(view, { style });
     if (isHome) {
       drawLowTown(view);
       drawLamps(view, 9, () => 44, seed + 90);
@@ -200,7 +200,7 @@ export function drawLand(options: LandOptions): {
       color: [66, 84, 44],
       isDense: true,
     });
-  } else if (scene === "plains" && !isFrozen) drawPlains(view, isMirrored);
+  } else if (scene === "plains" && !isFrozen) drawPlains(view);
   else {
     const isWild = scene !== "desert" && !isFrozen;
     const ground =
@@ -209,15 +209,17 @@ export function drawLand(options: LandOptions): {
         : { mountains, hills, desert, plains: hills }[scene](look);
     if (scene === "desert" && style) {
       // The town lies in the gap behind the great dune.
-      drawRelief(canvas, { ...ground, near: 4.2 }, view.lamp, horizon);
+      drawRelief(view, { ...ground, near: 4.2 });
       const [from, to] = isMirrored ? [210, 540] : [460, 790];
       const site = { foot: 15, tall: 62, away: 0.5, isBare: true };
       drawRibbon(view, style, { from, to, ...site });
       const front = canvas.layer();
-      drawRelief(front, { ...ground, far: 4.2 }, view.lamp, horizon);
+      drawRelief({ ...view, canvas: front }, { ...ground, far: 4.2 });
       canvas.over(front);
-    } else
-      plantSlopes(view, ground, drawRelief(canvas, ground, view.lamp, horizon));
+    } else {
+      const relief = drawRelief(view, ground);
+      if (!isFrozen) plantSlopes(view, ground, relief);
+    }
     if (scene !== "desert" && style) {
       const foot = scene === "mountains" ? 40 : 34;
       const [from, to] = isMirrored ? [250, 690] : [310, 750];
@@ -226,7 +228,7 @@ export function drawLand(options: LandOptions): {
         to,
         foot,
         tall: 54,
-        away: 0.44,
+        away: scene === "mountains" ? 0.24 : 0.36,
         isBare: isFrozen,
       });
       if (isWild) {

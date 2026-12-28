@@ -1,6 +1,6 @@
 import { clamp } from "../svg";
-import { type Canvas, type Rgb, room } from "./canvas";
-import type { Lamp } from "./light";
+import { type Rgb, room } from "./canvas";
+import type { View } from "./view";
 
 /** A piece of country, as heights and colours over a plane. */
 export interface Ground {
@@ -9,7 +9,7 @@ export interface Ground {
   far: number;
   /** Height of the eye. */
   eye: number;
-  /** Units up the screen for a rise of 1 seen from a distance of 1. */
+  /** The same as in `Relief`, on a tall screen and if there is room. */
   zoom: number;
   /** Units across the screen for a step of 1 at a distance of 1. */
   wide: number;
@@ -43,6 +43,18 @@ export interface Ground {
   isShore?: boolean;
 }
 
+/** What a piece of land came to on the screen, for things to stand on it. */
+export interface Relief {
+  /** How far away what each dot shows is. */
+  seenAt: Float32Array;
+  /** Units up the screen for a rise of 1 seen from a distance of 1. */
+  zoom: number;
+}
+
+/** Room kept above the highest peak, for the trees on it. */
+const HEADROOM = 24;
+/** Units by which a slope counts as seen though others stand before it. */
+const MARGIN = 20;
 /** Dots between one line of sight and the next. */
 const STEP = 3;
 
@@ -50,32 +62,53 @@ const STEP = 3;
  * Draws land as the eye meets it: from the feet outward, each step farther
  * only where it stands above what is already there. Slopes take their light
  * from where the Sun or Moon really is, and throw shadows when it is low.
- * Returns how far away what each dot shows is, for things to stand on it.
+ * Whatever would reach out of the strip is drawn lower, all in one measure.
  */
 export function drawRelief(
-  canvas: Canvas,
+  { canvas, lamp, horizon, k }: View,
   ground: Ground,
-  lamp: Lamp,
-  horizon: number,
-): Float32Array {
+): Relief {
   const { width, rows, scale, data, air } = canvas;
-  const { near, far, eye, zoom, wide, steps = 108 } = ground;
-  const { isShore } = ground;
+  const { near, far, eye, wide, isShore, steps = 108 } = ground;
   const step = Math.max(2, Math.round(STEP * Math.min(1, scale)));
   const columns = Math.ceil(width / step) + 3;
   const depth = Float32Array.from(
     { length: steps + 1 },
-    (_, k) => near * (far / near) ** (k / steps),
+    (_, j) => near * (far / near) ** (j / steps),
   );
   const across = (c: number) => ((c - 0.5) * step) / scale - 500;
   const gapAt = (z: number) => (step / scale / wide) * z;
 
   const heights = new Float32Array(columns * (steps + 1));
-  for (let k = 0; k <= steps; k++) {
-    const z = depth[k];
+  for (let j = 0; j <= steps; j++) {
+    const z = depth[j];
     const fine = gapAt(z);
     for (let c = 0; c < columns; c++)
-      heights[k * columns + c] = ground.height((across(c) / wide) * z, z, fine);
+      heights[j * columns + c] = ground.height((across(c) / wide) * z, z, fine);
+  }
+
+  let highest = 0;
+  for (let j = 0; j <= steps; j++)
+    for (let c = 0; c < columns; c++)
+      highest = Math.max(highest, (heights[j * columns + c] - eye) / depth[j]);
+  const level = canvas.row(horizon);
+  const space = level / scale - HEADROOM * k;
+  const zoom = Math.min(ground.zoom * k, space / Math.max(1e-6, highest));
+
+  // What stands behind something nearer, or below the strip, needs no colour.
+  const isSeen = new Uint8Array(heights.length);
+  for (let c = 0; c < columns; c++) {
+    let top = rows + 1;
+    for (let j = 0; j <= steps; j++) {
+      const at = j * columns + c;
+      const y = level + ((eye - heights[at]) / depth[j]) * zoom * scale;
+      // A little may still peek out between two columns.
+      if (y >= top + MARGIN * scale) continue;
+      top = Math.min(top, y);
+      for (let row = Math.max(0, j - 2); row <= Math.min(steps, j + 2); row++)
+        for (let i = Math.max(0, c - 1); i <= Math.min(columns - 1, c + 1); i++)
+          isSeen[row * columns + i] = 1;
+    }
   }
 
   // The colour of every point of that net, with its light and its air.
@@ -84,18 +117,20 @@ export function drawRelief(
   const isRight = lamp.right > 0;
   const drop = Math.max(0.04, lamp.up) / Math.max(0.1, Math.abs(lamp.right));
   const isLow = drop < 1.4;
-  for (let k = 0; k <= steps; k++) {
-    const z = depth[k];
-    const before = Math.max(0, k - 1);
-    const after = Math.min(steps, k + 1);
+  for (let j = 0; j <= steps; j++) {
+    const z = depth[j];
+    const before = Math.max(0, j - 1);
+    const after = Math.min(steps, j + 1);
     const deep = depth[after] - depth[before];
     const gap = gapAt(z);
     let shadow = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < columns; i++) {
       // Toward the light first, so that shadows can be carried along.
       const c = isRight ? columns - 1 - i : i;
-      const at = k * columns + c;
+      const at = j * columns + c;
       const h = heights[at];
+      if (isLow) shadow = Math.max(h, shadow - drop * gap);
+      if (!isSeen[at]) continue;
       const slopeX =
         (heights[c < columns - 1 ? at + 1 : at] -
           heights[c > 0 ? at - 1 : at]) /
@@ -107,10 +142,7 @@ export function drawRelief(
         0,
         (lamp.up - slopeX * lamp.right - slopeZ * lamp.away) * size,
       );
-      if (isLow) {
-        shadow = Math.max(h, shadow - drop * gap);
-        lit *= 1 - clamp((shadow - h) / (gap * 1.4), 0, 0.94);
-      }
+      if (isLow) lit *= 1 - clamp((shadow - h) / (gap * 1.4), 0, 0.94);
       // Ground that faces the sky gets more of its light than a wall does.
       const open = 0.56 + 0.44 * size;
       ground.color(
@@ -129,7 +161,6 @@ export function drawRelief(
     }
   }
 
-  const level = canvas.row(horizon);
   const seenAt = room(2, width * rows);
   for (let x = 0; x < width; x++) {
     const place = x / step + 0.5;
@@ -138,10 +169,10 @@ export function drawRelief(
     let seen = rows;
     let lastY = rows + 1;
     let last = c;
-    for (let k = 0; k <= steps && seen > 0; k++) {
-      const at = k * columns + c;
+    for (let j = 0; j <= steps && seen > 0; j++) {
+      const at = j * columns + c;
       const h = heights[at] + (heights[at + 1] - heights[at]) * t;
-      const y = level + ((eye - h) / depth[k]) * zoom * scale;
+      const y = level + ((eye - h) / depth[j]) * zoom * scale;
       if (y < seen && isShore && h <= 0) seen = Math.max(0, y);
       else if (y < seen) {
         const end = Math.max(0, y);
@@ -159,7 +190,7 @@ export function drawRelief(
             data[into + i] += (from + (to - from) * on) * cover;
           }
           data[into + 3] += cover;
-          seenAt[row * width + x] = depth[k];
+          seenAt[row * width + x] = depth[j];
         }
         seen = end;
       }
@@ -167,5 +198,5 @@ export function drawRelief(
       last = at;
     }
   }
-  return seenAt;
+  return { seenAt, zoom };
 }

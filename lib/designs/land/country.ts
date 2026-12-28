@@ -13,6 +13,8 @@ export interface Look {
   white: number;
   hasSnow: boolean;
   isWarm: boolean;
+  /** Left and right swapped, so that not every place has the same view. */
+  isMirrored: boolean;
 }
 
 /** Layers of noise around 0, without what is too fine to see from here. */
@@ -133,9 +135,9 @@ export function mountains({
   white,
   hasSnow,
   isWarm,
+  isMirrored,
 }: Look): Ground {
   const spin = hash(seed, 3, 1) * 40;
-  const isMirrored = hash(seed, 5, 1) < 0.5;
   const snowline = hasSnow ? 1.5 : 99;
   const eye = 0.42;
   const wide = 520;
@@ -208,9 +210,8 @@ export function mountains({
 }
 
 /** Long wooded shoulders that cross each other, with a meadow in the light. */
-export function hills({ seed, haze, white, isWarm }: Look): Ground {
+export function hills({ seed, haze, white, isWarm, isMirrored }: Look): Ground {
   const shift = hash(seed, 4, 5) * 30;
-  const isMirrored = hash(seed, 6, 5) < 0.5;
   const frame = { eye: 0.2, zoom: 560, wide: 520 };
   const line = (i: number, ...points: Points) =>
     curve(
@@ -274,17 +275,20 @@ export function hills({ seed, haze, white, isWarm }: Look): Ground {
     const at = 500 + (x / z) * frame.wide;
     const across = isMirrored ? 1000 - at : at;
     const isShoulder = z > 1.12 && z < 2.05;
-    const wander = noise2(x * 5 + shift, z * 5, seed + 31) - 0.5;
+    const wander =
+      noise2(x * 5 + shift, z * 5, seed + 31) * 0.6 +
+      noise2(x * 14 + shift, z * 12, seed + 34) * 0.4 -
+      0.5;
     const open = isShoulder
       ? 1 -
-        ((across + wander * 60 - 395) / 122) ** 2 -
-        ((z + wander * 0.25 - 1.52) / 0.36) ** 2
+        ((across + wander * 110 - 395) / 122) ** 2 -
+        ((z + wander * 0.4 - 1.52) / 0.36) ** 2
       : 0;
     const grown = noise2(x * 1.9 + shift, z * 1.5, seed + 30) + wander * 0.22;
     // Single trees and small clumps stand out in the open.
     const clump = ease(0.79, 0.82, noise2(x * 10 + shift, z * 8, seed + 32));
     return Math.max(
-      Math.min(ease(0.4, 0.45, grown + 0.12), 1 - ease(-0.04, 0.08, open)),
+      Math.min(ease(0.36, 0.5, grown + 0.1), 1 - ease(-0.45, 0.2, open)),
       clump,
     );
   };
@@ -323,15 +327,14 @@ export function hills({ seed, haze, white, isWarm }: Look): Ground {
     haze: (z, h) =>
       1 -
       Math.exp(
-        -(z / 13) * (1.5 + 5.5 * haze) -
+        -(z / 13) * (2 + 5.5 * haze) -
           haze * 1.1 * Math.exp(-h * 5) * ease(0.8, 3, z),
       ),
   };
 }
 
 /** One great dune whose edge winds down toward us, and an empty distance. */
-export function desert({ seed, haze, white }: Look): Ground {
-  const isMirrored = hash(seed, 6, 9) < 0.5;
+export function desert({ seed, haze, white, isMirrored }: Look): Ground {
   const side = isMirrored ? -1 : 1;
   const shift = hash(seed, 1, 9) * 30;
   const frame = { eye: 0.15, zoom: 560, wide: 520 };
@@ -448,9 +451,8 @@ export function desert({ seed, haze, white }: Look): Ground {
 }
 
 /** Snow that never melts: long low drifts, and a few bare peaks far away. */
-export function ice({ seed, haze }: Look): Ground {
+export function ice({ seed, haze, isMirrored }: Look): Ground {
   const shift = hash(seed, 2, 13) * 30;
-  const isMirrored = hash(seed, 6, 13) < 0.5;
   const frame = { eye: 0.16, zoom: 560, wide: 520 };
   const folds: Fold[] = [
     {

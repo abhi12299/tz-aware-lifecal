@@ -1,7 +1,7 @@
 import { clamp } from "../svg";
 import { type Canvas, hash, noise2, type Rgb, type Veil } from "./canvas";
 import { under } from "./light";
-import type { Ground } from "./relief";
+import type { Ground, Relief } from "./relief";
 import type { View } from "./view";
 
 export const LEAF: Rgb = [84, 104, 52];
@@ -271,6 +271,52 @@ export function stroke(
     }
 }
 
+/**
+ * Darkens the ground where something stands on it, and a longer way on the side
+ * that a low light does not reach.
+ */
+function castShadow(
+  { canvas, lamp, horizon, k }: View,
+  veil: Veil,
+  {
+    x,
+    foot,
+    wide,
+    tall,
+  }: { x: number; foot: number; wide: number; tall: number },
+) {
+  const { scale } = canvas;
+  const [cx, cy] = [x * scale, canvas.row(horizon + foot * k)];
+  const low = Math.min(2.2, Math.abs(lamp.right) / Math.max(0.16, lamp.up));
+  const strong = Math.min(1, (lamp.direct[0] + lamp.direct[1]) * 0.9);
+  const away = lamp.right > 0 ? -1 : 1;
+  const long = Math.max(1, tall * low * k * scale);
+  const [rx, ry] = [wide * scale, wide * 0.2 * scale];
+  const reach = Math.max(rx, long);
+  for (
+    let y = Math.max(0, Math.floor(cy - ry * 2));
+    y < Math.min(canvas.rows, cy + ry * 2);
+    y++
+  ) {
+    const v = (y + 0.5 - cy) / ry;
+    for (
+      let px = Math.max(0, Math.floor(cx - reach));
+      px < Math.min(canvas.width, cx + reach);
+      px++
+    ) {
+      const u = (px + 0.5 - cx) / rx;
+      const contact = Math.max(0, 1 - u * u - v * v) * 0.5;
+      const along = ((px + 0.5 - cx) * away) / long;
+      const thin = 0.45 + 0.75 * along;
+      const cast =
+        along > 0 && along < 1
+          ? strong * 0.34 * (1 - along) * Math.max(0, 1 - (v / thin) ** 2)
+          : 0;
+      canvas.dim(px, y, (1 - (1 - contact) * (1 - cast)) * (1 - veil[y]));
+    }
+  }
+}
+
 /** One tree that stands alone, with daylight under its branches. */
 export function drawOak(
   view: View,
@@ -285,13 +331,23 @@ export function drawOak(
   const y = horizon + foot * k;
   const wood = under(BARK, lamp, 0.12, 0.5);
   const high = tall * k;
+  castShadow(view, veil, { x, foot, wide: wide * 0.2, tall });
   stroke(
     canvas,
-    [x, y + 2, x + 1, y - high * 0.5],
+    [x, y - 3 * k, x + 1, y - high * 0.5],
     [7.5 * k, 4.5 * k],
     wood,
     veil,
   );
+  // Its roots spread where it goes into the ground.
+  for (const way of [-1, 1])
+    stroke(
+      canvas,
+      [x + way * 1.4, y - 5 * k, x + way * 7, y + 0.4 * k],
+      [5 * k, 0.8 * k],
+      wood,
+      veil,
+    );
   for (const [dx, up] of [
     [-0.32, 0.62],
     [0.3, 0.66],
@@ -349,7 +405,16 @@ export function drawPalm(
     0.3 * Math.max(0.2, Math.abs(lamp.right)),
     0.6,
   );
-  let [px, py] = [x, y];
+  castShadow(view, veil, { x, foot, wide: tall * 0.17, tall });
+  let [px, py] = [x, y - 2 * k];
+  for (const way of [-1, 1])
+    stroke(
+      canvas,
+      [x + way, y - 4 * k, x + way * tall * 0.055, y + 0.6 * k],
+      [tall * 0.04 * k, 0.8 * k],
+      wood,
+      veil,
+    );
   const parts = 9;
   for (let i = 1; i <= parts; i++) {
     const t = i / parts;
@@ -400,8 +465,12 @@ export function drawPalm(
  * Trees on the slopes of a piece of land, the farthest first. `seenAt` tells
  * how far off each dot is, so none is drawn that stands behind a hill.
  */
-export function plantSlopes(view: View, ground: Ground, seenAt: Float32Array) {
-  const { trees, eye, zoom, wide, near, height, haze } = ground;
+export function plantSlopes(
+  view: View,
+  ground: Ground,
+  { seenAt, zoom }: Relief,
+) {
+  const { trees, eye, wide, near, height, haze } = ground;
   if (!trees) return;
   const { canvas, horizon, look } = view;
   const { width, rows, scale } = canvas;
@@ -426,7 +495,9 @@ export function plantSlopes(view: View, ground: Ground, seenAt: Float32Array) {
       if (px < 0 || px >= width || py < 1 || py >= rows - 30 * scale) continue;
       const there = seenAt[py * width + px];
       if (there === 0 || there < z * 0.94) continue;
-      const tint = 0.8 + 0.4 * hash(i, row, look.seed + 97);
+      // Whole stands differ a little, or a wood would be one dark field.
+      const stand = noise2(x * 1.9, z * 1.9, look.seed + 99) - 0.5;
+      const tint = 0.84 + 0.36 * hash(i, row, look.seed + 97) + 0.5 * stand;
       const bare: Rgb = [
         color[0] * tint,
         color[1] * tint,

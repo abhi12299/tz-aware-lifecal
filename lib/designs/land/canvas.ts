@@ -117,6 +117,12 @@ export class Canvas {
     data[at + 3] = data[at + 3] * keep + cover;
   }
 
+  /** Takes away a share of the light of one dot. */
+  dim(x: number, y: number, share: number) {
+    const at = (y * this.width + x) * 4;
+    for (let i = 0; i < 3; i++) this.data[at + i] *= 1 - share;
+  }
+
   /** A box in units of the drawing, with smooth edges. */
   box(
     left: number,

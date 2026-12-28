@@ -81,7 +81,7 @@ function drawBlock(view: View, veil: Veil, b: Block) {
     ? Math.max(2.2, shape.bay * scale)
     : (to - from) / stacks;
   // Too far off to tell the floors apart, they melt into one tone.
-  const sharp = clamp(floor / 4.5 - 0.55, 0, 1);
+  const sharp = clamp(floor / 4.5 - 0.55, b.floor > 9 ? 0.4 : 0, 1);
   const recess = under(
     blend(b.color, GLASS, shape.glass),
     lamp,
@@ -455,20 +455,12 @@ export interface Site {
   foot?: number;
   /** Farther away than the plan has it. */
   beyond?: number;
-  isMirrored?: boolean;
 }
 
 export function drawBlocks(view: View, site: Site) {
-  const { look, k, horizon } = view;
-  const {
-    style,
-    from = 0,
-    to = 1000,
-    size = 1,
-    foot = 62,
-    beyond = 0,
-    isMirrored,
-  } = site;
+  const { look } = view;
+  const { style, from = 0, to = 1000, size = 1, foot = 62, beyond = 0 } = site;
+  const { isMirrored } = look;
   const spread = (to - from) / 1000;
   const small = Math.min(1, spread ** 0.5 * size);
   const plan = PLANS[style]
@@ -481,6 +473,8 @@ export function drawBlocks(view: View, site: Site) {
   let wasAway = 9;
   for (const { p, i } of plan) {
     const [left, wide, up, away, end, color] = p;
+    // The ones that run off the screen have no place in a small town.
+    if (small < 1 && (left < 0 || left + wide > 1000)) continue;
     const seed = look.seed * 31 + i;
     const vary =
       style === "flats" && !look.seed ? 1 : 0.86 + 0.28 * hash(i, 5, look.seed);
@@ -544,13 +538,12 @@ export function drawBlocks(view: View, site: Site) {
       seed,
     });
   }
-  return { k, horizon };
 }
 
 /** The rest of the city, on and on, nearly lost in the air. */
-export function drawFarCity(view: View, style: Style, isMirrored: boolean) {
+export function drawFarCity(view: View, style: Style) {
   const { look } = view;
-  const middle = isMirrored ? 450 : 550;
+  const middle = look.isMirrored ? 450 : 550;
   for (const [away, count, tall, salt] of [
     [1.1, 92, 34, 11],
     [0.8, 78, 26, 23],
@@ -583,6 +576,14 @@ export function drawFarCity(view: View, style: Style, isMirrored: boolean) {
   }
 }
 
+const BRICK: Rgb = [164, 104, 78];
+
+/** Bare brick here and there, and paint that has seen some rain. */
+function weathered(wall: Rgb, pick: number): Rgb {
+  if (pick < 0.34) return BRICK;
+  return wall.map((v) => v * (0.62 + 0.36 * pick)) as Rgb;
+}
+
 /** A small town far off: roof behind roof, stepping down to its foot. */
 export function drawRibbon(
   view: View,
@@ -609,10 +610,13 @@ export function drawRibbon(
       const left = from + ((i + pick(1)) / count) * (to - from);
       const gather = Math.exp(-(((left - middle) / ((to - from) * 0.2)) ** 2));
       const end = Math.min(1, Math.min(left - from, to - left) / 60 + 0.25);
+      // Toward its ends the town thins out among the trees.
+      if (!isBare && pick(7) > end * 1.25) continue;
       const high =
         style === "old"
           ? 0.2 + 0.16 * pick(2)
           : 0.2 + (0.25 + 0.7 * gather) * pick(2) ** 1.7;
+      const wall = WALLS[Math.floor(pick(4) * WALLS.length)];
       // The ground under it is not level.
       const rise = 5 * Math.sin(left / 38 + row) - 9 * (1 - end);
       drawBlock({ ...view, awake: awake * 0.8 }, veil, {
@@ -622,7 +626,7 @@ export function drawRibbon(
         foot: base + rise + 3,
         away,
         end: pick(5) < 0.5 ? -1 : 1,
-        color: WALLS[Math.floor(pick(4) * WALLS.length)],
+        color: isBare || style === "old" ? wall : weathered(wall, pick(8)),
         face: "windows",
         floor: 4.6,
         roof: style === "old" ? 4 + 2 * pick(6) : 0,
@@ -632,8 +636,8 @@ export function drawRibbon(
     if (row < 3 && !isBare)
       drawWood(view, veil, {
         foot: (x) => base + 5 + 4 * Math.sin(x / 31),
-        size: 8,
-        count: Math.round((to - from) / 15),
+        size: style === "old" ? 8 : 9.5,
+        count: Math.round((to - from) / 13),
         seed: look.seed + 230 + row,
         from,
         to,
@@ -736,7 +740,7 @@ export function drawMetro(view: View, train: number | null) {
         x - half,
         top + i * 1.5 * k,
         x + half,
-        top + (i + 1) * 1.5 * k,
+        top + ((i + 1) * 1.5 + 0.8) * k,
         below,
         veil,
       );
