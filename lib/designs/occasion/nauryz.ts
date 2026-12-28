@@ -1,33 +1,32 @@
 import type { Rgb } from "../land/canvas";
 import { hash } from "../land/canvas";
 import { type Glow, type Meadow, meadow, type Spot } from "../land/meadow";
-import { mix, n } from "../svg";
+import { channels, clamp, mix, n } from "../svg";
 import { type Evening, glowOf, light } from "./lights";
-import { castOf, lightOn, paint } from "./paint";
+import { lightOn, paint } from "./paint";
 import { isFree, type Point } from "./room";
 import type { Festive, Layer } from "./scene";
-import { type Bulb, drawYurt, drawYurtShadow, TILT, type Yurt } from "./yurt";
+import { type Bulb, drawYurt, shadeOf, TILT, type Yurt } from "./yurt";
 
 /** Sizes in metres. */
 const SIZE = {
   pole: { tall: 3.7, thick: 0.13 },
-  bulb: { gap: 1.05, wide: 0.13 },
+  bulb: { gap: 1.2, wide: 0.14 },
   /** The swing of the feast: two times three poles, and a beam between them. */
-  swing: { beam: 4.5, tall: 4.7, spread: 1.15, thick: 0.17, seat: 0.75 },
-  table: { long: 5, tall: 0.36, deep: 1.7 },
+  swing: { beam: 4.7, tall: 4.7, spread: 1.25, thick: 0.17, seat: 0.75 },
+  table: { long: 5, tall: 0.32, deep: 1.3 },
   pot: { wide: 1.05, up: 0.42 },
 };
 
-const RED: Rgb = [182, 38, 34];
-const GOLD: Rgb = [230, 178, 74];
+/** The swing stands at an angle, and is up on its way toward us, in radians. */
+const SWING = { turn: 0.55, up: 0.5 };
 
 const LARGE: Yurt = {
   radius: 5,
   wall: 2.15,
   tall: 5,
   ring: 0.95,
-  band: RED,
-  gold: GOLD,
+  band: [182, 38, 34],
   count: 14,
   door: -0.2,
 };
@@ -37,7 +36,6 @@ const SMALL: Yurt = {
   tall: 3.7,
   ring: 0.7,
   band: [30, 112, 128],
-  gold: GOLD,
   count: 10,
   door: -0.42,
 };
@@ -94,10 +92,8 @@ function drawFeast(evening: Evening, near: Meadow, isFeast: boolean): string {
     x,
     y: foot - (tall + 0.3) * metre,
   });
-  const beamEnd = (side: number) => ({
-    x: swing.x + side * (SIZE.swing.beam / 2) * swing.metre,
-    y: swing.foot - SIZE.swing.tall * swing.metre,
-  });
+  const beamEnd = (side: number) =>
+    swingAt(swing, (side * SIZE.swing.beam) / 2, 0, SIZE.swing.tall);
   const strings: [Point, Point][] = [
     [beamEnd(-1), beamEnd(1)],
     [beamEnd(1), topOf(left)],
@@ -105,16 +101,23 @@ function drawFeast(evening: Evening, near: Meadow, isFeast: boolean): string {
     [ringOf(large, LARGE), topOf(middle)],
     [topOf(middle), ringOf(small, SMALL)],
   ];
-  const { scale } = near;
+  const tents = [
+    [SMALL, small],
+    [LARGE, large],
+  ] as const;
+  const shades = tents.map(([yurt, spot]) => shadeOf(evening, yurt, spot));
+  const picture = near.picture({
+    glows: strength > 0 ? glowsOf(evening, isFeast) : [],
+    shade: (x, y) => shades.reduce((left, one) => left * one(x, y), 1),
+    stand(canvas) {
+      for (const [yurt, spot] of tents)
+        drawYurt(canvas, evening, yurt, spot, bulbsFor(yurt, spot, near));
+    },
+  });
   return (
-    near.lift(strength > 0 ? glowsOf(evening, isFeast) : []) +
-    drawYurtShadow(evening, SMALL, small) +
-    drawYurt(evening, SMALL, small, scale, bulbsFor(SMALL, small, near)) +
-    drawRing(evening, SMALL, small) +
+    picture +
+    tents.map(([yurt, spot]) => drawRing(evening, yurt, spot)).join("") +
     drawSwing(evening, swing) +
-    drawYurtShadow(evening, LARGE, large) +
-    drawYurt(evening, LARGE, large, scale, bulbsFor(LARGE, large, near)) +
-    drawRing(evening, LARGE, large) +
     drawSmoke(evening, ringOf(large, LARGE), large.metre) +
     [left, middle].map((spot) => drawPole(evening, spot)).join("") +
     strings.map(([a, b]) => drawString(evening, a, b, large.metre)).join("") +
@@ -285,102 +288,186 @@ function drawString(
   return `<path d="M${n(a.x)} ${n(a.y)}Q${n(middle.x)} ${n(middle.y)} ${n(b.x)} ${n(b.y)}" fill="none" stroke="${paint(evening, "#5a4a40", a.y)}" stroke-width=".7"/>${bulbs.join("")}`;
 }
 
+/**
+ * A point of the swing: metres along its beam, out toward us and up. It stands at
+ * an angle, so that one sees it move.
+ */
+function swingAt(
+  { x, foot, metre }: Spot,
+  along: number,
+  out: number,
+  up: number,
+): Point {
+  const [cos, sin] = [Math.cos(SWING.turn), Math.sin(SWING.turn)];
+  const toUs = out * cos - along * sin;
+  return {
+    x: x + (along * cos + out * sin) * metre,
+    y: foot + (toUs * TILT - up) * metre,
+  };
+}
+
 /** Three poles at each end that meet at the top, a beam, and a seat on ropes. */
-function drawSwing(evening: Evening, { x, foot, metre }: Spot): string {
+function drawSwing(evening: Evening, spot: Spot): string {
   const { beam, tall, spread, thick, seat } = SIZE.swing;
+  const { metre } = spot;
+  const at = (along: number, out: number, up: number) =>
+    swingAt(spot, along, out, up);
   const wood = "#b8925e";
   const wide = thick * metre;
-  const top = foot - tall * metre;
-  const [lean, high] = [0.1, 0.42 * metre];
-  const legs = [-1, 1].flatMap((side) => {
-    const end = x + side * (beam / 2) * metre;
+  // The end on the right is farther from us.
+  const [far, near] = [1, -1].map((side) => {
+    const end = (side * beam) / 2;
     return [
-      [-spread, -0.9],
-      [spread, -0.5],
-      [0.1, 1.3],
-    ].map(([aside, toUs]) => {
-      const from = {
-        x: end + aside * metre,
-        y: foot + toUs * TILT * metre,
-      };
-      const to = { x: end - aside * lean * metre, y: top - high };
-      return (
-        footShade(from.x, from.y, metre, 0.26) +
-        pole(evening, from, to, wide, wood)
-      );
-    });
+      [end - 0.15 * side, -spread],
+      [end + 0.9 * side, 0],
+      [end - 0.15 * side, spread],
+    ]
+      .map(([along, out]) => {
+        const from = at(along, out, 0);
+        // They go on a little above the beam, where they cross.
+        const past = 1.1;
+        const to = at(
+          along + (end - along) * past,
+          out * (1 - past),
+          tall * past,
+        );
+        return (
+          footShade(from.x, from.y, metre, 0.26) +
+          pole(evening, from, to, wide, wood)
+        );
+      })
+      .join("");
   });
-  const [a, b] = [-1, 1].map((side) => ({
-    x: x + side * (beam / 2 + 0.3) * metre,
-    y: top,
-  }));
-  const low = foot - seat * metre;
-  const rope = paint(evening, "#f0e2c4", low);
-  const ropes = [-1, 1]
-    .map(
-      (side) =>
-        `M${n(x + side * 1.05 * metre)} ${n(top)}L${n(x + side * 0.85 * metre)} ${n(low)}`,
-    )
-    .join("");
-  const cloth = paint(evening, "#c8322c", low, { lit: 0.6 });
-  const trim = paint(evening, "#efc04e", low, { lit: 0.6 });
-  // Bright cloth is tied around the poles where they meet.
-  const knots = [-1, 1]
-    .map((side) => {
-      const at = x + side * (beam / 2) * metre;
-      const m = metre;
-      return `<path d="M${n(at - 0.24 * m)} ${n(top - 0.2 * m)}h${n(0.48 * m)}v${n(0.4 * m)}h${n(-0.48 * m)}Z" fill="${cloth}"/><path d="M${n(at)} ${n(top + 0.15 * m)}l${n(0.42 * m)} ${n(0.95 * m)}l${n(-0.3 * m)} ${n(0.1 * m)}Z" fill="${trim}"/><path d="M${n(at)} ${n(top + 0.15 * m)}l${n(-0.12 * m)} ${n(1.1 * m)}l${n(-0.28 * m)} ${n(-0.12 * m)}Z" fill="${cloth}"/>`;
-    })
-    .join("");
+  const long = tall - seat;
+  const [out, up] = [
+    long * Math.sin(SWING.up),
+    tall - long * Math.cos(SWING.up),
+  ];
+  const line = (a: Point, b: Point) =>
+    `M${n(a.x)} ${n(a.y)}L${n(b.x)} ${n(b.y)}`;
+  const [left, right] = [at(-1, out, up), at(1, out, up)];
+  const rope = paint(evening, "#e8d9ba", left.y);
+  const ropes = line(at(-1, 0, tall), left) + line(at(1, 0, tall), right);
+  const cloth = dish(evening, "#c8322c", left.y);
+  const trim = dish(evening, "#efc04e", left.y);
+  const shadow = at(0, out, 0);
   return (
-    `<ellipse cx="${n(x + castOf(evening) * metre)}" cy="${n(foot)}" rx="${n(1.1 * metre)}" ry="${n(0.16 * metre)}" fill="#16202a" fill-opacity=".26"/>` +
-    legs.join("") +
-    pole(evening, a, b, 1.1 * wide, wood) +
-    `<path d="${ropes}" fill="none" stroke="${rope}" stroke-width="${n(0.075 * metre)}"/>` +
-    `<path d="M${n(x - 1 * metre)} ${n(low)}h${n(2 * metre)}v${n(0.2 * metre)}h${n(-2 * metre)}Z" fill="${cloth}"/><path d="M${n(x - 1 * metre)} ${n(low + 0.2 * metre)}h${n(2 * metre)}" stroke="${trim}" stroke-width="${n(0.08 * metre)}"/>` +
-    knots
+    `<ellipse cx="${n(shadow.x)}" cy="${n(shadow.y)}" rx="${n(0.95 * metre)}" ry="${n(0.15 * metre)}" fill="#16202a" fill-opacity=".26"/>` +
+    far +
+    pole(evening, at(-beam / 2, 0, tall), at(beam / 2, 0, tall), wide, wood) +
+    `<path d="${ropes}" fill="none" stroke="${rope}" stroke-width="${n(0.08 * metre)}"/>` +
+    `<path d="${line(left, right)}" stroke="${cloth}" stroke-width="${n(0.24 * metre)}"/>` +
+    `<path d="${line(left, right)}" transform="translate(0 ${n(0.13 * metre)})" stroke="${trim}" stroke-width="${n(0.08 * metre)}"/>` +
+    near +
+    [-1, 1]
+      .map((side) =>
+        drawRibbons(evening, at((side * beam) / 2, 0, tall), metre),
+      )
+      .join("")
   );
 }
 
-/** A colour of the feast: lit from the front after dark, as the lamps do it. */
+/** Bright cloth where the poles meet. It blows the same way as the smoke. */
+function drawRibbons(evening: Evening, { x, y }: Point, m: number): string {
+  const ribbon = (hex: string, long: number, fall: number) =>
+    `<path d="M${n(x)} ${n(y)}q${n(0.3 * long * m)} ${n((fall - 0.35) * m)} ${n(0.55 * long * m)} ${n(0.6 * fall * m)}t${n(0.45 * long * m)} ${n(0.4 * fall * m)}" fill="none" stroke="${dish(evening, hex, y, 0.6)}" stroke-width="${n(0.17 * m)}"/>`;
+  const knot = dish(evening, "#c8322c", y, 0.6);
+  return (
+    ribbon("#2f94a4", 1.25, 1) +
+    ribbon("#efc04e", 1.5, 0.62) +
+    ribbon("#c8322c", 1.6, 0.2) +
+    `<circle cx="${n(x)}" cy="${n(y)}" r="${n(0.2 * m)}" fill="${knot}"/>`
+  );
+}
+
+/** A colour of the feast. After dark it has the warm light of the lamps. */
 function dish(evening: Evening, color: string, y: number, lit = 0.62): string {
-  const { strength } = evening;
   const seen = paint(evening, color, y - 26, { lit });
-  return mix(
-    seen,
-    mix(mix(color, "#ff9a3c", 0.44), "#1a1010", 0.14),
-    0.75 * strength,
-  );
+  const share = 0.5 + 0.7 * lit;
+  const warm = channels(color).map((v, c) => v * LAMPLIGHT[c] * share) as Rgb;
+  return mix(seen, hexOf(warm), 0.85 * evening.strength);
 }
+const LAMPLIGHT = [1, 0.82, 0.6];
+const hexOf = (color: Rgb) =>
+  `#${color
+    .map((v) =>
+      Math.round(clamp(v, 0, 255))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 
-/** A low table with a cloth on a long rug, and the feast on it. */
+/** What is on the table, from left to right: behind, and closer to us. */
+const DISHES: [back: Dish, front: Dish][] = [
+  ["bread", "bowl"],
+  ["sweets", "apples"],
+  ["apples", "bowl"],
+  ["bread", "bowl"],
+  ["sweets", "apples"],
+  ["bread", "bowl"],
+];
+type Dish = "bread" | "bowl" | "apples" | "sweets";
+const HEAPS = {
+  bread: { color: "#e2a243", wide: 0.6, tall: 0.36 },
+  apples: { color: "#cf3a2e", wide: 0.44, tall: 0.26 },
+  sweets: { color: "#f6ead0", wide: 0.5, tall: 0.28 },
+};
+
+/** A low table on a rug, with quilts to sit on and many small dishes. */
 function drawTable(evening: Evening, { x, foot, metre: m }: Spot): string {
   const { long, tall, deep } = SIZE.table;
-  const half = (long / 2) * m;
-  const back = deep * 0.17 * m;
-  const top = foot - tall * m;
   const color = (hex: string, lit?: number) => dish(evening, hex, foot, lit);
+  /** A point so many metres to the right, toward us and up. */
+  const at = (right: number, toUs: number, up = 0) =>
+    `${n(x + right * m * (1 + 0.012 * toUs))} ${n(foot + (toUs * 0.155 - up) * m)}`;
+  const flat = (half: number, back: number, front: number, up = 0) =>
+    `M${at(-half, back, up)}L${at(half, back, up)}L${at(half, front, up)}L${at(-half, front, up)}Z`;
   const rug =
-    `<path d="M${n(x - half - 0.7 * m)} ${n(foot + 0.24 * m)}l${n(0.35 * m)} ${n(-0.5 * m)}h${n(2 * half + 0.7 * m)}l${n(0.35 * m)} ${n(0.5 * m)}Z" fill="${color("#a52a2c")}"/>` +
-    `<path d="M${n(x - half - 0.55 * m)} ${n(foot + 0.12 * m)}h${n(2 * half + 1.1 * m)}" stroke="${color("#e6b24a")}" stroke-width="${n(0.09 * m)}" stroke-dasharray="${n(0.24 * m)} ${n(0.16 * m)}"/>`;
+    `<path d="${flat(3.15, -1.5, 1.75, -0.03)}" fill="#16202a" fill-opacity=".3"/>` +
+    `<path d="${flat(3, -1.4, 1.6)}" fill="${color("#d3a048")}"/>` +
+    `<path d="${flat(2.9, -1.25, 1.42)}" fill="${color("#8c2528")}"/>`;
+  const quilts = ["#c9973c", "#a8442f", "#c9973c", "#a8442f"]
+    .map((hex, i) => {
+      const [a, b] = [1.42 * i - 2.7, 1.42 * i - 1.56];
+      return (
+        `<path d="M${at(a, 0.8, 0.12)}L${at(b, 0.8, 0.12)}L${at(b, 1.3, 0.12)}L${at(a, 1.3, 0.12)}Z" fill="${color(hex, 0.8)}"/>` +
+        `<path d="M${at(a, 1.3, 0.12)}L${at(b, 1.3, 0.12)}L${at(b, 1.3)}L${at(a, 1.3)}Z" fill="${color(mix(hex, "#1c1418", 0.35), 0.4)}"/>`
+      );
+    })
+    .join("");
+  const half = long / 2;
+  // The cloth hangs down in folds.
+  const folds = Array.from({ length: 7 }, (_, i) => {
+    const right = -half + (long * (i + 0.6)) / 7;
+    return `M${at(right, deep / 2, tall)}L${at(right + 0.17, deep / 2, 0.09)}L${at(right - 0.05, deep / 2, 0.09)}Z`;
+  }).join("");
   const cloth =
-    `<path d="M${n(x - half)} ${n(top)}l${n(0.15 * m)} ${n(-back)}h${n(2 * half - 0.3 * m)}l${n(0.15 * m)} ${n(back)}Z" fill="${color("#fff8ea", 0.8)}"/>` +
-    `<path d="M${n(x - half)} ${n(top)}h${n(2 * half)}v${n(0.28 * m)}h${n(-2 * half)}Z" fill="${color("#e4dccb", 0.4)}"/>` +
-    `<path d="M${n(x - half)} ${n(top + 0.2 * m)}h${n(2 * half)}" stroke="${color("#c8322c", 0.5)}" stroke-width="${n(0.1 * m)}"/>`;
-  const y = top - 0.4 * back;
-  const heap = (at: number, wide: number, high: number, hex: string) => {
-    const cx = x + at * m;
-    return `<path d="M${n(cx - (wide / 2) * m)} ${n(y)}q${n(0.08 * m)} ${n(-high * m)} ${n((wide / 2) * m)} ${n(-high * m)}t${n((wide / 2) * m)} ${n(high * m)}Z" fill="${color(hex, 0.75)}"/><path d="M${n(cx - (wide / 2 + 0.05) * m)} ${n(y)}h${n((wide + 0.1) * m)}l${n(-0.12 * m)} ${n(0.1 * m)}h${n(-(wide - 0.14) * m)}Z" fill="${color("#2f8fa6", 0.6)}"/>`;
+    `<path d="M${at(-half, deep / 2, tall)}L${at(half, deep / 2, tall)}L${at(half, deep / 2, 0.09)}L${at(-half, deep / 2, 0.09)}Z" fill="${color("#23707f", 0.5)}"/>` +
+    `<path d="${folds}" fill="${color("#17505d", 0.4)}"/>` +
+    `<path d="M${at(-half, deep / 2, 0.13)}L${at(half, deep / 2, 0.13)}" stroke="${color("#e6b24a", 0.6)}" stroke-width="${n(0.07 * m)}"/>` +
+    `<path d="${flat(half, -deep / 2, deep / 2, tall)}" fill="${color("#3a93a2", 0.75)}"/>`;
+  const put = (kind: Dish, right: number, toUs: number) => {
+    if (kind === "bowl")
+      return `<path d="M${at(right - 0.17, toUs, tall + 0.17)}Q${at(right - 0.13, toUs, tall)} ${at(right, toUs, tall)}T${at(right + 0.17, toUs, tall + 0.17)}Z" fill="${color("#f6f0e2", 0.75)}"/>`;
+    const { color: hex, wide, tall: high } = HEAPS[kind];
+    const [a, b] = [right - wide / 2, right + wide / 2];
+    return (
+      `<path d="M${at(a, toUs, tall + 0.03)}Q${at(a + 0.04, toUs, tall + high)} ${at(right, toUs, tall + high)}T${at(b, toUs, tall + 0.03)}Z" fill="${color(hex, 0.75)}"/>` +
+      `<path d="M${at(a - 0.05, toUs, tall + 0.03)}L${at(b + 0.05, toUs, tall + 0.03)}" stroke="${color("#efe7d6", 0.6)}" stroke-width="${n(0.05 * m)}"/>`
+    );
   };
+  const rows = [0, 1].map((row) =>
+    DISHES.map((pair, i) =>
+      put(
+        pair[row],
+        -half + 0.42 + i * 0.8 + 0.18 * row,
+        row === 0 ? -0.4 : 0.35,
+      ),
+    ).join(""),
+  );
+  const urn = { x: x + 0.12 * m, y: foot - (tall + 0.03) * m };
   return (
-    rug +
-    cloth +
-    heap(-1.95, 0.7, 0.36, "#d99a40") +
-    heap(-1.2, 0.44, 0.24, "#f3ead6") +
-    heap(-0.5, 0.52, 0.27, "#c23a30") +
-    drawSamovar(evening, { x: x + 0.42 * m, y }, m) +
-    heap(1.25, 0.44, 0.24, "#f3ead6") +
-    heap(1.95, 0.7, 0.36, "#d99a40")
+    rug + quilts + cloth + rows[0] + drawSamovar(evening, urn, m) + rows[1]
   );
 }
 
