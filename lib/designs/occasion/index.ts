@@ -6,6 +6,7 @@ import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { christmas } from "./christmas";
 import { diwali } from "./diwali";
+import { dragonboat } from "./dragonboat";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
 import { halloween } from "./halloween";
 import { handi } from "./handi";
@@ -33,6 +34,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   thread: rakhi,
   pumpkin: halloween,
   pot: handi,
+  boat: dragonboat,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
