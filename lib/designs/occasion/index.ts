@@ -6,13 +6,13 @@ import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
+import { kitefest, kites } from "./kites";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf, mirrored } from "./lights";
 import { party } from "./party";
 import { drawPowder } from "./powder";
 import type { Taken } from "./room";
 import type { Festive, Layer, Scene } from "./scene";
-import { drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
 import { drawTree, shadowOf } from "./tree";
 
@@ -34,9 +34,8 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   mochi: party,
   tree,
   tree7: tree,
-  kites: {
-    draw: ({ isFlying, fly, sky }) => (isFlying ? [fly(drawKites(sky))] : []),
-  },
+  kites,
+  kitefest,
   lamps: {
     draw: ({ evening, isDark, isEve, minute, fireworks }) =>
       isDark

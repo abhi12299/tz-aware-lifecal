@@ -18,49 +18,6 @@ export interface Air {
 
 const TOP = 0.55;
 
-/** Two papers for each kite, and where it flies next to the first. */
-const KITES: {
-  at: [number, number];
-  wide: number;
-  turn: number;
-  far: number;
-  paper: [string, string];
-}[] = [
-  { at: [0, 0], wide: 17, turn: 17, far: 0.1, paper: ["#7d3560", "#e0a43a"] },
-  {
-    at: [-86, -31],
-    wide: 12.5,
-    turn: 9,
-    far: 0.26,
-    paper: ["#b8432f", "#c9573d"],
-  },
-  {
-    at: [58, -52],
-    wide: 10,
-    turn: 24,
-    far: 0.38,
-    paper: ["#dca036", "#c98a2a"],
-  },
-];
-
-/** One paper kite, square to the wind, with its bow and its small tail. */
-function kite(
-  { x, y }: Point,
-  { wide, turn, far, paper }: (typeof KITES)[number],
-  {
-    air,
-    isFlipped,
-    isSunRight,
-  }: Air & { isFlipped: boolean; isSunRight: boolean },
-): string {
-  const w = wide / 2;
-  const tone = (color: string, isShaded: boolean) =>
-    mix(isShaded ? mix(color, "#2a2036", 0.24) : color, air, far);
-  const half = (way: number, color: string) =>
-    `<path d="M0 ${n(-w * 1.04)}Q${n(w * way * 0.62)} ${n(-w * 0.62)} ${n(w * way)} ${n(-w * 0.1)}Q${n(w * way * 0.42)} ${n(w * 0.42)} 0 ${n(w * 1.02)}Z" fill="${tone(color, way > 0 !== isSunRight)}"/>`;
-  return `<g transform="translate(${n(x)} ${n(y)}) rotate(${isFlipped ? -turn : turn})">${half(-1, paper[0])}${half(1, paper[1])}<path d="M0 ${n(w * 0.94)}L${n(-w * 0.26)} ${n(w * 1.36)}L${n(w * 0.26)} ${n(w * 1.36)}Z" fill="${tone(paper[0], false)}"/><path d="M${n(-w)} ${n(-w * 0.1)}Q0 ${n(-w * 0.86)} ${n(w)} ${n(-w * 0.1)}M0 ${n(-w)}V${n(w)}" fill="none" stroke="${mix("#4a3226", air, far)}" stroke-width=".55" stroke-opacity=".6"/></g>`;
-}
-
 interface Flying {
   at: [dx: number, dy: number];
   /** Half its size, with some room. */
@@ -75,7 +32,6 @@ function findPlace(
   { taken, height, k, seed }: Air,
   things: Flying[],
   { sunX, hour }: { sunX: number; hour: number },
-  isFine: (at: Point) => boolean = () => true,
 ): Point | null {
   const top = TOP * height;
   let best: Point | null = null;
@@ -95,7 +51,7 @@ function findPlace(
         isFree(taken, p, reach)
       );
     });
-    if (!isClear || !isFine(at)) continue;
+    if (!isClear) continue;
     const cost =
       Math.max(0, 300 - Math.abs(at.x - sunX)) / 100 +
       Math.max(0, 90 * k - (taken.skyline(at.x) - at.y)) / (50 * k) +
@@ -110,58 +66,6 @@ export interface Day {
   hour: number;
 }
 export type Drawing = { defs: string; body: string } | null;
-
-/**
- * Three kites far off over the roofs, all leaning with one wind. If there is no
- * place that is clear for all of them there are fewer.
- */
-export function drawKites(options: Air & Day): Drawing {
-  const { taken, landmark, k, seed, sunX, uid } = options;
-  const isFlipped = hash(seed, 3, 740) < 0.5;
-  const way = isFlipped ? -1 : 1;
-  const spread = Math.min(1, k + 0.1);
-  const all = KITES.map(
-    ({ at: [dx, dy], wide }): Flying => ({
-      at: [dx * way * spread, dy * k],
-      reach: wide * 0.75,
-    }),
-  );
-  /** Its string sinks away from the wind, and is lost before it gets down. */
-  const string = ({ x, y }: Point): [Point, Point, Point] => [
-    { x, y: y + KITES[0].wide * 0.1 },
-    { x: x - way * 14, y: y + 40 * k },
-    { x: x - way * 62, y: y + 62 * k },
-  ];
-  /** Or it would look tied to the top of a landmark. */
-  const isOverLandmark = ({ x, y }: Point) =>
-    !!landmark &&
-    x > landmark.from - 14 &&
-    x < landmark.to + 14 &&
-    y + 26 * k > taken.skyline(x - 14, x + 14);
-  const isStringFree = (at: Point) => {
-    const [a, b, c] = string(at);
-    return Array.from({ length: 24 }, (_, i) => (i + 1) / 24).every((t) => {
-      const x = (1 - t) ** 2 * a.x + 2 * t * (1 - t) * b.x + t * t * c.x;
-      const y = (1 - t) ** 2 * a.y + 2 * t * (1 - t) * b.y + t * t * c.y;
-      return isFree(taken, { x, y }, 1) && !isOverLandmark({ x, y });
-    });
-  };
-  for (const count of [3, 2, 1]) {
-    const some = all.slice(0, count);
-    const best = findPlace(options, some, options, isStringFree);
-    if (!best) continue;
-    const [a, b, c] = string(best);
-    const own = { ...options, isFlipped, isSunRight: sunX > 500 };
-    const kites = some.map(({ at: [dx, dy] }, i) =>
-      kite({ x: best.x + dx, y: best.y + dy }, KITES[i], own),
-    );
-    return {
-      defs: `<linearGradient id="${uid}thread" gradientUnits="userSpaceOnUse" x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(c.x)}" y2="${n(c.y)}"><stop offset="0" stop-color="#43352f" stop-opacity=".5"/><stop offset="1" stop-color="#43352f" stop-opacity="0"/></linearGradient>`,
-      body: `<path d="M${n(a.x)} ${n(a.y)}Q${n(b.x)} ${n(b.y)} ${n(c.x)} ${n(c.y)}" fill="none" stroke="url(#${uid}thread)" stroke-width=".8"/>${kites.reverse().join("")}`,
-    };
-  }
-  return null;
-}
 
 /** Where each balloon is next to the first, how wide, and its colour. */
 const BALLOONS: { at: [number, number]; wide: number; color: string }[] = [
