@@ -1,13 +1,17 @@
 import { type Balcony, balconyFor } from "../land/balcony";
 import { hash } from "../land/canvas";
 import { mix, n } from "../svg";
+import { drawAwning } from "./awning";
+import { coveredCakes, mooncakes } from "./cakes";
 import { type Evening, glowOf, light } from "./lights";
+import { coverOf, drawParasol, PARASOLS } from "./parasol";
 import { isFree } from "./room";
 import type { Festive, When } from "./scene";
 import {
   above,
   drawTop,
   edges,
+  inGloom,
   oval,
   placeOn,
   plate,
@@ -36,6 +40,12 @@ const balcony = balconyFor([
   },
 ]);
 
+/** In the rain a parasol is over it, or else a low awning at our wall. */
+const wet = balconyFor([
+  ...PARASOLS.map((parasol) => ({ things: coverOf(parasol) })),
+  { things: [] },
+]);
+
 /** The coals: laid and not lit yet, hot, or burnt to ash. */
 type Fire = "laid" | "hot" | "ash";
 
@@ -50,28 +60,32 @@ function fireAt({ isDay, minute }: Pick<When, "isDay" | "minute">): Fire {
  * Mid-Autumn in Taiwan: families grill outdoors under the full Moon. A stove of
  * clay stands on our table. Until the afternoon all is ready and the food is
  * under a net, then there is a lot on its grate, and in the morning after only
- * ash is left.
+ * ash is left. Rain is what everybody fears that day, so then it has a roof.
  */
 export const barbecue: Festive = {
-  place: () => balcony,
-  // Rain is what everybody fears that day: then nobody grills.
-  isShown: ({ isFalling }) => !isFalling,
+  place: (_now, _minute, { isFalling }) => (isFalling ? wet : balcony),
+  // Nobody leaves a stove out in the rain when it is all over.
+  isShown: ({ isDay, isFalling }) => isDay || !isFalling,
   draw(scene) {
     const fire = fireAt(scene);
     const isHot = fire === "hot";
     // Without coals nothing gives light there but the sky.
-    const inLight = (one: Evening): Evening =>
-      isHot ? one : { ...one, strength: 0 };
+    const inLight = (one: Evening): Evening => {
+      if (!isHot) return { ...one, strength: 0 };
+      return scene.isFalling ? inGloom(one, scene.altitude) : one;
+    };
+    const evening = inLight(scene.evening);
+    const place = scene.isFalling ? wet : balcony;
     return [
       {
         defs:
-          (isHot ? glowOf(scene.evening, EMBER) : "") +
+          (isHot ? glowOf(evening, EMBER) : "") +
           tableDefs(inLight(scene.nearby), "#ff9a4e") +
-          (isHot ? coalDefs(scene.evening) : ""),
+          (isHot ? coalDefs(evening) : ""),
       },
       above(
-        scene.onNear(balcony, (evening, place) =>
-          drawTable(inLight(evening), place, fire),
+        scene.onNear(place, (own, near) =>
+          drawTable(inLight(own), near, fire, scene.isFalling),
         ),
       ),
     ];
@@ -80,28 +94,43 @@ export const barbecue: Festive = {
 
 /** The stove in centimetres: its rim, its foot, and how high the grate is. */
 const STOVE = { rim: 19, foot: 12, tall: 21, grate: 22.6 };
+/** A lower one goes under the awning. How high it is as a share of that. */
+const LOW = 0.45;
 
-function drawTable(evening: Evening, place: Balcony, fire: Fire): string {
+function drawTable(
+  evening: Evening,
+  place: Balcony,
+  fire: Fire,
+  isWet: boolean,
+): string {
   const cm = place.metre / 100;
   const tone = toneOf(evening, place);
   const stove = placeOn(place, -0.42, 0.16);
   const [x, y] = stove;
-  const top = y - STOVE.grate * cm;
+  const parasol = isWet ? PARASOLS[place.setup] : undefined;
+  const isLow = isWet && !parasol;
+  const awning = isLow ? drawAwning(evening, place, x) : null;
+  const sunk = isLow ? (1 - LOW) * STOVE.tall : 0;
+  const top = y - (STOVE.grate - sunk) * cm;
   const isHot = fire === "hot";
   /** Something on the table, with the shadow of its foot. */
-  const stand = (
-    [across, front]: readonly [number, number],
-    half: number,
-    drawing: string,
-  ) => {
+  const stand: Stand = ([across, front], half, drawing) => {
     const at = placeOn(place, across, front);
     return standing(evening, place, at, half) + put(place, ...at, drawing);
   };
-  const { behind, before } = {
-    laid: laidOut,
-    hot: feast,
-    ash: leftOver,
-  }[fire](evening, tone, stand);
+  const things = { laid: laidOut, hot: feast, ash: leftOver }[fire];
+  const { behind, before } = things(evening, tone, stand);
+  // In the rain there are moon cakes in place of what waits for the grate. The
+  // small parasol does not reach as far, so they are under glass there.
+  const cakes = isWet
+    ? parasol && place.setup > 0
+      ? coveredCakes(evening, place, placeOn(place, 0.32, 0.5))
+      : stand(
+          [0.32, 0.5],
+          9,
+          plate(evening, tone, 29) + mooncakes(evening, tone),
+        )
+    : "";
   return (
     edges(evening, place) +
     drawTop(evening, place) +
@@ -112,6 +141,8 @@ function drawTable(evening: Evening, place: Balcony, fire: Fire): string {
         pool(evening, "rim", [x, y], [62 * cm, 12 * cm], 0.9) +
         smoke(evening, [x, top - 6 * cm], cm)
       : "") +
+    (parasol ? drawParasol(evening, place, parasol) : "") +
+    (awning?.posts ?? "") +
     behind +
     standing(evening, place, stove, 17) +
     (isHot
@@ -121,24 +152,23 @@ function drawTable(evening: Evening, place: Balcony, fire: Fire): string {
           { color: EMBER, wide: 0.1, glow: 40 * cm, dim: 0.95 },
         )
       : "") +
-    put(
-      place,
-      ...stove,
-      bricks(evening, tone) + drawStove(evening, tone, fire),
-    ) +
-    before
+    put(place, ...stove, drawStove(evening, tone, fire, isLow)) +
+    (isWet ? cakes : before) +
+    (awning?.cloth ?? "")
   );
 }
+
+type Stand = (
+  at: readonly [across: number, front: number],
+  half: number,
+  drawing: string,
+) => string;
 
 /** What is on the table behind the stove, and before it. */
 type Things = (
   evening: Evening,
   tone: Tone,
-  stand: (
-    at: readonly [across: number, front: number],
-    half: number,
-    drawing: string,
-  ) => string,
+  stand: Stand,
 ) => { behind: string; before: string };
 
 /** In the evening: what waits for its turn on the grate, and the fruit. */
@@ -203,7 +233,12 @@ function bricks(evening: Evening, tone: Tone): string {
 }
 
 /** The stove, the coals in it, and on its grate what is for dinner. */
-function drawStove(evening: Evening, tone: Tone, fire: Fire): string {
+function drawStove(
+  evening: Evening,
+  tone: Tone,
+  fire: Fire,
+  isLow: boolean,
+): string {
   const { uid, seed, strength } = evening;
   const { rim, foot, tall, grate } = STOVE;
   const clay = tone("#c4683e");
@@ -228,7 +263,8 @@ function drawStove(evening: Evening, tone: Tone, fire: Fire): string {
     return `M${n(x)} ${n(-grate - 0.9)}L${n(x * 1.06)} ${n(-grate + 1)}`;
   });
   const iron = mix(tone("#6c6a6e"), "#4a2a22", 0.5 * strength);
-  return (
+  const body =
+    bricks(evening, tone) +
     round(evening, bowl, clay) +
     // Through the door in its side we see more coals, behind three bars.
     `<path d="${door}" fill="${tone("#2c1410")}" stroke="${dark}" stroke-width="1.1"/>` +
@@ -241,15 +277,17 @@ function drawStove(evening: Evening, tone: Tone, fire: Fire): string {
           )
           .join("")) +
     `<path d="M-3.8 -10V-5M0 -10V-5M3.8 -10V-5" stroke="${tone("#3a2a28")}" stroke-width=".8"/>` +
-    `<path d="M${-rim + 1.4} -14.6Q0 -12.6 ${rim - 1.4} -14.6" fill="none" stroke="${tone("#4c4648")}" stroke-width=".9"/>` +
+    `<path d="M${-rim + 1.4} -14.6Q0 -12.6 ${rim - 1.4} -14.6" fill="none" stroke="${tone("#4c4648")}" stroke-width=".9"/>`;
+  const top =
     `<ellipse cy="${-tall}" rx="${rim}" ry="2.2" fill="${tone("#2a1614")}" stroke="${dark}" stroke-width=".8"/>` +
     coals.join("") +
     (fire === "laid"
       ? charcoal(tone)
       : `<path d="${wires.join("")}M${-rim - 2.4} ${-grate}H${rim + 2.4}" fill="none" stroke="${iron}" stroke-width=".5"/>` +
         (isHot ? dinner(evening, tone) : "") +
-        `<path d="M${-rim - 2.4} ${-grate + 0.9}H${rim + 2.4}M${-rim - 0.4} ${-grate + 0.9}V${-tall}M${rim + 0.4} ${-grate + 0.9}V${-tall}" fill="none" stroke="${iron}" stroke-width=".9" stroke-linecap="round"/>`)
-  );
+        `<path d="M${-rim - 2.4} ${-grate + 0.9}H${rim + 2.4}M${-rim - 0.4} ${-grate + 0.9}V${-tall}M${rim + 0.4} ${-grate + 0.9}V${-tall}" fill="none" stroke="${iron}" stroke-width=".9" stroke-linecap="round"/>`);
+  if (!isLow) return body + top;
+  return `<g transform="scale(1 ${LOW})">${body}</g><g transform="translate(0 ${n((1 - LOW) * tall)})">${top}</g>`;
 }
 
 /** Sticks of fresh charcoal in a heap, as the grate is not on it yet. */

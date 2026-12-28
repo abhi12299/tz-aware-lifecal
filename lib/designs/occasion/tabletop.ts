@@ -1,4 +1,5 @@
 import type { Balcony } from "../land/balcony";
+import { ease } from "../noise";
 import { clamp, mix, n } from "../svg";
 import type { Evening } from "./lights";
 import { castOf, paint } from "./paint";
@@ -123,6 +124,12 @@ export function skyOf({ taken }: Evening): Taken {
     figures.some((ends) => ends.some((end) => isAt(end, star)));
   return { ...taken, stars: stars.filter(isInOne), lines: figures };
 }
+
+/** The same with its lamps lit early, as people do under rain clouds. */
+export const inGloom = (evening: Evening, altitude: number): Evening => ({
+  ...evening,
+  strength: Math.max(evening.strength, 0.85 * ease(14, 6, altitude)),
+});
 
 /** Goes over the shade behind the words, which would make lit paper grey. */
 export const above = ({ land }: Layer): Layer => ({ over: land });
