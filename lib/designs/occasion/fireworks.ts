@@ -3,15 +3,16 @@ import { n } from "../svg";
 import { isFree, type Point } from "./room";
 import type { Air, Drawing } from "./sky";
 
+type Kind = "round" | "double" | "rain";
+
 /** One firework as it is in the picture. */
 export interface Firework extends Point {
+  kind: Kind;
   radius: number;
   /** The colour of its trails, and how bright it is from 0 to 1. */
   color: string;
   strength: number;
 }
-
-type Kind = "round" | "double" | "rain";
 
 /** Trails, tips and the ring inside, for each colour. */
 const SPARKS: [trails: string, tips: string, inside: string][] = [
@@ -26,16 +27,16 @@ const GOLD: (typeof SPARKS)[number] = ["#ffc46a", "#ffedc4", "#ffedc4"];
 
 /** The size of each, and where it would best be, from one side to the other. */
 const SHOW: [radius: number, across: number][] = [
-  [48, 0.6],
-  [38, 0.27],
-  [33, 0.85],
-  [28, 0.45],
-  [25, 0.13],
-  [23, 0.72],
-  [20, 0.36],
-  [18, 0.93],
-  [17, 0.53],
-  [15, 0.2],
+  [60, 0.61],
+  [39, 0.25],
+  [27, 0.86],
+  [20, 0.44],
+  [47, 0.12],
+  [34, 0.75],
+  [16, 0.35],
+  [24, 0.95],
+  [14, 0.53],
+  [18, 0.2],
 ];
 
 /** How far the light in the air behind a burst reaches, next to its radius. */
@@ -81,14 +82,16 @@ export function placeFireworks(options: Air & Show): Firework[] {
       };
       // It stands beyond the land, so its lowest trails may sink behind that.
       const land = taken.skyline(p.x - radius, p.x + radius);
-      if (p.y + radius * 0.6 > land) continue;
+      // Over water or fields that would cut it off in a straight line.
+      const isFlat = land > 0.665 * height - 4 * k;
+      if (p.y + radius * (isFlat ? 1.35 : 0.6) > land) continue;
       if (landmark) {
         // But not behind a landmark, nor like a flower on top of a slim one.
         const wide = landmark.to - landmark.from;
         const gap =
           Math.max(landmark.from - p.x, p.x - landmark.to) - 1.06 * radius;
         const isAbove = p.y + 1.3 * radius + 6 * k < land;
-        if (wide < 260 && gap < 6 && !(isAbove && wide > 2.4 * radius))
+        if (wide < 260 && gap < 20 && !(isAbove && wide > 2.4 * radius))
           continue;
       }
       const isApart = placed.every(
@@ -111,15 +114,17 @@ export function placeFireworks(options: Air & Show): Firework[] {
     return best;
   };
   const scale = Math.min(1, k + 0.08);
-  SHOW.slice(0, count).forEach(([size, across], i) => {
+  const show = SHOW.slice(0, count).sort(([a], [b]) => b - a);
+  show.forEach(([size, across], i) => {
     for (const share of [1, 0.78, 0.6]) {
       const radius = size * share * scale;
       if (radius < 8) return;
       const at = find(radius, isMirrored ? 1 - across : across, 11 * turn + i);
       if (!at) continue;
-      const [color] = sparksOf(kindOf(i, turn), i, turn);
+      const kind = kindOf(i, turn);
+      const [color] = kind === "rain" ? GOLD : SPARKS[(i * 5 + turn) % 6];
       const strength = Math.max(0.72, 1 - 0.05 * i);
-      placed.push({ ...at, radius, color, strength });
+      placed.push({ ...at, kind, radius, color, strength });
       return;
     }
   });
@@ -128,9 +133,6 @@ export function placeFireworks(options: Air & Show): Firework[] {
 
 const kindOf = (i: number, turn: number): Kind =>
   (["double", "rain", "round", "double", "round"] as const)[(i + turn) % 5];
-const sparksOf = (kind: Kind, i: number, turn: number) =>
-  kind === "rain" ? GOLD : SPARKS[(i * 5 + turn) % SPARKS.length];
-
 /** Thin trails that open from the middle and begin to fall. */
 function trails(
   { x, y }: Point,
@@ -158,11 +160,11 @@ function trails(
 }
 
 function burst(
-  { x, y, radius, strength }: Firework,
-  kind: Kind,
-  [color, tip, inside]: (typeof SPARKS)[number],
+  { x, y, radius, kind, color, strength }: Firework,
   seed: number,
+  trail: string,
 ): string {
+  const [, tip, inside] = SPARKS.find(([own]) => own === color) ?? GOLD;
   const parts: string[] = [];
   const draw = (
     size: number,
@@ -182,11 +184,12 @@ function burst(
       `<g fill="${tip}" fill-opacity="${n(strength)}">${dots.join("")}</g>`,
     );
   };
-  const thick = 1.05 + radius / 70;
-  const count = Math.round(10 + radius / 2.8);
+  const thick = 1.05 + radius / 75;
+  const count = Math.round(12 + radius / 2.4);
+  const outer = `url(#${trail})`;
   if (kind === "rain")
-    draw(radius, { count, fall: 0.62, from: 0.14, seed }, color, thick);
-  else draw(radius, { count, fall: 0.3, from: 0.4, seed }, color, thick);
+    draw(radius, { count, fall: 0.62, from: 0.1, seed }, outer, thick);
+  else draw(radius, { count, fall: 0.3, from: 0.24, seed }, outer, thick);
   if (kind === "double")
     draw(
       radius * 0.5,
@@ -194,55 +197,36 @@ function burst(
       inside,
       thick * 0.85,
     );
+  // Loose sparks between the trails, some of them farther out.
+  const loose = Array.from({ length: Math.round(radius / 2.6) }, (_, i) => {
+    const angle = 2 * Math.PI * hash(i, 11, seed);
+    const out = radius * (0.45 + 0.62 * hash(i, 12, seed));
+    const [dx, dy] = [Math.cos(angle) * out, Math.sin(angle) * out * 0.9];
+    const down = radius * 0.24;
+    return `<circle cx="${n(x + dx)}" cy="${n(y + dy + down)}" r="${n(thick * (0.3 + 0.35 * hash(i, 13, seed)))}"/>`;
+  });
+  parts.push(
+    `<g fill="${color}" fill-opacity="${n(0.8 * strength)}">${loose.join("")}</g>`,
+  );
   return parts.join("");
-}
-
-/** A rocket on its way up from behind the land, with a tail of sparks. */
-function rocket(options: Air & Show, all: Firework[]): Point[] {
-  const { landmark, taken, k, seed, minute } = options;
-  const turn = Math.floor(minute / 10);
-  for (let i = 0; i < 60; i++) {
-    const x = 90 + 820 * hash(i, 3, seed + turn + 753);
-    const land = taken.skyline(x - 8, x + 8);
-    const tip = { x, y: land - (52 + 40 * hash(i, 4, seed + turn + 754)) * k };
-    const lean = 7 * (hash(i, 5, seed + turn) - 0.5);
-    const tail = Array.from({ length: 9 }, (_, j) => ({
-      x: x + (lean * j * j) / 40,
-      y: tip.y + ((land - tip.y) * j) / 9,
-    }));
-    if (landmark && x > landmark.from - 14 && x < landmark.to + 14) continue;
-    if (all.some((f) => Math.abs(f.x - x) < f.radius + 12)) continue;
-    if (tail.every((p) => isFree(taken, p, 2, 5))) return tail;
-  }
-  return [];
 }
 
 export function drawFireworks(options: Air & Show, all: Firework[]): Drawing {
   if (all.length === 0) return null;
-  const { seed, uid, minute, count } = options;
-  const turn = Math.floor(minute / 10);
-  const colors = [...new Set(all.map(({ color }) => color))];
-  const tail = count > 3 ? rocket(options, all) : [];
-  const [tip, end] = [tail[0], tail.at(-1)];
-  const rising = tail.length
-    ? `<linearGradient id="${uid}rocket" gradientUnits="userSpaceOnUse" x1="${n(tip.x)}" y1="${n(tip.y)}" x2="${n(end?.x ?? 0)}" y2="${n(end?.y ?? 0)}"><stop offset="0" stop-color="#fff0cf"/><stop offset=".3" stop-color="#ffc070" stop-opacity=".7"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></linearGradient>`
-    : "";
-  const flares = colors.map(
-    (color, i) =>
-      `<radialGradient id="${uid}flare${i}"><stop offset="0" stop-color="${color}" stop-opacity=".46"/><stop offset=".45" stop-color="${color}" stop-opacity=".16"/><stop offset=".8" stop-color="${color}" stop-opacity=".035"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`,
-  );
-  const bursts = all.map((one, i) => {
-    // What it was first in the list decides its kind, so that both stay apart.
-    const kind = one.color === GOLD[0] ? "rain" : kindOf(i, turn);
-    const sparks =
-      kind === "rain"
-        ? GOLD
-        : (SPARKS.find(([color]) => color === one.color) ?? SPARKS[0]);
-    const flare = `<circle cx="${n(one.x)}" cy="${n(one.y)}" r="${n(one.radius * FLARE)}" fill="url(#${uid}flare${colors.indexOf(one.color)})" fill-opacity="${n(one.strength)}"/>`;
-    return flare + burst(one, kind, sparks, seed + i);
+  const { seed, uid } = options;
+  const drawn = all.map((one, i) => {
+    const { x, y, radius, kind, color, strength } = one;
+    const [flare, trail] = [`${uid}flare${i}`, `${uid}trail${i}`];
+    // Trails are brightest at their ends. Only golden rain has a bright heart.
+    const [heart, end] = kind === "rain" ? [1, 0.4] : [0.12, 1];
+    const defs =
+      `<radialGradient id="${flare}"><stop offset="0" stop-color="${color}" stop-opacity=".46"/><stop offset=".45" stop-color="${color}" stop-opacity=".16"/><stop offset=".8" stop-color="${color}" stop-opacity=".035"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>` +
+      `<radialGradient id="${trail}" gradientUnits="userSpaceOnUse" cx="${n(x)}" cy="${n(y + 0.1 * radius)}" r="${n(radius)}"><stop offset=".1" stop-color="${color}" stop-opacity="${heart}"/><stop offset=".85" stop-color="${color}" stop-opacity="${end}"/></radialGradient>`;
+    const body = `<circle cx="${n(x)}" cy="${n(y)}" r="${n(radius * FLARE)}" fill="url(#${flare})" fill-opacity="${n(strength)}"/>`;
+    return { defs, body: body + burst(one, seed + i, trail) };
   });
-  const trail = tail.length
-    ? `<path d="M${tail.map(({ x, y }) => `${n(x)} ${n(y)}`).join("L")}" fill="none" stroke="url(#${uid}rocket)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${n(tip.x)}" cy="${n(tip.y)}" r="1.9" fill="#fff6e2"/>`
-    : "";
-  return { defs: flares.join("") + rising, body: trail + bursts.join("") };
+  return {
+    defs: drawn.map(({ defs }) => defs).join(""),
+    body: drawn.map(({ body }) => body).join(""),
+  };
 }

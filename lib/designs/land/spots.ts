@@ -65,6 +65,8 @@ export interface Spots {
   lamps: { x: number; y: number }[];
   /** Null where nobody lives in sight. */
   square: Square | null;
+  /** Whether people could have a house here at all. */
+  isHome: boolean;
   /** The roof next to ours, on the days that something is put up there. */
   roof: Roof | null;
   /** The light that all of the land is seen in. */

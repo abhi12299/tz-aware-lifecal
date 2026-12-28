@@ -1,5 +1,5 @@
 import { hash } from "../land/canvas";
-import { type Roof, spotOn } from "../land/roof";
+import type { Roof } from "../land/roof";
 import { mix, n } from "../svg";
 import { type Evening, isSeen, light, stringColor } from "./lights";
 import { castOf, lightOn, paint } from "./paint";
@@ -30,21 +30,25 @@ function hang(from: Point, to: Point, sag: number, t: number): Point {
 const line = (from: Point, to: Point, sag: number, look: string) =>
   `<path d="M${n(from.x)} ${n(from.y)}Q${n((from.x + to.x) / 2)} ${n((from.y + to.y) / 2 + 2 * sag)} ${n(to.x)} ${n(to.y)}" fill="none" ${look}/>`;
 
-/** The string over the roof, from a pole at its corner to one beside the view. */
+/** The string over the roof, between two poles on its kerb. */
 function rig(evening: Evening, { from, to, foot, metre }: Roof) {
   const { strength } = evening;
   const y = foot - METRES.pole.tall * metre;
   const [a, b] = [
     { x: from + 0.95 * metre, y },
-    { x: to - 0.4 * metre, y },
+    { x: Math.min(to - 0.4 * metre, 958), y },
   ];
   const sag = METRES.sag * (b.x - a.x);
   const wide = METRES.pole.wide * metre;
   const tone = (color: string, at: number) =>
     mix(paint(evening, color, at), "#a08a6c", 0.3 * strength);
-  const pole =
-    `<path d="M${n(a.x - 1.6 * wide)} ${n(foot + 0.02 * metre)}h${n(3.2 * wide)}" stroke="${tone("#3b3a3c", foot)}" stroke-width="${n(0.09 * metre)}"/>` +
-    `<path d="M${n(a.x)} ${n(y - 0.12 * metre)}V${n(foot)}" stroke="${tone("#a58a62", y + 14)}" stroke-width="${n(wide)}" stroke-linecap="round"/>`;
+  const pole = [a, b]
+    .map(
+      ({ x }) =>
+        `<path d="M${n(x - 1.6 * wide)} ${n(foot + 0.02 * metre)}h${n(3.2 * wide)}" stroke="${tone("#3b3a3c", foot)}" stroke-width="${n(0.09 * metre)}"/>` +
+        `<path d="M${n(x)} ${n(y - 0.12 * metre)}V${n(foot)}" stroke="${tone("#a58a62", y + 14)}" stroke-width="${n(wide)}" stroke-linecap="round"/>`,
+    )
+    .join("");
   const cord = mix(paint(evening, "#4b4238", y), "#6f6a72", 0.4 * strength);
   const string = line(
     a,
@@ -97,49 +101,33 @@ function flags(
 /** The places of what hangs in bows along the kerb, on the wall below it. */
 function bows({ from, to, foot, metre, words }: Roof, gap: number): Point[] {
   const { wide, deep } = METRES.bow;
-  // The plant at the corner has the first metre.
-  const start = from + 1.05 * metre;
+  // The plant at the corner has the first metre. Where words reach as far, the
+  // first whole bow comes after them.
+  const isBeside = words && foot + (0.24 + deep) * metre > words.top;
+  const start = Math.max(from + 1.05 * metre, isBeside ? words.right + 18 : 0);
   const count = Math.ceil((to - start) / (wide * metre));
   const each = Math.round((wide * 1.12) / gap);
   return Array.from({ length: count * each }, (_, i) => {
     const x = start + (Math.floor(i / each) + (i % each) / each) * wide * metre;
     const t = (i % each) / each;
     return { x, y: foot + (0.16 + deep * 4 * t * (1 - t)) * metre };
-  }).filter(
-    ({ x, y }) =>
-      x < 1004 && !(words && x < words.right + 14 && y > words.top - 12),
-  );
+  }).filter(({ x }) => x < 1004);
 }
 
-/** New Year by day: flags on the string, a paper chain and some confetti. */
+/** New Year by day: flags on the string, and a paper chain. */
 export function drawPaper(evening: Evening, roof: Roof): string {
-  const { seed } = evening;
   const { metre } = roof;
   const { pole, string, ...rest } = rig(evening, roof);
   const { wide, tall } = METRES.link;
   const chain = bows(roof, wide * 0.8).map(({ x, y }, i) => {
-    const color = paint(evening, PAPERS[(i * 5) % PAPERS.length], y);
+    // It hangs before a wall in the shade, so it has to be paler than that.
+    const paper = mix(PAPERS[(i * 5) % PAPERS.length], "#ffffff", 0.28);
+    const color = paint(evening, paper, y, { open: 1.2 });
     const flat = i % 2 === 0;
     const [rx, ry] = flat ? [wide / 2, tall / 2] : [wide * 0.26, tall * 0.56];
-    return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx * metre)}" ry="${n(ry * metre)}" fill="none" stroke="${color}" stroke-width="${n(0.034 * metre)}"/>`;
+    return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx * metre)}" ry="${n(ry * metre)}" fill="none" stroke="${color}" stroke-width="${n(0.05 * metre)}"/>`;
   });
-  const confetti = Array.from({ length: 90 }, (_, i) => {
-    const pick = (salt: number) => hash(i, salt, seed + 61);
-    const at = spotOn(roof, 0.9 + 7.4 * pick(1), 0.25 + 4.6 * pick(2));
-    const size = METRES.confetti * at.metre * (0.8 + 0.6 * pick(3));
-    const color = paint(evening, PAPERS[i % PAPERS.length], at.foot, {
-      open: 1,
-    });
-    // It lies flat, so it is much wider than high.
-    return `<path d="M${n(at.x)} ${n(at.foot - 0.6)}l${n(size)} ${n(-0.3 * size * pick(4))}v${n(0.42 * size)}l${n(-size)} ${n(0.2 * size)}Z" fill="${color}"/>`;
-  });
-  return (
-    confetti.join("") +
-    string +
-    flags(evening, roof, rest) +
-    pole +
-    chain.join("")
-  );
+  return string + flags(evening, roof, rest) + pole + chain.join("");
 }
 
 /** One soft oval of warm light on something that is there already. */
@@ -155,7 +143,7 @@ const pool = (
 /** New Year after dark: bulbs on every edge, and the warm light they give. */
 export function drawBulbs(evening: Evening, roof: Roof): string {
   const { seed, uid } = evening;
-  const { from, to, foot, metre, room } = roof;
+  const { from, to, foot, metre, room, floor } = roof;
   const { pole, string, ...rest } = rig(evening, roof);
   const { gap, wide } = METRES.bulb;
   const count = Math.floor(rest.long / (gap * metre));
@@ -197,8 +185,15 @@ export function drawBulbs(evening: Evening, roof: Roof): string {
   ];
   const middle = (room.from + room.to) / 2;
   const half = (room.to - room.from) / 2;
+  const outline = (id: string, corners: [number, number][]) =>
+    `<clipPath id="${uid}${id}"><path d="M${corners.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z"/></clipPath>`;
   const wall = [
-    `<clipPath id="${uid}wall"><path d="M${n(room.from)} ${n(room.top)}H${n(room.to)}V${n(room.foot)}H${n(room.from)}Z"/></clipPath>`,
+    outline("wall", [
+      [room.from, room.top],
+      [room.to, room.top],
+      [room.to, room.foot],
+      [room.from, room.foot],
+    ]),
     pool(
       evening,
       [middle, room.top + 0.6 * metre],
@@ -214,24 +209,19 @@ export function drawBulbs(evening: Evening, roof: Roof): string {
       "wall",
     ),
   ];
-  // The floor, the kerb and the wall of the house take it too.
-  const wideAt = Math.min(to, 1060) - from;
-  const floor = pool(
-    evening,
-    [from + 0.55 * wideAt, foot - 0.1 * metre],
-    [wideAt * 0.62, 0.75 * metre],
-    0.95,
-  );
-  const front = pool(
-    evening,
-    [from + 0.62 * wideAt, foot + 0.45 * metre],
-    [wideAt * 0.58, 1.05 * metre],
-    0.85,
-  );
   return (
-    front +
-    floor +
+    outline("floor", floor) +
+    outline("front", [
+      [from, foot],
+      [to, foot],
+      [to, foot + 3 * metre],
+      [from, foot + 3 * metre],
+    ]) +
+    pool(evening, [middle + 40, foot], [330, 1.7 * metre], 1.25, "floor") +
+    pool(evening, [middle + 70, foot], [300, 1.9 * metre], 1.05, "front") +
+    kerbs(evening, roof) +
     wall.join("") +
+    doorway(evening, roof) +
     edges.map(fairy).join("") +
     string +
     flags(evening, roof, rest) +
@@ -239,6 +229,31 @@ export function drawBulbs(evening: Evening, roof: Roof): string {
     bulbs.join("") +
     bows(roof, 0.19).map(fairy).join("")
   );
+}
+
+/** The kerb around the roof in the light of the bulbs, which shows its shape. */
+function kerbs({ strength }: Evening, { floor, metre }: Roof): string {
+  const [farLeft, farRight, right, left] = floor.map(
+    ([x, y]) => `${n(x)} ${n(y)}`,
+  );
+  const edge = (d: string, wide: number, share: number) =>
+    `<path d="${d}" fill="none" stroke="#e9b98a" stroke-width="${n(wide * metre)}" stroke-opacity="${n(share * strength)}"/>`;
+  return (
+    edge(`M${left}L${farLeft}L${farRight}`, 0.09, 0.3) +
+    edge(`M${left}L${right}`, 0.15, 0.62)
+  );
+}
+
+/** The door is open, and there is a party inside. */
+function doorway(evening: Evening, { room }: Roof): string {
+  const { strength } = evening;
+  const { door, foot, metre } = room;
+  const [wide, tall] = [door.to - door.from, foot - door.top];
+  const box = (color: string, share: number, inset = 0) =>
+    `<path d="M${n(door.from + inset)} ${n(door.top + inset)}H${n(door.to - inset)}V${n(foot)}H${n(door.from + inset)}Z" fill="${color}" fill-opacity="${n(share * strength)}"/>`;
+  // On the floor before it lies the light that comes out.
+  const spill = `<path d="M${n(door.from)} ${n(foot)}H${n(door.to)}L${n(door.to + 0.3 * wide)} ${n(foot + 0.36 * metre)}H${n(door.from - 0.3 * wide)}Z" fill="#ffd08c" fill-opacity="${n(0.34 * strength)}"/>`;
+  return box("#e39a4e", 0.92) + box("#ffd590", 0.75, 0.06 * tall) + spill;
 }
 
 /** Warm light where it falls on something. */
@@ -257,7 +272,7 @@ function isBehind({ from, foot, room, isFlipped }: Roof, { x, y }: Point) {
 /** Rows of small bulbs on a few of the other roofs, each in one colour. */
 export function drawRoofLines(evening: Evening): string {
   const { spots, seed, k } = evening;
-  const { houses, roof, landmark } = spots;
+  const { houses, roof, landmark, clear } = spots;
   const colors = [FAIRY, "#ff9a8a", "#9fd0ff", FAIRY, "#a6e6b0", "#ffc2ec"];
   const rows = houses
     .map((house, i) => ({ house, i, pick: hash(i, 9, seed + 62) }))
@@ -283,6 +298,8 @@ export function drawRoofLines(evening: Evening): string {
     const isOpen = points.every(
       (p) =>
         isSeen(houses, i, p) &&
+        // Trees and tracks before the houses reach up to there.
+        p.y < clear &&
         !(roof && isBehind(roof, p)) &&
         !(landmark && p.x > landmark.from - 4 && p.x < landmark.to + 4),
     );

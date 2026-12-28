@@ -4,7 +4,14 @@ import { fitsClock } from "@/lib/calendar/location";
 
 /** What people put out, and so what can be seen of it from a roof. */
 export type Custom =
-  "kites" | "lamps" | "lanterns" | "tree" | "colors" | "party";
+  | "kites"
+  | "lamps"
+  | "lanterns"
+  | "tree"
+  | "colors"
+  | "party"
+  /** Nothing, so only the name shows. */
+  | "none";
 
 /** A day in the holiday calendar of a country, as it is written there. */
 export interface Holiday {
@@ -39,8 +46,8 @@ const DRAWINGS: {
   day?: string;
   /** Also where it is not a day off. */
   isForAll?: boolean;
-  /** Countries that list it, but where nobody may put anything out for it. */
-  except?: string[];
+  /** Countries that list it, but where only its name shows. */
+  named?: string[];
 }[] = [
   { custom: "lamps", names: /^(Diwali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/ },
   { custom: "colors", names: /^(Holi)\b|\((Holi)\)$/ },
@@ -61,7 +68,7 @@ const DRAWINGS: {
       /^(?:Western |International )?(New Year)(?:'s)?(?: Day)?(?: Holiday)?(?: \(regional holiday\))?$/,
     day: "01-01",
     isForAll: true,
-    except: ["BN", "SO"],
+    named: ["BN", "SO"],
   },
   // Taiwan, Slovakia and Cuba list it as the day of their state.
   {
@@ -80,14 +87,15 @@ export function festivalsFrom(
   return holidays.flatMap(({ date, name, isPublic }) => {
     const plain = name.replace(/[’´]/g, "'");
     for (const row of DRAWINGS) {
-      const { custom, names, called, day, isForAll, except } = row;
+      const { custom, names, called, day, isForAll, named } = row;
       const only = row.country;
       if ((only && only !== country) || !(isPublic || isForAll)) continue;
-      if (except?.includes(country)) continue;
       if (day && !date.endsWith(day)) continue;
       const found = plain.match(names);
       const shown = called ?? found?.slice(1).find(Boolean);
-      if (found && shown) return [{ date, name: shown, custom }];
+      if (!found || !shown) continue;
+      const isNamed = named?.includes(country);
+      return [{ date, name: shown, custom: isNamed ? "none" : custom }];
     }
     return [];
   });

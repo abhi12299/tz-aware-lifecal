@@ -17,6 +17,5 @@ export const METRES = {
   /** One bow of a chain along the kerb, and how deep it hangs. */
   bow: { wide: 1.55, deep: 0.34 },
   /** A link of a paper chain. */
-  link: { wide: 0.15, tall: 0.1 },
-  confetti: 0.045,
+  link: { wide: 0.2, tall: 0.13 },
 } as const;

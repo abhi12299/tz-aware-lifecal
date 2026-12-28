@@ -20,7 +20,16 @@ export interface Roof {
   /** How many metres that edge is below our eyes. */
   down: number;
   /** The wall of the room that the stairs come up in, plain and in one light. */
-  room: { from: number; to: number; top: number; foot: number; metre: number };
+  room: {
+    from: number;
+    to: number;
+    top: number;
+    foot: number;
+    metre: number;
+    door: { from: number; to: number; top: number };
+  };
+  /** The corners of its floor, from the far left one and clockwise. */
+  floor: [x: number, y: number][];
   isFlipped: boolean;
   /** Words that come out from the middle below it. Nothing may hang into them. */
   words: Words | null;
@@ -158,17 +167,13 @@ export function drawRoof(
   ) => canvas.box(x0, y0, x1, y1, color, veil, cover);
 
   const lit = 0.12 + 0.5 * lamp.up;
-  fill(
-    canvas,
-    [
-      [a.x, far],
-      [b.x, far],
-      [to, foot],
-      [from, foot],
-    ],
-    under(snowy(TILE), lamp, lit, 0.76),
-    veil,
-  );
+  const floor: Roof["floor"] = [
+    [a.x, far],
+    [b.x, far],
+    [to, foot],
+    [from, foot],
+  ];
+  fill(canvas, floor, under(snowy(TILE), lamp, lit, 0.76), veil);
   // Joints between its slabs, which run away from us.
   const joint = under(TILE, lamp, lit * 0.7, 0.6);
   for (let at = 2.4; at < wide; at += 2.4) {
@@ -215,7 +220,7 @@ export function drawRoof(
   box(from - 0.06 * metre, foot - 0.6 * thin, to, foot + 0.7 * thin, rim);
   box(from, foot + 0.7 * thin, to, foot + 1.6 * thin, wall(0.16), 0.6);
   drawCreeper(view, veil, base);
-  return { ...base, room, words };
+  return { ...base, room, floor, words };
 }
 
 /** The room that the stairs come up in, with its door. */
@@ -271,7 +276,14 @@ function drawStairs(
   const dark = under(PLASTER, lamp, 0.05, 0.5);
   box(from, top, to, top + 0.09 * metre, dark, 0.55);
   box(from, foot - 0.05 * metre, to, foot + 0.02 * metre, dark, 0.5);
-  return { from, to, top, foot, metre };
+  return {
+    from,
+    to,
+    top,
+    foot,
+    metre,
+    door: { from: door, to: end, top: lintel },
+  };
 }
 
 /** A plant that grows up the corner of the house and over the edge of its roof. */

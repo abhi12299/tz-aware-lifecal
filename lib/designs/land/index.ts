@@ -191,6 +191,7 @@ export function drawLand(options: LandOptions): {
         trees: [],
         lamps: [],
         square: null,
+        isHome: !terrain.isAtSea && !terrain.isFrozen,
         roof: null,
         lamp: lampFor(light, sun, moon),
         landmark: null,
@@ -515,8 +516,7 @@ export function drawLand(options: LandOptions): {
   const { width, rows } = canvas;
   let wall = "";
   // We stand on a house ourselves, so there can be one more anywhere on land.
-  const isHome = !terrain.isAtSea && !terrain.isFrozen;
-  if (spots && options.hasRoof && isHome) {
+  if (spots?.isHome && options.hasRoof) {
     const isFlipped = isRoofLeft(spots, sun, moon);
     const long = Math.round(ROOF_SHADE[1] * height * scale) - top;
     const layer = canvas.longLayer(long);
