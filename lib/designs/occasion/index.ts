@@ -1,58 +1,14 @@
-import type { Custom, OccasionNow } from "@/lib/occasions/occasions";
+import type { OccasionNow } from "@/lib/occasions/occasions";
 import type { Weather } from "@/lib/weather/forecast";
 import type { Near, NearPlace } from "../land/near";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
-import { barbecue } from "./barbecue";
-import { children } from "./children";
-import { christmas } from "./christmas";
-import { chuseok } from "./chuseok";
-import { diwali } from "./diwali";
-import { dragonboat } from "./dragonboat";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
-import { halloween } from "./halloween";
-import { handi } from "./handi";
-import { holi } from "./holi";
-import { kitefest, kites } from "./kites";
 import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
-import { lunar } from "./lunar";
-import { midautumn } from "./midautumn";
-import { fire, flowers } from "./midsummer";
-import { nauryz } from "./nauryz";
-import { party } from "./party";
-import { rakhi } from "./rakhi";
 import type { Taken } from "./room";
-import type { Festive, Scene, When } from "./scene";
-import { songkran } from "./songkran";
-import { streamers } from "./streamers";
-
-/** One drawing for each custom. Those without one only show their name. */
-const FESTIVE: Partial<Record<Custom, Festive>> = {
-  party,
-  mochi: party,
-  tree: christmas,
-  tree7: christmas,
-  kites,
-  kitefest,
-  lamps: diwali,
-  lanterns: lunar,
-  colors: holi,
-  flowers,
-  fire,
-  water: songkran,
-  thread: rakhi,
-  pumpkin: halloween,
-  streamers,
-  children,
-  pot: handi,
-  boat: dragonboat,
-  harvest: chuseok,
-  moon: midautumn,
-  grill: barbecue,
-  tents: nauryz,
-};
+import type { Drawings, Scene, When } from "./scene";
 
 /** Hours and weather, as far as they matter for what people put out. */
 function whenAt(
@@ -86,26 +42,37 @@ const strengthAt = (altitude: number) => ease(-0.5, -7, altitude);
  * The one that has the picture, and the words: the first of them with anything
  * to show at that moment, or else the first.
  */
-export const pickOccasion = (kept: OccasionNow[], moment: Moment) =>
-  kept.find((now) => isShown(now, moment)) ?? kept[0] ?? null;
+export const pickOccasion = (
+  drawings: Drawings,
+  kept: OccasionNow[],
+  moment: Moment,
+) => kept.find((now) => isShown(drawings, now, moment)) ?? kept[0] ?? null;
 
 /** Whether there is anything to see of it at that moment. */
-function isShown(now: OccasionNow, moment: Moment): boolean {
-  const festive = FESTIVE[now.custom];
+function isShown(
+  drawings: Drawings,
+  now: OccasionNow,
+  moment: Moment,
+): boolean {
+  const festive = drawings[now.custom];
   if (!festive) return false;
   return festive.isShown?.(whenAt(now, moment)) ?? true;
 }
 
 /** The place close to us that its main thing is on. */
-export const placeOf = (now: OccasionNow, moment: Moment) =>
-  isShown(now, moment)
-    ? (FESTIVE[now.custom]?.place?.(now, moment.minute, whenAt(now, moment)) ??
+export const placeOf = (
+  drawings: Drawings,
+  now: OccasionNow,
+  moment: Moment,
+) =>
+  isShown(drawings, now, moment)
+    ? (drawings[now.custom]?.place?.(now, moment.minute, whenAt(now, moment)) ??
       null)
     : null;
 
 /** Whether people are up late, so that more windows are lit. */
-export const isLate = ({ custom }: OccasionNow) =>
-  FESTIVE[custom]?.isLate ?? false;
+export const isLate = (drawings: Drawings, { custom }: OccasionNow) =>
+  drawings[custom]?.isLate ?? false;
 
 interface Drawn {
   defs: string;
@@ -124,6 +91,7 @@ interface Drawn {
  * It comes last: everything else has its place already, and this keeps clear.
  */
 export function drawOccasion({
+  drawings,
   occasion,
   spots,
   taken,
@@ -138,6 +106,7 @@ export function drawOccasion({
   latitude,
   uid,
 }: {
+  drawings: Drawings;
   occasion: OccasionNow;
   spots: Spots;
   taken: Taken;
@@ -220,9 +189,9 @@ export function drawOccasion({
       return { ...scene.fly(drawFireworks(show, fireworks)), fireworks };
     },
   };
-  const festive = FESTIVE[custom];
+  const festive = drawings[custom];
   const layers =
-    festive && isShown(occasion, moment) ? festive.draw(scene) : [];
+    festive && isShown(drawings, occasion, moment) ? festive.draw(scene) : [];
   if (!layers.some(({ sky, land, over }) => sky || land || over)) return null;
   const all = (of: "defs" | "sky" | "land" | "over") =>
     layers.map((layer) => layer[of] ?? "").join("");

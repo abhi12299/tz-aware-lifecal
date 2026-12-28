@@ -17,10 +17,11 @@ export async function GET(request: Request) {
       { error: "lat and lon query parameters are required" },
       { status: 400 },
     );
-  const festivals = await getFestivals(timezone, place);
-  return Response.json(festivals, {
+  const kept = await getFestivals(timezone, place);
+  return Response.json(kept?.festivals ?? null, {
     headers: {
-      "Cache-Control": festivals ? "public, s-maxage=86400" : "no-store",
+      // A list with a gap is good for now, but not for the rest of the day.
+      "Cache-Control": kept?.isWhole ? "public, s-maxage=86400" : "no-store",
     },
   });
 }

@@ -3,6 +3,7 @@ import type { CalendarDate, YearProgress } from "@/lib/calendar/date";
 import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
+import type { Drawings } from "./occasion/scene";
 
 export interface DesignContext extends CalendarDate, YearProgress {
   /** Drawing height. Every design draws on a canvas 1000 units wide. */
@@ -23,6 +24,8 @@ export interface DesignContext extends CalendarDate, YearProgress {
   terrain?: Terrain | null;
   /** What is kept in the viewer's country, when it is known. */
   festivals?: Festival[] | null;
+  /** What people put out on them. Without it only the names show. */
+  drawings?: Drawings;
   /** Adds the animation. Off for the PNG, which can only hold one frame. */
   motion: boolean;
   /**

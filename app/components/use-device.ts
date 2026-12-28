@@ -8,6 +8,7 @@ import {
   minutesInTimezone,
 } from "@/lib/calendar/date";
 import { placeForTimezone } from "@/lib/calendar/location";
+import type { Drawings } from "@/lib/designs/occasion/scene";
 import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
@@ -96,6 +97,33 @@ export const useFestivals = (viewer: Viewer | null) =>
     (from) =>
       `/api/festivals?tz=${encodeURIComponent(from.timezone)}&${where(from)}`,
   );
+
+const DAY = 86_400_000;
+
+/**
+ * What people put out on holidays. It is large and needed on a few days a year,
+ * so it is only loaded when one of them is near the day that is shown.
+ */
+export function useDrawings(
+  festivals: Festival[] | null,
+  shown: CalendarDate | undefined,
+): Drawings | undefined {
+  const [drawings, setDrawings] = useState<Drawings>();
+  const today = shown && Date.UTC(shown.year, shown.month - 1, shown.day);
+  const isNear =
+    today !== undefined &&
+    (festivals ?? []).some(
+      ({ date }) => Math.abs(Date.parse(date) - today) <= 2 * DAY,
+    );
+  useEffect(() => {
+    if (!isNear) return;
+    import("@/lib/designs/occasion/festive")
+      .then(({ FESTIVE }) => setDrawings(FESTIVE))
+      // The day still has its name if this fails.
+      .catch(() => {});
+  }, [isNear]);
+  return drawings;
+}
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 

@@ -175,12 +175,12 @@ function calendarOf(country: string): Promise<Holiday[] | null> {
  * The festivals of the country that a timezone belongs to, and how they are kept
  * in the part of it that a place is in. Only the name of the country is passed
  * on. Null if they cannot be looked up, and then the picture is that of an
- * ordinary day.
+ * ordinary day. The list is whole if every calendar for it was there.
  */
 export async function getFestivals(
   timezone: string,
   place: Place,
-): Promise<Festival[] | null> {
+): Promise<{ festivals: Festival[]; isWhole: boolean } | null> {
   const country = countryOf(timezone);
   if (!country) return null;
   const extra = BORROWED[country];
@@ -194,5 +194,8 @@ export async function getFestivals(
   const area = regionAt(place);
   const region = area?.country === country ? area.region : null;
   const borrowed = (others ?? []).filter(({ name }) => extra.names.test(name));
-  return festivalsFrom(country, [...holidays, ...borrowed], region);
+  return {
+    festivals: festivalsFrom(country, [...holidays, ...borrowed], region),
+    isWhole: !extra || others !== null,
+  };
 }
