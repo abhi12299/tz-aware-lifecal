@@ -2,7 +2,7 @@ import type { Balcony } from "../land/balcony";
 import { clamp, mix, n } from "../svg";
 import type { Evening } from "./lights";
 import { castOf, paint } from "./paint";
-import type { Taken } from "./room";
+import type { Point, Taken } from "./room";
 import type { Layer } from "./scene";
 
 /**
@@ -53,6 +53,27 @@ export function edges({ uid }: Evening, { table, wall }: Balcony): string {
   );
 }
 
+/**
+ * The top of the table and its rim once more, over the shade behind the words.
+ * Below that the wood would be grey by day, and the things on it too bright.
+ */
+export function drawTop(evening: Evening, { table }: Balcony): string {
+  const { x, y, rx, ry, thick } = table;
+  const { up } = evening.spots.lamp;
+  const wood = (color: string, lit: number, open: number) =>
+    paint(evening, color, y - 40, { lit, open });
+  const half = `A${n(rx)} ${n(ry)} 0 0`;
+  const grain = [-0.52, -0.1, 0.36].map((t) => {
+    const wide = rx * Math.sqrt(1 - t * t) * 0.93;
+    return `M${n(x - wide)} ${n(y + t * ry)}H${n(x + wide)}`;
+  });
+  return (
+    `<path d="M${n(x - rx)} ${n(y)}V${n(y + thick)}${half} 0 ${n(x + rx)} ${n(y + thick)}V${n(y)}Z" fill="${wood("#a4522f", 0.2 + 0.16 * up, 0.9)}"/>` +
+    `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${wood("#cf7f4c", 0.24 + 0.5 * up, 1.04)}"/>` +
+    `<path d="${grain.join("")}" stroke="${wood("#a4522f", 0.3, 1)}" stroke-width="1" stroke-opacity=".5"/>`
+  );
+}
+
 /** Light of a lamp on the table, its rim, or the wall behind it. */
 export const pool = (
   { uid, strength }: Evening,
@@ -88,13 +109,20 @@ export function standing(
 export type Tone = (color: string, shade?: number) => string;
 
 /**
- * What a thing that stands before the sky must keep clear of. Walls and trees
- * hide faint stars everywhere, so only the bright ones and the figures count.
+ * What a thing before the sky must keep clear of: names, discs, and the figures
+ * of the stars. Walls and trees hide faint stars everywhere, and the dotted way
+ * of the Sun or Moon goes down behind the land as well.
  */
-export const skyOf = ({ taken }: Evening): Taken => ({
-  ...taken,
-  stars: taken.stars.filter(({ radius }) => radius > 2.4),
-});
+export function skyOf({ taken }: Evening): Taken {
+  const { stars, lines } = taken;
+  const isAt = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < 1;
+  const figures = lines.filter((ends) =>
+    ends.some((end) => stars.some((star) => isAt(star, end))),
+  );
+  const isInOne = (star: Point) =>
+    figures.some((ends) => ends.some((end) => isAt(end, star)));
+  return { ...taken, stars: stars.filter(isInOne), lines: figures };
+}
 
 /** Goes over the shade behind the words, which would make lit paper grey. */
 export const above = ({ land }: Layer): Layer => ({ over: land });

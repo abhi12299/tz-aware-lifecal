@@ -7,6 +7,7 @@ import {
   NEAR_SHADE,
   type Near,
   type NearPlace,
+  type Outline,
   type Words,
 } from "./near";
 import { type View, veilFor } from "./view";
@@ -20,6 +21,23 @@ export interface Balcony extends Near {
   table: { x: number; y: number; rx: number; ry: number; thick: number };
   /** The wall behind it: its left end, its top, and units for one metre there. */
   wall: { from: number; top: number; coping: number; metre: number };
+  /** Which of its setups there was room for, counted from the best one. */
+  setup: number;
+  /** How high up a rod over the wall is, if there is one, and its two canes. */
+  rod: number | null;
+  canes: readonly [left: number, right: number];
+}
+
+/**
+ * Something tall on the table: from where to where, in metres from the middle of
+ * the table, and how high it is.
+ */
+export type Thing = readonly [from: number, to: number, tall: number];
+
+/** What stands there, and how far above the horizon a rod over the wall is. */
+export interface Setup {
+  things: Thing[];
+  rod?: number;
 }
 
 /** The table is 2.7 metres from us, and the wall a metre behind it. */
@@ -27,6 +45,7 @@ const AWAY = { table: 2.7, wall: 3.7 };
 const TABLE = { x: 853, down: 0.26, half: 0.455, thick: 0.034, apron: 0.075 };
 /** The wall ends just below our eyes. Its slab reaches out a little. */
 const WALL = { from: 712, down: 0.035, thick: 0.2, slab: 0.055, out: 0.03 };
+const CANES = [832, 993] as const;
 const BRICK = { long: 0.24, tall: 0.068, joint: 0.009 };
 
 const SNOW: Rgb = [238, 243, 250];
@@ -35,15 +54,35 @@ const JOINT: Rgb = [186, 192, 194];
 const STONE: Rgb = [220, 210, 192];
 const WOOD: Rgb = [138, 68, 46];
 
-export const balcony: NearPlace<Balcony> = {
-  busy: [700, 1000],
-  draw: drawBalcony,
-};
-
 type Corner = [x: number, y: number];
 
-function drawBalcony(view: View, words: Words | null): Balcony {
-  const { horizon, k } = view;
+/**
+ * The balcony with what is put out on it, the best setup first. It takes the
+ * first one that leaves all planets and names free on one of the two sides.
+ */
+export function balconyFor(setups: Setup[]): NearPlace<Balcony> {
+  const heights = setups.map(({ things, rod }, setup) => {
+    const places = (view: Level) => ({ ...placesIn(view, rod), setup });
+    return {
+      outline: (view: Level) => outlineOf(places(view), things),
+      draw(view: View, words: Words | null): Balcony {
+        const own = places(view);
+        drawWall(view, own.wall);
+        drawTable(view, own.table, own.metre);
+        return { ...own, words };
+      },
+    };
+  });
+  return { busy: [700, 1000], draw: heights[0].draw, heights };
+}
+
+type Level = Pick<View, "horizon" | "k">;
+
+/** Where everything is, with a rod so many units above the horizon. */
+function placesIn(
+  { horizon, k }: Level,
+  up?: number,
+): Omit<Balcony, "words" | "setup"> {
   const metre = (LENS / AWAY.table) * k;
   /** How far below the horizon the table is at a distance. */
   const low = (away: number) => (TABLE.down * LENS * k) / away;
@@ -66,19 +105,35 @@ function drawBalcony(view: View, words: Words | null): Balcony {
     coping: top + WALL.slab * there,
     metre: there,
   };
-  drawWall(view, wall);
-  drawTable(view, table, metre);
+  const from = WALL.from - 8;
   return {
-    from: WALL.from - 8,
+    from,
     to: 1010,
     foot: table.y + table.ry,
     metre,
     down: TABLE.down,
-    high: { from: WALL.from - 8, to: 1010, top },
-    words,
+    high: { from, to: 1010, top },
     table,
     wall,
+    rod: up === undefined ? null : horizon - up * k,
+    canes: CANES,
   };
+}
+
+/** What stands up before the sky: the wall, the rod, and what is on the table. */
+function outlineOf(
+  { from, metre, table, wall, rod, canes }: Omit<Balcony, "words">,
+  things: Thing[],
+): Outline {
+  const steps = 60;
+  return Array.from({ length: steps + 1 }, (_, i): Corner => {
+    const x = from + ((1000 - from) * i) / steps;
+    const tops = things
+      .filter(([a, b]) => x > table.x + a * metre && x < table.x + b * metre)
+      .map(([, , tall]) => table.y - tall * metre);
+    if (rod !== null && x > canes[0] - 12) tops.push(rod - 6);
+    return [x, Math.min(wall.top, ...tops)];
+  });
 }
 
 /** Grey bricks, as old houses in the south of China have them. */
