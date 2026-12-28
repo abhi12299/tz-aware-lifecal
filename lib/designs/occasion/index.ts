@@ -6,6 +6,7 @@ import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
+import { halloween } from "./halloween";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf, mirrored } from "./lights";
 import { party } from "./party";
@@ -34,6 +35,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   mochi: party,
   tree,
   tree7: tree,
+  pumpkin: halloween,
   kites: {
     draw: ({ isFlying, fly, sky }) => (isFlying ? [fly(drawKites(sky))] : []),
   },
