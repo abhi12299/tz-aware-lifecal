@@ -85,9 +85,19 @@ const HAZE: [number, number][] = [
 const HAZE_TOP = 0.24;
 const HAZE_TALL = 0.44;
 
-/** How much of the sky haze covers at one height, from 0 to 1. */
-export function hazeAt(place: number, darkness: number): number {
-  return valueAt(HAZE, (place - HAZE_TOP) / HAZE_TALL) * (1 - 0.65 * darkness);
+/** What haze makes of a colour of the sky at one height. */
+export function throughHaze(
+  color: string,
+  weather: Weather,
+  { light, darkness, place }: { light: Light; darkness: number; place: number },
+): string {
+  if (!weather.isHazy) return color;
+  const opacity = valueAt(HAZE, (place - HAZE_TOP) / HAZE_TALL);
+  return mix(
+    color,
+    mistColor(light, darkness, DRY_AIR[weather.name]),
+    opacity * (1 - 0.65 * darkness),
+  );
 }
 
 /**

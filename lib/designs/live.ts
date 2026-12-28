@@ -60,7 +60,13 @@ import {
   whiteOn,
 } from "./svg";
 import type { Design } from "./types";
-import { type Box, drawWeather, hazeAt, lightUnder, mistIn } from "./weather";
+import {
+  type Box,
+  drawWeather,
+  lightUnder,
+  mistIn,
+  throughHaze,
+} from "./weather";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -604,10 +610,10 @@ export const live: Design = {
         mix("#ffb27a", "#ff7f6b", clamp(away * 2, 0, 1)),
         valueAt(DUSK, away) * glowStrength,
       );
-      const hazy =
-        weather?.isHazy && mist
-          ? mix(glowing, mist.color, hazeAt(y / height, darkness))
-          : glowing;
+      const place = y / height;
+      const hazy = weather
+        ? throughHaze(glowing, weather, { light, darkness, place })
+        : glowing;
       const near = Math.hypot(x - sunAt.x, y - sunAt.y) / (sunDisc * 4.6);
       return isSunDrawn && !isTotality
         ? mix(hazy, light.sun, valueAt(HALO, near))
