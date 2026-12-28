@@ -26,7 +26,7 @@ export const glassBehind = (tone: Tone): string =>
 export function glassBefore(
   uid: string,
   tone: Tone,
-  { left, right }: Shine,
+  { left, right }: Pick<Shine, "left" | "right">,
   seed: number,
 ): string {
   const pale = tone("#f6fafc", 1);
