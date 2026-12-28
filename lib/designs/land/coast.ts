@@ -261,7 +261,9 @@ export function drawCoast(
       stone,
       land,
     );
-    if (isAshore) place({ x, foot: isInWater ? 3.4 : 0.6, away: 0.34 });
+    if (isAshore && isInWater) place({ x, foot: 3.4, away: 0.34 });
+    else if (isAshore)
+      place({ x, foot: 0.6, away: 0.34, shore: 4, deep: isSlim ? 0 : 30 });
     drawWood(view, land, {
       foot: () => 0.5,
       size: 5,
@@ -269,6 +271,15 @@ export function drawCoast(
       seed: seed + 82,
       ...town,
     });
+    // Houses and trees go on up to its side, so that it belongs to the town.
+    if (quay)
+      drawWood(view, land, {
+        foot: () => 0.5,
+        size: 6,
+        count: 9,
+        seed: seed + 86,
+        ...span(618, 664),
+      });
   } else if (isAshore) {
     // Low green land runs out from the headland for it to stand on.
     const x = side(610);

@@ -75,7 +75,7 @@ If Open-Meteo is down, or has not answered in 1.5 seconds, and there is no recen
 
 ## Landscapes
 
-The land under Live sky follows the place. No place has a drawing of its own: every place on Earth is measured the same way, and the land is worked out from that, dot by dot, and lit by the Sun or Moon where they really stand.
+The land under Live sky follows the place. Every place on Earth is measured the same way, and the land is worked out from that, dot by dot, and lit by the Sun or Moon where they really stand. Around eighty places also show the landmark they are known for.
 
 - **Shape** comes from the heights at 49 points up to 28 km around, from Open-Meteo (Copernicus DEM), or from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS if that is down or busy. Sea or a big lake nearby means coast; how much the land rises and falls tells plains, hills and mountains apart.
 - **What grows there** comes from the usual rain and warmth of each month over many years, from [NASA POWER](https://power.larc.nasa.gov/), or from the last two years at Open-Meteo if that is down. They are corrected for the height of the place. `lib/terrain/climate.ts` turns them into bare ground, dry grass, savanna, fields, forest or tundra, roughly after Köppen, and into ice where it never thaws. It cannot see what people did: where the climate allows both woods and farms, it draws both.
@@ -84,6 +84,18 @@ The land under Live sky follows the place. No place has a drawing of its own: ev
 The same kind of land differs from place to place: half are mirrored, and hills, trees and roofs follow the coordinates.
 
 Each place is looked up once and kept for 90 days. The first picture at a new place waits up to 3.5 seconds for it. If it is late or fails, the land is ordinary hills in the same style. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose the shape yourself.
+
+### Landmarks
+
+India Gate stands in the skyline of Delhi, Mount Fuji behind the woods of Fujiyoshida, the Golden Gate Bridge across the water of San Francisco. The land stays what the measurements say; the landmark only gets a place in it, with the same light, haze, fog and snow.
+
+- **Which ones** there are is a list in `lib/terrain/landmark-list.ts`. It holds only the choice: the id of each at [Wikidata](https://www.wikidata.org/) and the drawing for it.
+- **Where they stand and how tall they are** comes from Wikidata (CC0). The site asks for all of them in one question, the same for everybody, so Wikidata never learns where you are. A position more than 5 km from the saved copy is not believed. The answer is kept for 30 days. A picture waits at most half a second for it and otherwise uses `lib/terrain/landmarks.json`. Run `pnpm refresh-landmarks` now and then to update that file.
+- **How far off you see them** follows from their height: 14 to 25 km for a building, and the whole of its city, and up to 110 km for a mountain. The nearest one is drawn. Where a city has two, they take turns by day.
+
+They are drawings, larger beside a low town than in life, and they show one side whichever way you live from them. Their lights go down between 1 and 6 in the morning, though the real ones keep hours of their own.
+
+To add one, add a row to the list and a drawing under the same name in `lib/designs/landmark`, built from the parts there, then run `pnpm refresh-landmarks`. With `land=` in the link there is no landmark, unless that is the kind of land the place has anyway.
 
 ## Where the Sun, Moon and planets come from
 

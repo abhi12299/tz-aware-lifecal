@@ -510,12 +510,12 @@ export const willisTower: Drawing = {
       m.wall(x, 0, x + 19, top, { ...black, turn: FRONT, open, skin: rooms });
       m.wall(x, top - 1.4, x + 19, top + 0.8, { ...black, tilt: 0.6 });
     };
-    tube(-34, 368, 0.7);
+    tube(-34, 352, 0.7);
     tube(-15, 442, 0.84);
     tube(4, 442, 0.8);
     m.wall(23, 0, 38, 368, { ...black, turn: SIDE, skin: rooms });
-    tube(-34, 268, 0.86);
-    tube(4, 268, 0.86);
+    tube(-34, 272, 0.86);
+    tube(4, 224, 0.88);
     m.wall(23, 0, 38, 206, { ...black, turn: SIDE, skin: rooms });
     tube(-15, 206, 0.88);
     m.wall(-15, 433, 23, 441, {
@@ -534,7 +534,7 @@ export const willisTower: Drawing = {
           [x, 450],
           [x, 490],
         ],
-        [4.2, 3],
+        [5.4, 4],
         white,
       );
       m.line(
@@ -584,24 +584,24 @@ export const cnTower: Drawing = {
       smooth(
         [
           [8, 330],
-          [17, 336],
-          [22.4, 341],
-          [20, 346],
+          [21, 336],
+          [27.4, 341],
+          [25, 346],
         ],
         4,
       ).map(([r, y]) => [y, r]),
       { color: [246, 246, 242] },
     );
-    m.turned(0, drum(346, 19.6, 354), {
+    m.turned(0, drum(346, 24, 354), {
       color: [96, 106, 118],
       skin: (angle) => 0.85 * m.room(Math.floor(angle * 8), 1, 3),
     });
     m.turned(
       0,
       [
-        [354, 21],
-        [357, 21],
-        [358, 17],
+        [354, 25.6],
+        [357, 25.6],
+        [358, 19],
       ],
       pale,
     );
@@ -623,8 +623,8 @@ export const cnTower: Drawing = {
       0,
       [
         [442, 5],
-        [445, 8.4],
-        [451, 8.4],
+        [445, 10.4],
+        [451, 10.4],
         [454, 4.6],
         [460, 3],
       ],
@@ -865,7 +865,7 @@ export const elCastillo: Drawing = {
 
 /** A golden figure with wings on a tall column. */
 export const angelOfIndependence: Drawing = {
-  tall: 45,
+  tall: 50,
   wide: 36,
   flood: { color: [255, 226, 176], power: 0.8 },
   draw(m) {
@@ -937,19 +937,54 @@ export const angelOfIndependence: Drawing = {
       stone,
     );
     m.wall(-2.4, 37.2, 2.4, 37.8, stone);
-    // She steps forward, a wreath lifted in her right hand.
+    // She steps forward, a wreath lifted in her right hand. A little larger
+    // than life, or she would be a dot.
+    const by = 1.5;
+    const at = (x: number, y: number): [number, number] => [
+      x * by,
+      37.8 + y * by,
+    ];
+    const loop = (r: number): Ring =>
+      spread(13, 0, 2 * Math.PI).map((a) =>
+        at(-1.9 + r * Math.cos(a), 7.4 + r * Math.sin(a)),
+      );
+    for (const way of [-1, 1])
+      m.fill(
+        [
+          smooth(
+            [
+              at(way * 0.35, 4),
+              at(way * 1.5, 5),
+              at(way * 2.6, 6.6),
+              at(way * 4, 7.6),
+              at(way * 3.9, 5.4),
+              at(way * 3.1, 3.2),
+              at(way * 2.2, 2),
+              at(way * 1.7, 3),
+              at(way * 0.35, 3.4),
+            ],
+            3,
+          ),
+        ],
+        {
+          ...gold,
+          turn: way * 0.6,
+          skin: (x, y, into) =>
+            dim(into, 1 - 0.3 * m.stripe(x - y * 0.5 * way, 1.1, 0, 0.35)),
+        },
+      );
     m.fill(
       [
         smooth(
           [
-            [-0.9, 37.8],
-            [-1, 39.6],
-            [-0.75, 41.4],
-            [-0.5, 42.6],
-            [0.5, 42.6],
-            [0.75, 41.4],
-            [1.1, 39.4],
-            [1.6, 37.8],
+            at(-0.8, 0),
+            at(-0.85, 1.8),
+            at(-0.6, 3.6),
+            at(-0.45, 4.8),
+            at(0.45, 4.8),
+            at(0.6, 3.6),
+            at(1, 1.6),
+            at(1.5, 0),
           ],
           3,
         ),
@@ -957,63 +992,13 @@ export const angelOfIndependence: Drawing = {
       {
         ...gold,
         turn: FRONT,
-        skin: (x, _y, into) => dim(into, 1 - 0.24 * m.stripe(x, 0.7, 0, 0.4)),
+        skin: (x, _y, into) => dim(into, 1 - 0.24 * m.stripe(x, 0.9, 0, 0.4)),
       },
     );
-    m.turned(0, ball(43.3, 0.52), gold);
-    m.line(
-      [
-        [-0.5, 42.2],
-        [-1.5, 43.6],
-        [-1.7, 45],
-      ],
-      [0.5, 0.3],
-      gold,
-    );
-    m.fill(
-      [
-        Array.from({ length: 12 }, (_, i): [number, number] => [
-          -1.75 + 0.62 * Math.cos((i / 6) * Math.PI),
-          45.1 + 0.62 * Math.sin((i / 6) * Math.PI),
-        ]),
-        Array.from({ length: 12 }, (_, i): [number, number] => [
-          -1.75 + 0.36 * Math.cos((i / 6) * Math.PI),
-          45.1 + 0.36 * Math.sin((i / 6) * Math.PI),
-        ]),
-      ],
-      gold,
-    );
-    m.line(
-      [
-        [0.5, 42.1],
-        [1.4, 40.7],
-      ],
-      0.42,
-      gold,
-    );
-    for (const way of [-1, 1])
-      m.fill(
-        [
-          smooth(
-            [
-              [way * 0.3, 42.4],
-              [way * 1.8, 44.2],
-              [way * 3.5, 44.8],
-              [way * 3.3, 42.6],
-              [way * 2.3, 40.8],
-              [way * 0.9, 40.4],
-              [way * 0.3, 42.4],
-            ],
-            3,
-          ),
-        ],
-        {
-          ...gold,
-          turn: way * 0.5,
-          skin: (x, y, into) =>
-            dim(into, 1 - 0.24 * m.stripe(x - y * 0.5 * way, 0.7, 0, 0.35)),
-        },
-      );
+    m.turned(0, ball(37.8 + 5.4 * by, 0.55 * by), gold);
+    m.line([at(-0.4, 4.4), at(-1.4, 5.6), at(-1.8, 6.8)], [0.8, 0.5], gold);
+    m.line([at(0.4, 4.3), at(1.2, 3)], 0.6, gold);
+    m.fill([loop(0.75), loop(0.42)], gold);
   },
 };
 
@@ -1196,6 +1181,7 @@ export const sydneyHarbour: Drawing = {
   room: 330,
   isInWater: true,
   isBySea: true,
+  isAcross: true,
   flood: { color: [255, 236, 204], power: 0.62 },
   draw(m) {
     const steel: Paint = { color: [136, 146, 154], flood: 0.6 };
@@ -1217,7 +1203,7 @@ export const sydneyHarbour: Drawing = {
       block(m, [x - 9, 0, x + 5, 84], 5, { ...granite, open: 0.76 });
       m.wall(x - 7, 84, x + 8, 89, { ...granite, open: 0.8 });
     }
-    m.wall(-220, deck - 5, 220, deck + 2, { ...steel, open: 0.6 });
+    m.wall(-96, deck - 5, 220, deck + 2, { ...steel, open: 0.6 });
     for (let i = 0; i < 29; i++) {
       const [x, y] = low[i];
       m.line([low[i], high[i]], 1.5, steel);
@@ -1239,10 +1225,14 @@ export const sydneyHarbour: Drawing = {
     }
     m.line(high, 4.4, steel);
     m.line(low, 4, { ...steel, open: 0.66 });
-    for (const x of spread(12, -214, 216))
-      if (Math.abs(x - mid) > half + 6)
-        m.wall(x - 1.6, 0, x + 1.6, deck - 4, { ...granite, open: 0.6 });
-    for (const x of spread(24, -210, 216))
+    // A low shore on the far side, where the road comes down into the town.
+    m.wall(178, -2, 222, 3, { ...granite, open: 0.7 });
+    for (const x of spread(7, 184, 219))
+      m.turned(x, cap(2, 5, 9 + 3 * Math.sin(x)), {
+        color: [96, 122, 70],
+        flood: 0.2,
+      });
+    for (const x of spread(18, -90, 216))
       m.spark(x, deck + 4, 1.5, [255, 216, 160], 0.6);
 
     // The opera house stands in front on its point, two rows of shells.
@@ -1361,8 +1351,8 @@ export const skyTower: Drawing = {
     m.turned(
       0,
       [
-        [170, 5.6],
-        [183, 14],
+        [162, 5.6],
+        [183, 17],
       ],
       {
         ...pale,
@@ -1371,7 +1361,7 @@ export const skyTower: Drawing = {
           dim(into, 1 - 0.4 * m.stripe(angle, 0.5, 0.3, 0.8)),
       },
     );
-    m.turned(0, drum(183, 15, 197), {
+    m.turned(0, drum(183, 18, 197), {
       color: [96, 112, 132],
       skin: (angle, y, into) => {
         const line = m.stripe(y - 183, 4.8, 0, 0.26);
@@ -1386,9 +1376,9 @@ export const skyTower: Drawing = {
     m.turned(
       0,
       [
-        [197, 16],
-        [199, 16],
-        [203, 8],
+        [197, 19.4],
+        [199, 19.4],
+        [204, 8],
       ],
       pale,
     );

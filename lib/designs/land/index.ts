@@ -198,7 +198,7 @@ export function drawLand(options: LandOptions): {
   const isBehind = landmark !== null && isMountain(landmark.drawing);
   const isNear = landmark !== null && !isBehind;
   if (isBehind && scene !== "coast")
-    place({ x: side(scene === "desert" ? 690 : 560), foot: 4, away: 0 });
+    place({ x: side(scene === "desert" ? 645 : 560), foot: 4, away: 0 });
 
   if (scene === "coast")
     drawCoast(view, {
@@ -264,16 +264,18 @@ export function drawLand(options: LandOptions): {
     });
   } else if (scene === "plains" && !isFrozen) {
     const x = side(600);
+    // Nothing grows out of the water around it.
+    const clear = isInWater ? half * 1.75 : half;
     drawPlains(
       view,
       isNear
         ? {
-            from: x - half,
-            to: x + half,
+            from: x - clear,
+            to: x + clear,
             draw() {
               if (isInWater)
-                drawPool(view, { x, half: half * 1.7, foot: 24, deep: 26 });
-              place({ x, foot: 24, away: 0.26, deep: 22 });
+                drawPool(view, { x, half: clear, foot: 24, deep: 17 });
+              place({ x, foot: 24, away: 0.26, deep: 15 });
             },
           }
         : null,
@@ -315,8 +317,22 @@ export function drawLand(options: LandOptions): {
     if (isNear && isOnHill) {
       // On the crest of the hill behind the town.
       const x = side(630);
-      const crest = canvas.y(canvas.skyline()[Math.round(x * scale)]);
-      place({ x, foot: (crest - horizon) / view.k + 6, away: 0.34 });
+      const tops = canvas.skyline();
+      const crest = (at: number) =>
+        (canvas.y(tops[clamp(Math.round(at * scale), 0, canvas.width - 1)]) -
+          horizon) /
+        view.k;
+      place({ x, foot: crest(x) + 5, away: 0.34 });
+      drawWood(view, veilFor(view, 0.36, 20), {
+        foot: (at) => crest(at) + 5 + 0.05 * Math.abs(at - x),
+        size: 7.5,
+        count: 34,
+        seed: seed + 73,
+        from: x - 78,
+        to: x + 78,
+        kind: look.trees,
+        isDense: true,
+      });
     }
     const isBelow = isNear && !isOnHill;
     if (scene !== "desert" && style) {
@@ -359,6 +375,7 @@ export function drawLand(options: LandOptions): {
           seed: seed + 72,
           from: x - half - 90,
           to: x + half + 90,
+          gap: (at) => (Math.abs(at - x) < half ? 1 : 0),
           kind: look.trees,
         });
     }

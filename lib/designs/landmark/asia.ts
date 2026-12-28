@@ -882,7 +882,7 @@ export const petronasTowers: Drawing = {
 export const marinaBaySands: Drawing = {
   tall: 200,
   wide: 338,
-  room: 246,
+  room: 190,
   isInWater: true,
   flood: { color: [255, 226, 186], power: 0.34 },
   draw(m) {

@@ -1435,7 +1435,7 @@ export const sophiaBellTower: Drawing = {
 /** Thatched mills with four long sails, a small one farther along the dyke. */
 export const windmills: Drawing = {
   tall: 27,
-  wide: 60,
+  wide: 78,
   isInWater: true,
   draw(m) {
     const thatch: Paint = { color: [150, 124, 90] };
@@ -1520,9 +1520,10 @@ export const windmills: Drawing = {
       }
       m.turned(hx, ball(hy, 0.6 * by), wood);
     };
-    mill(22, 0.56, 0.5);
-    mill(-12, 1, 0.98);
-    m.wall(-30, -0.8, 30, 0.2, { color: [122, 142, 88], tilt: 0.6 });
+    mill(33, 0.36, 0.2);
+    mill(13, 0.58, 0.62);
+    mill(-22, 1, 0.98);
+    m.wall(-39, -0.8, 39, 0.2, { color: [122, 142, 88], tilt: 0.6 });
   },
 };
 

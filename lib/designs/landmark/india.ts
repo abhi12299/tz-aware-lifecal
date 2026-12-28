@@ -10,6 +10,7 @@ import {
   ledge,
   niche,
   SIDE,
+  tint,
   truss,
 } from "./parts";
 import { arch, both, cap, drum, onion, smooth, spread } from "./shapes";
@@ -724,8 +725,8 @@ export const goldenTemple: Drawing = {
     const gold: Paint = { color: [255, 184, 74] };
     const white: Paint = { color: MARBLE };
     // The way over the water, out to its gate.
-    m.wall(6, 0, 21, 0.9, { ...white, turn: SIDE });
-    for (const x of spread(8, 8.6, 20.4))
+    m.wall(6, 0, 36, 0.9, { ...white, turn: SIDE });
+    for (const x of spread(15, 8.6, 35.4))
       m.line(
         [
           [x, 0.9],
@@ -737,7 +738,7 @@ export const goldenTemple: Drawing = {
     m.line(
       [
         [7, 1.9],
-        [21, 1.9],
+        [36, 1.9],
       ],
       0.16,
       white,
@@ -1014,9 +1015,17 @@ export const vidhanaSoudha: Drawing = {
 };
 
 /** A temple tower of the south: many tiers of painted figures, a barrel on top. */
-const gopuram = (tiers: number, tall: number, base: number): Drawing => ({
+const gopuram = (
+  tiers: number,
+  tall: number,
+  base: number,
+  /** The colour of the painted figures, taken together. */
+  hue: Rgb,
+  /** How far the wall around the temple reaches, if it is in view. */
+  wall = 0,
+): Drawing => ({
   tall,
-  wide: base + 2,
+  wide: base + 2 + wall * 2,
   flood: { color: [255, 226, 180], power: 0.5 },
   draw(m) {
     const colors: Rgb[] = [
@@ -1034,6 +1043,19 @@ const gopuram = (tiers: number, tall: number, base: number): Drawing => ({
       const t = (y - stone) / (roof - stone);
       return (base / 2) * (0.93 - 0.52 * t ** 0.86);
     };
+    if (wall > 0) {
+      // Red and white stripes, as on the walls of the temples of the south.
+      const end = base / 2 + wall;
+      m.wall(-end, 0, end, stone * 0.62, {
+        color: [240, 232, 218],
+        open: 0.8,
+        skin: (x, y, into) => {
+          if (y < stone * 0.54)
+            tint(into, [190, 84, 68], m.stripe(x, 3, 0, 0.5));
+          return undefined;
+        },
+      });
+    }
     m.wall(-base / 2, 0, base / 2, stone, {
       ...granite,
       skin: (x, y, into) => {
@@ -1072,7 +1094,8 @@ const gopuram = (tiers: number, tall: number, base: number): Drawing => ({
             const paint = colors[Math.floor(pick * colors.length)];
             const relief = 0.78 + 0.4 * hash(at, row + i * 7, 43);
             for (let c = 0; c < 3; c++)
-              into[c] = (into[c] * 0.38 + paint[c] * 0.62) * relief;
+              into[c] =
+                (into[c] * 0.2 + hue[c] * 0.3 + paint[c] * 0.5) * relief;
             return undefined;
           },
         },
@@ -1146,5 +1169,5 @@ const gopuram = (tiers: number, tall: number, base: number): Drawing => ({
   },
 });
 
-export const maduraiTower = gopuram(9, 51.9, 34);
-export const chennaiTower = gopuram(7, 37, 20);
+export const maduraiTower = gopuram(9, 51.9, 34, [232, 160, 120], 22);
+export const chennaiTower = gopuram(7, 37, 23, [120, 172, 186]);

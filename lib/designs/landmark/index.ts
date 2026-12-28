@@ -35,8 +35,10 @@ export interface Stand {
   foot: number;
   /** How far off it looks, from 0 to 1. */
   away: number;
-  /** Units of water before it that can hold its reflection. */
+  /** Units of water before it that can hold its reflection, if it has one. */
   deep?: number;
+  /** Units below the horizon where that water begins, if not at its foot. */
+  shore?: number;
 }
 
 /** Whether it stands behind the rest of the land, and not on it. */
@@ -79,7 +81,7 @@ export function landmarkIn(
 export function drawLandmark(
   view: View,
   landmark: Landmark,
-  { x, foot, away, deep: water = 46 }: Stand,
+  { x, foot, away, deep: water, shore = foot }: Stand,
   hour: number,
 ) {
   const { canvas, horizon, k, look } = view;
@@ -101,18 +103,19 @@ export function drawLandmark(
     }),
   );
   canvas.over(layer);
-  if (!isInWater) return;
+  if (!isInWater && !water) return;
   // Upside down in the water, broken by the waves and soon lost.
   const { scale, width, rows, data } = canvas;
   const line = Math.round(canvas.row(horizon + foot * k));
-  const deep = Math.min(water * k * scale, rows - line);
+  const start = Math.round(canvas.row(horizon + shore * k));
+  const deep = Math.min((water ?? 46) * k * scale, rows - start);
   const from = Math.max(0, Math.floor((x - half * 1.15) * scale));
   const to = Math.min(width, Math.ceil((x + half * 1.15) * scale));
   for (let down = 0; down < deep; down++) {
     const share = down / deep;
     const source = line - 1 - Math.round(down * 1.7);
     if (source < 0) break;
-    const row = (line + down) * width;
+    const row = (start + down) * width;
     for (let px = from; px < to; px++) {
       const wave =
         noise2(px / scale / (3 + 14 * share), down / scale / 1.7, 71) - 0.5;
@@ -152,9 +155,13 @@ export function drawPool(
   for (let px = from; px < to; px++) {
     const at = px / scale;
     // Its near bank is a flat curve, and both banks are a little uneven.
-    const share = Math.sqrt(Math.max(0, 1 - ((at - x) / half) ** 2));
+    const share = Math.max(0, 1 - ((at - x) / half) ** 6) ** 0.5;
     const bank = 1.6 * (noise2(at / 19, 1.5, seed) - 0.5);
-    const end = deep * share ** 0.8 + bank * 2;
+    const end =
+      (deep +
+        9 * (noise2(at / 58, 2.5, seed + 2) - 0.5) +
+        4 * (noise2(at / 15, 3.5, seed + 3) - 0.5)) *
+      share;
     for (let y = first; y < rows; y++) {
       const down = (canvas.y(y) - horizon) / k - foot;
       if (down > end + 1) break;
@@ -167,7 +174,7 @@ export function drawPool(
         noise2(at / (6 + Math.abs(down)), down * 0.8, seed + 1) - 0.5;
       // The bank next to us throws a dark edge on the water.
       const dark =
-        (0.84 - 0.1 * wave) * (0.72 + 0.28 * clamp(near / (2.6 * scale), 0, 1));
+        (0.84 - 0.1 * wave) * (0.62 + 0.38 * clamp(near / (4.6 * scale), 0, 1));
       const i = px * 3;
       canvas.dot(
         px,

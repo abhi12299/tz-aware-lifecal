@@ -161,7 +161,7 @@ export const mayon: Drawing = {
         const cut = ease(300, 1800, r) * (1 - 0.6 * ease(4000, 9000, r));
         return (
           cone +
-          210 * cut * (ribs(x, z, 34, 15) - 0.6) +
+          330 * cut * (ribs(x, z, 30, 15) - 0.6) +
           rough(x, z, 1200, 19, fine) * 140 * cut
         );
       },
@@ -298,8 +298,8 @@ export const kilimanjaro: Drawing = {
         // Mawenzi, eleven kilometres off and torn by the weather.
         const off = Math.hypot(x + 10600, z);
         h = Math.max(
-          h,
-          4020 -
+          h - 420 * Math.exp(-(((x + 7400) / 2300) ** 2)),
+          4180 -
             0.62 * off +
             900 * rough(x, z, 1300, 39, fine, 5) * ease(5200, 600, off),
         );
@@ -319,7 +319,7 @@ export const kilimanjaro: Drawing = {
           h +
           520 * (ribs(x, z, 40, 38) - 0.5) +
           320 * (noise2(x / 420, z / 420, 34) - 0.5);
-        if (r < 5000) paint(into, SNOW, ease(4060, 4260, ice) * 0.96);
+        if (r < 5000) paint(into, SNOW, ease(3920, 4140, ice) * 0.96);
       },
     });
   },
@@ -395,19 +395,19 @@ export const tableMountain: Drawing = {
 export const uluru: Drawing = {
   tall: 348,
   wide: 3700,
-  room: 540,
+  room: 640,
   ground(at) {
     const top = along([
       [-1800, 0],
-      [-1740, 150],
-      [-1620, 236],
-      [-1380, 300],
+      [-1770, 170],
+      [-1660, 262],
+      [-1380, 312],
       [-720, 326],
       [-180, 312],
       [360, 346],
       [1000, 322],
-      [1440, 262],
-      [1660, 160],
+      [1440, 284],
+      [1690, 196],
       [1800, 0],
       [9999, 0],
     ]);
@@ -418,19 +418,19 @@ export const uluru: Drawing = {
       height(x, z, fine) {
         const deep = 900 * Math.sqrt(Math.max(0, 1 - (x / 1840) ** 2)) + 40;
         const flute =
-          60 * (noise2(x / 95, 1.5, 51) - 0.5) +
-          26 * (noise2(x / 34, 4.5, 52) - 0.5);
+          110 * (noise2(x / 210, 1.5, 51) - 0.5) +
+          22 * (noise2(x / 60, 4.5, 52) - 0.5);
         const share = Math.abs(z + flute * 1.6) / deep;
         if (share >= 1 || x < -1800) return 0;
-        const round = (1 - share ** 3.4) ** 0.62;
+        const round = (1 - share ** 5) ** 0.56;
         return top(x) * round + rough(x, z, 300, 53, fine, 3) * 26 * round;
       },
       color(x, _z, h, slope, into) {
         paint(into, [206, 104, 64]);
         paint(into, [150, 70, 52], 0.5 * noise2(x / 60, h / 260, 54));
         // Dark lines where the rain runs off.
-        const run = ease(0.66, 0.8, noise2(x / 26, h / 700, 55));
-        paint(into, [96, 58, 54], run * 0.6 * ease(0.4, 1.2, slope));
+        const run = ease(0.62, 0.86, noise2(x / 74, h / 900, 55));
+        paint(into, [96, 58, 54], run * 0.42 * ease(0.4, 1.2, slope));
         if (h < 6) paint(into, [170, 122, 74]);
       },
     });
@@ -531,17 +531,21 @@ export const sigiriya: Drawing = {
           beside({ x: 0, z: 0, half: 96, deep: 56, top: 200 }, x, z) +
           flute +
           14 * ease(60, 96, Math.abs(x)) * 0.8;
+        // A broken summit, and one shoulder that stands lower.
+        const step = ease(-38, -52, x + 0.3 * z);
         const top =
-          186 +
-          0.09 * x +
-          9 * (noise2(x / 34, z / 34, 73) - 0.5) -
-          26 * ease(70, 100, -x);
+          182 +
+          0.12 * x +
+          20 * (noise2(x / 27, z / 40, 73) - 0.5) +
+          7 * (noise2(x / 9, z / 12, 78) - 0.5) -
+          52 * step;
+        // Boulders and forest climb far up its foot.
         const skirt =
-          62 * Math.exp(-Math.max(0, off - 10) / 105) +
-          10 * rough(x, z, 90, 74, fine);
+          74 * Math.exp(-Math.max(0, off - 6) / 125) +
+          26 * rough(x, z, 70, 74, fine);
         return Math.max(
           skirt,
-          off < 0 ? top : off < 12 ? top - (off / 12) * (top - 62) : 0,
+          off < 0 ? top : off < 12 ? top - (off / 12) * (top - 74) : 0,
         );
       },
       color(x, z, h, slope, into) {
@@ -556,8 +560,8 @@ export const sigiriya: Drawing = {
           into,
           [70, 104, 56],
           Math.max(
-            ease(82, 64, h + 24 * (noise2(x / 22, z / 22, 77) - 0.5)),
-            ease(1.4, 0.7, slope) * ease(150, 170, h),
+            ease(98, 74, h + 34 * (noise2(x / 22, z / 22, 77) - 0.5)),
+            ease(1.4, 0.7, slope) * ease(118, 132, h),
           ),
         );
       },
@@ -684,7 +688,7 @@ export const redeemer: Drawing = {
     }),
   draw(m) {
     // Larger than life next to its mountain, or nobody would see it.
-    const by = 4.7;
+    const by = 6.2;
     const at = (x: number, y: number): [number, number] => [
       -700 + x * by,
       556 + y * by,
