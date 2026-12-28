@@ -150,7 +150,7 @@ const SHAPE =
  * of them lean with one wind.
  */
 export function drawLanterns(
-  { seed, uid }: Air & Day,
+  { seed, uid, air }: Air & Day,
   all: Lantern[],
 ): Drawing {
   if (all.length === 0) return null;
@@ -169,6 +169,14 @@ export function drawLanterns(
       [0.58, "#f99a43", 1],
       [1, "#c65a2a", 1],
     ])}</linearGradient>` +
+    // The same with the light of the flame in it, for those far off.
+    `<linearGradient id="${uid}small" x1="0" y1="1" x2="0" y2="0">${stops([
+      [0, "#fff1c4", 1],
+      [0.22, "#ffe6a6", 1],
+      [0.42, "#fdbf6c", 1],
+      [0.6, "#f9983f", 1],
+      [1, "#c65a2a", 1],
+    ])}</linearGradient>` +
     `<radialGradient id="${uid}heart">${stops([
       [0, "#fffdf0", 1],
       [0.4, "#fff0b8", 0.7],
@@ -180,12 +188,23 @@ export function drawLanterns(
       [1, "#ff8a3c", 0],
     ])}</radialGradient>` +
     // Far off only its light can be seen. Close by there are seams and a flame.
-    `<g id="${uid}lantern"><circle cy="6" r="98" fill="url(#${uid}air)"/><path d="${SHAPE}" fill="url(#${uid}paper)"/><ellipse cy="26" rx="25" ry="27" fill="url(#${uid}heart)"/></g>` +
+    `<g id="${uid}lantern"><path d="${SHAPE}" fill="url(#${uid}paper)"/><ellipse cy="26" rx="25" ry="27" fill="url(#${uid}heart)"/></g><path id="${uid}outline" d="${SHAPE}"/>` +
     `<g id="${uid}seams"><path d="M-9 48C-11 20 -15 0 -14 -21C-13 -38 -6 -49 0 -50C6 -49 13 -38 14 -21C15 0 11 20 9 48" fill="none" stroke="#a8461c" stroke-opacity=".34" stroke-width="1.6"/><ellipse cy="48" rx="23" ry="4.6" fill="#7a3414"/><ellipse cy="47.4" rx="20" ry="3" fill="#ffe9ae"/><path d="M0 45C-6 41 -5 34 0 25C5 34 6 41 0 45Z" fill="#fffef4"/></g>`;
   const body = all.map(({ x, y, radius, strength, roof }, i) => {
     const turn = lean * (0.6 + 0.8 * hash(i, 8, seed));
     const use = (id: string) => `<use href="#${uid}${id}"/>`;
-    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)}) scale(${n(radius / 50)})" opacity="${n(strength)}">${use("lantern")}${radius > 9 || roof ? use("seams") : ""}</g>`;
+    const halo = `<circle cy="6" r="98" fill="url(#${uid}air)" fill-opacity="${n(strength)}"/>`;
+    // A dim one near us has the colour of the sky over it. To make a group of
+    // shapes see-through would take twenty times as long.
+    const isNear = radius > 9 || roof;
+    const paper = isNear
+      ? use("lantern") +
+        use("seams") +
+        (strength < 1
+          ? `<use href="#${uid}outline" fill="${air}" fill-opacity="${n(1 - strength)}"/>`
+          : "")
+      : `<use href="#${uid}outline" fill="url(#${uid}small)" fill-opacity="${n(strength)}"/>`;
+    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(turn)}) scale(${n(radius / 50)})">${halo}${paper}</g>`;
   });
   return { defs, body: body.reverse().join("") };
 }
