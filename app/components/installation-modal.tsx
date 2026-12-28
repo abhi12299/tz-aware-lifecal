@@ -299,7 +299,7 @@ export function InstallationModal({
         <Fold title="What the shortcut sends">
           <p className="text-base leading-6 text-soft">
             {isLive
-              ? "Your screen size, timezone and location, to draw the sky above you. It asks your phone for a location to within about 3 km. To look up the weather, the site passes your area, rounded to about 10 km, to Open-Meteo, and nothing else about you."
+              ? "Your screen size, timezone and location, to draw the sky above you. It asks your phone for a location to within about 3 km. To look up the weather, the site passes your area, rounded to about 10 km, to Open-Meteo, or to MET Norway if that is down, and nothing else about you."
               : "Your screen size and timezone. It does not ask for your location."}{" "}
             They are part of the link it opens, so they may appear in the logs
             of the company that hosts this site. The site does not store them

@@ -1,3 +1,5 @@
+import { firstGood } from "../first-good.ts";
+
 /**
  * The lists that come from outside, and how to read them. Each loader checks
  * what it got and throws if it looks wrong, so a broken source can never
@@ -68,35 +70,6 @@ async function get(url: string): Promise<Response> {
   });
   if (!response.ok) throw new Error(`status ${response.status}`);
   return response;
-}
-
-/** How long a source has to itself before the next one is asked as well. */
-const HEAD_START = 5000;
-
-type Source<T> = [name: string, load: () => Promise<T>];
-
-/** The first good answer, asking the sources in order of preference. */
-async function firstGood<T>([
-  [name, load],
-  ...others
-]: Source<T>[]): Promise<T> {
-  const answer = load().catch((error) => {
-    const reason = error instanceof Error ? error.message : "unknown";
-    console.warn(`[sky] ${name} failed: ${reason}`);
-    throw new Error(`${name}: ${reason}`);
-  });
-  if (others.length === 0) return answer;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const isSlow = new Promise<false>((resolve) => {
-    timer = setTimeout(resolve, HEAD_START, false);
-  });
-  const isDone = answer.then(
-    () => true,
-    () => false,
-  );
-  const isGood = await Promise.race([isDone, isSlow]);
-  clearTimeout(timer);
-  return isGood ? answer : Promise.any([answer, firstGood(others)]);
 }
 
 function expect(condition: boolean, problem: string): asserts condition {

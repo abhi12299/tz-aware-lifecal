@@ -68,6 +68,8 @@ Live sky draws the weather where you are: clouds as thick as the real cover, rai
 
 A picture waits at most 2.5 seconds for either. If the airports are late, the last file is used where its reports are recent enough. If there is no forecast at all, the sky is drawn without weather. All of this is in `lib/stored-copy.ts`.
 
+If Open-Meteo is down, or has not answered in 1.5 seconds, and there is no recent copy, the forecast comes from [MET Norway](https://api.met.no/) instead ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), turned into this site's own weather names). It is one forecast instead of seven. It also gets the rounded place and nothing else about the visitor. MET Norway asks every app to say who it is, so requests carry the address of this repository. If you run your own copy, change `USER_AGENT` in `lib/weather/met-norway.ts`.
+
 `date` and `time` in the link work with weather only from a day back to a day and a half ahead, which is as far as the forecast that is fetched goes.
 
 ## Where the Sun, Moon and planets come from
