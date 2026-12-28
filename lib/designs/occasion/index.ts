@@ -96,7 +96,8 @@ function isShown(now: OccasionNow, moment: Moment): boolean {
 /** The place close to us that its main thing is on. */
 export const placeOf = (now: OccasionNow, moment: Moment) =>
   isShown(now, moment)
-    ? (FESTIVE[now.custom]?.place?.(now, moment.minute) ?? null)
+    ? (FESTIVE[now.custom]?.place?.(now, moment.minute, whenAt(now, moment)) ??
+      null)
     : null;
 
 /** Whether people are up late, so that more windows are lit. */
