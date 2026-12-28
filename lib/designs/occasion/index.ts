@@ -3,7 +3,7 @@ import type { Weather } from "@/lib/weather/forecast";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
-import { drawBonfire } from "./bonfire";
+import { blazeOf, drawBonfire } from "./bonfire";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf } from "./lights";
 import type { Taken } from "./room";
@@ -49,6 +49,7 @@ export function drawOccasion({
   minute: number;
   uid: string;
 }): Drawn | null {
+  if (!custom) return null;
   const k = height / 2174;
   const isFoggy = weather?.isFoggy ?? false;
   const falling = weather?.falling ?? null;
@@ -69,8 +70,8 @@ export function drawOccasion({
     return kites && { defs: kites.defs, sky: kites.body, land: "" };
   }
   if (custom === "fireworks") {
-    const isOccupied = spots.houses.length + spots.trees.length > 0;
-    if (sun.altitude > -6 || isFoggy || falling || !isOccupied) return null;
+    const isLivedIn = spots.square !== null || spots.houses.length > 0;
+    if (sun.altitude > -6 || isFoggy || falling || !isLivedIn) return null;
     const fireworks = drawFireworks({ ...sky, minute });
     return fireworks && { defs: fireworks.defs, sky: fireworks.body, land: "" };
   }
@@ -101,12 +102,11 @@ export function drawOccasion({
           ? drawBonfire(evening)
           : drawStrand(evening, custom === "lanterns");
   if (!land) return null;
-  const isRed = custom === "lanterns";
-  return {
-    defs: isRed
+  const defs =
+    custom === "lanterns"
       ? glowOf(evening, "#ff7a4a") + paperOf(evening)
-      : glowOf(evening, custom === "bonfire" ? "#ff9a4a" : undefined),
-    sky: "",
-    land,
-  };
+      : custom === "bonfire"
+        ? glowOf(evening, "#ff9a4a") + blazeOf(evening)
+        : glowOf(evening);
+  return { defs, sky: "", land };
 }

@@ -63,6 +63,18 @@ export const daysAfter =
   (day, place) =>
     rule(day - days, place);
 
+/**
+ * For a feast that parts of a country keep by different rules. It is only sure
+ * where all of them are, and on the same day.
+ */
+export const byEither =
+  (...rules: DateRule[]): DateRule =>
+  (day, place) => {
+    const found = rules.map((rule) => rule(day, place));
+    if (found.every((one) => one === "sure")) return "sure";
+    return found.some((one) => one !== null) ? "maybe" : null;
+  };
+
 /** India keeps one date for the whole country, by its own clock. */
 const INDIA = 5.5;
 
@@ -178,9 +190,9 @@ export const BY_MECCA: Sighting = {
   least: [-0.3, 0],
   plain: [5, 5],
 };
-/** What the countries of South East Asia have agreed on: 3 and 6.4 degrees. */
+/** Around the 3 and 6.4 degrees that South East Asia has agreed on. */
 export const BY_AGREEMENT: Sighting = { least: [2.5, 5.8], plain: [5, 8] };
-/** What a good eye can make out at the place itself. */
+/** An estimate of what a good eye can make out at the place itself. */
 export const BY_EYE: Sighting = { least: [7.5, 9.4], plain: [11, 12] };
 
 /** A new moon whose crescent began Shawwal, the tenth month. */
@@ -188,9 +200,9 @@ const SHAWWAL = Date.UTC(2026, 2, 19, 1, 23);
 
 /**
  * A day of a month of the Islamic year, which is always 12 months from new moon
- * to new moon. A month begins once its first crescent has been seen at sunset,
- * and no calculation can say that it was. If the crescent is a close call, both
- * dates are possible.
+ * to new moon. A month begins once its first crescent has been seen at sunset.
+ * This only estimates when that will be. If it is a close call, both dates are
+ * possible.
  */
 export const islamicMonth =
   (month: number, date: number, sighting: Sighting): DateRule =>

@@ -1,11 +1,11 @@
 import { hash } from "../land/canvas";
 import { ease } from "../noise";
-import { type Evening, isSeen, light } from "./lights";
-import { isFree, type Point } from "./room";
+import { type Evening, isClear, isSeen, light } from "./lights";
+import type { Point } from "./room";
 
 /** Clay lamps burn down in the night. */
 const burning = (hour: number) =>
-  hour < 6 ? 0.18 + 0.82 * ease(3, 0, hour) : 1;
+  hour < 12 ? 0.18 + 0.82 * ease(3, 0, hour) : 1;
 
 /**
  * Diwali means a row of lamps, and that is what is drawn: a few short rows on
@@ -34,7 +34,12 @@ export function drawLamps(evening: Evening): string {
           light(
             evening,
             { x: p.x + 2 * hash(i, j, seed) - 1, y: p.y + down * k },
-            { wide: 1.6 - 0.2 * j, tall: 0.55, dim: dim * (0.5 - 0.13 * j) },
+            {
+              wide: 1.6 - 0.2 * j,
+              tall: 0.55,
+              glow: 0,
+              dim: dim * (0.5 - 0.13 * j),
+            },
           ),
         );
         return lamp + shine.join("");
@@ -52,7 +57,8 @@ interface Row {
   isWet?: boolean;
 }
 
-function placeRows({ spots, taken, seed, k, horizon }: Evening): Row[] {
+function placeRows(evening: Evening): Row[] {
+  const { spots, seed, k, horizon } = evening;
   const { houses, trees, square, clear } = spots;
   const inView = houses
     .map((house, i) => ({ house, i }))
@@ -72,7 +78,10 @@ function placeRows({ spots, taken, seed, k, horizon }: Evening): Row[] {
       x: start + j * pitch + (hash(j, own, seed + 710) - 0.5) * 0.16 * pitch,
       y,
     })).filter(
-      (p) => p.y < clear && isSeen(houses, own, p) && isFree(taken, p, 2),
+      (p) =>
+        p.y < clear &&
+        isSeen(houses, own, p) &&
+        isClear(evening, p, { wide: 1.2, glow: 7.5 }),
     );
   };
 

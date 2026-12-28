@@ -1126,8 +1126,8 @@ export const live: Design = {
             new Date(now.getTime() - 12 * HOUR),
             (d: Date) => projectMoon(moonPosition(place, d)),
           ];
-      const points = Array.from({ length: 73 }, (_, i) =>
-        at(new Date(from.getTime() + i * 20 * MINUTE)),
+      const points = Array.from({ length: 289 }, (_, i) =>
+        at(new Date(from.getTime() + i * 5 * MINUTE)),
       );
       return points.slice(1).map((p, i) => [points[i], p]);
     }

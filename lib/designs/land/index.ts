@@ -170,7 +170,15 @@ export function drawLand(options: LandOptions): {
   const { isMirrored } = look;
   const horizon = 0.665 * height;
   const spots: Spots | null = options.hasOccasion
-    ? { houses: [], trees: [], square: null, clear: 0, seed }
+    ? {
+        houses: [],
+        trees: [],
+        lamps: [],
+        square: null,
+        clear: 0,
+        seed,
+        isSolid,
+      }
     : null;
   const view: View = {
     canvas,
@@ -182,6 +190,19 @@ export function drawLand(options: LandOptions): {
     awake: awakeAt(hour),
     spots: spots ?? undefined,
   };
+  /** Read before the next picture is drawn, for they share one canvas. */
+  function isSolid(x: number, y: number, reach: number): boolean {
+    const { data, width, rows } = canvas;
+    const [cx, cy, r] = [x * scale, canvas.row(y), reach * scale];
+    for (let dy = -r; dy <= r; dy += 2)
+      for (let dx = -r; dx <= r; dx += 2) {
+        if (dx * dx + dy * dy > r * r) continue;
+        const [px, py] = [Math.round(cx + dx), Math.round(cy + dy)];
+        if (px < 0 || px >= width || py >= rows) continue;
+        if (py < 0 || data[(py * width + px) * 4 + 3] < 0.99) return false;
+      }
+    return true;
+  }
   /** Where a place would meet, and how far down its houses can be seen. */
   const meet = (x: number, foot: number, tall: number, clear: number) => {
     if (!spots) return;

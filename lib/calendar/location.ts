@@ -83,6 +83,27 @@ export function placeForTimezone(timezone: string): Place {
   };
 }
 
+/** Degrees that a clock can be off the Sun, as in the far west of China. */
+const STRAY = 52;
+/** Degrees that a country can reach north or south of its main city. */
+const REACH = 27;
+
+/**
+ * Whether a place can have the clock that came with it. The two are sent apart,
+ * and either may be a guess.
+ */
+export function fitsClock(
+  { latitude, longitude }: Place,
+  timezone: string,
+  /** Minutes that the clock is ahead of Greenwich. */
+  ahead: number,
+): boolean {
+  const off = ((((ahead / 4 - longitude) % 360) + 540) % 360) - 180;
+  if (Math.abs(off) > STRAY) return false;
+  const city = CITIES[timezone];
+  return !city || Math.abs(latitude - city[0]) < REACH;
+}
+
 function readDegrees(value: string | null, limit: number): number | null {
   if (!value?.trim()) return null;
   const degrees = Number(value);

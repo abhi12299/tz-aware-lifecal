@@ -43,7 +43,7 @@ Use white for weather and key times, #E0E7EF for supporting lines over cool land
 
 1. Conditions, then one forecast change if known. Write “Snow, 25°” with no F or C, as the iPhone does. People in the United States get Fahrenheit and everyone else Celsius. Omit missing weather.
 2. Lead with the next sunrise or sunset, or a polar state. Through daylight use solar noon, golden hour, daylight duration or darkness. From evening golden hour to sunrise pair the Sun with Moon rise or set and phase. Use “New moon” or “Full moon” when the rounded value is 0% or 100%. Avoid repeating a phase in the event row.
-3. Give one local event the first closing line. Prefer an eclipse in progress, then a shower at its peak, the name of a festival, a close pairing, then a seasonal change, then a future peak. A daylight trend can fill an otherwise empty daytime row. Keep day copy about the Sun and daylight. Keep Moon facts and planet lists for evening through dawn.
+3. Give one local event the first closing line. Prefer an eclipse that can be seen from there, then a shower at its peak, the name of a festival, a close pairing, then a seasonal change, then a future peak. A daylight trend can fill an otherwise empty daytime row. Keep day copy about the Sun and daylight. Keep Moon facts and planet lists for evening through dawn.
 4. Reserve the last line at night for “Look for Venus and Jupiter” or “Behind clouds: Venus and Jupiter” under cloud. This covers the observing period. The list may name a planet that rises later. In the sky, label only bodies that are drawn. Omit the line when the list is empty. Keep a rare event if it competes with a second event.
 
 Use local times, a space before am or pm, sentence case and no final period. Do not use “today”, “tonight” or a days-left count on Live sky. Avoid unsupported punctuation and raw catalogue names with missing characters.
@@ -136,22 +136,22 @@ The land costs time and bytes. On the same 11 scenes and machine, Live sky with 
 
 ## Festivals and occasions in Live sky
 
-On a few days a year the people in the view put something out, and it is seen from the same roof at the same distance as always. Nothing is laid over the picture. Look for it on the second glance: about 17 days a year in India, 4 in most other places, and nothing on all the others.
+On a few days a year the people in the view put something out, and it is seen from the same roof at the same distance as always. Nothing is laid over the picture. Look for it on the second glance: about 18 days a year in India and Singapore, 3 to 11 elsewhere, and nothing on all the others.
 
 | Occasion | What is out | When |
 | --- | --- | --- |
-| Diwali, Tihar, Deepavali | Two or three short rows of clay lamps on roof edges and a balcony, some on each of a few small roofs, a row on a sea wall, under a lone tree or on the sand | After dark, one row the evening before, few left after 2 am |
+| Diwali, Tihar, Deepavali | Two or three short rows of clay lamps on roof edges and a balcony, some on each of a few small roofs, a row on a sea wall, under a lone tree or on the sand | After dark. About a third of the rows the evening before, few left after 2 am |
 | Christmas | One tree with 11 to 18 small lights, one in five a muted red. It is a fir, a palm or the big tree that stands there, or a small fir set up in a town | After dark on the eve and the day |
-| Holi | One small bonfire, which every quarter lights the evening before. The day itself has only its name | Dusk to midnight, embers until 3 |
-| Eid | Bulbs on a strand in shallow curves, between poles over a street, between two roofs or in the big tree | After dark on the eve and the day |
+| Holi | One small bonfire on open ground, or in a gap between the trees of a street, away from the lamps. The day itself has only its name | Dusk to midnight on the evening before, embers until 3. Only when the date is sure |
+| Eid | Bulbs on a strand in shallow curves, between poles over a street, between two roofs or in the big tree | After dark on the eve and the day, and on each day that people may keep |
 | Lunar New Year, Tet | The same strand with five red paper lanterns | After dark, eve and two evenings |
 | Independence Day of India | Three paper kites, 17, 12.5 and 10 across, that lean with one wind. The nearest has a string that fades out | By day, elsewhere each hour |
-| New Year | One gold firework, 17 to 29 in radius, partly behind the land, and one dim echo | 23:50 to 1 am |
+| New Year | One gold firework, 17 to 29 in radius, partly behind the land, and one dim echo. Only the name in Japan and China | 23:50 to 1 am |
 
 - One idea for each occasion and one occasion at a time. The day itself comes before the evening before another.
-- Everything stands between .55 and .695 of the height, on something real: a ledge, a pole, a tree. Where nobody lives in sight nobody lights a lamp, and only the name is there.
-- It comes last. Names, discs and lines have their places already, and what hangs or flies in the sky keeps 12 from names and discs and 3 from stars, lines and the dotted trails. If there is no room it is smaller, or left out. The skyline that places planets and names does not count it.
-- Lamps glow wider in haze. In fog the heart of a light fades and its glow stays. Rain leaves only the lamps under a balcony. No kites and no fireworks in rain, snow, storm or fog, and no bonfire in rain.
+- Everything stands between .55 and .695 of the height, on something real: a ledge, a pole, a tree. A lone tree, a field or a beach will do for lamps and lights. Bare hills, desert, ice and open sea stay dark, and only the name is there. Fireworks need a town in sight.
+- It comes last. Names, discs and lines have their places already. A light may stand anywhere before solid land, but between leaves and above roofs it is in the sky. There its heart keeps 12 from names and discs and 3 from stars, lines and the dotted trails, and its glow never reaches a name or a disc. If there is no room it moves, gets smaller, or is left out. The skyline that places planets and names does not count it.
+- Lamps glow wider in haze. In fog the heart of a light fades and its glow stays, but a far town that has gone in the haze has no strand. Rain leaves only the lamps under a balcony. No kites and no fireworks in rain, snow, storm or fog, and no bonfire in rain.
 - Lamps are #FFC36B like windows, so their rows go on dark edges, never over glass. Bulbs are paler, #FFEDD2.
 - No symbols of a faith or a country, no flags or their colours, no greeting. The Moon in the picture is already the real one.
 - The words are the plain name used there, in the row for events, on the day only. It gives way to an eclipse and to a shower at its peak.
@@ -160,9 +160,10 @@ On a few days a year the people in the view put something out, and it is seen fr
 
 `lib/occasions/occasions.ts` is one table: name, date rule, custom, places. To add an occasion, add a row.
 
-- Dates come from rules, never from a list of years. Diwali and Holi are lunar days, judged for all of India at the hour the custom looks at. The Chinese year follows the solstice and the new moons, on Beijing or Hanoi time. Months of the Islamic year begin when the crescent can be seen at sunset: at the place itself in South Asia, by the calendar of Mecca in most Arab countries, by the agreed 3 and 6.4 degrees in South East Asia.
-- No calculation can say that a crescent was seen, and almanacs are divided in some years. Then both dates get their lights and neither gets a name.
-- The timezone names the country, and coordinates must roughly fit it. Lists say where a custom is public, so a place on none of them gets nothing.
+- Dates come from rules, never from a list of years. Diwali and Holi are lunar days, judged for all of India at the hour the custom looks at. The Chinese year follows the solstice and the new moons, on Beijing or Hanoi time.
+- Months of the Islamic year begin when the crescent is seen at sunset, and the rules only estimate when that will be: from the place itself in South Asia, from Mecca in most Arab countries, and in South East Asia from heights and distances around the agreed 3 and 6.4 degrees.
+- No calculation can say that a crescent was seen. Parts of a country, and people within it, go by Mecca or by their own sighting. So a feast is only named where the rule of the country and that of Mecca are both sure of one date. Otherwise every possible day gets its lights and none gets a name. Almanacs are divided about Diwali and Holi in some years, and those are handled the same way.
+- The timezone names the country, and the coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city. Lists say where a custom is public, so a place on none of them gets nothing.
 - Left out: Easter, Halloween, Republic Day and national fireworks, which cannot be seen from a roof or need a list of their own, and clouds of Holi powder, which read as smoke.
 
 ## Four calendars

@@ -683,6 +683,7 @@ export function drawLamps(
     const y = horizon + (foot(x) + 6 * hash(i, 2, seed)) * k;
     const reach = (15 + 12 * hash(i, 3, seed)) * (1 + look.haze) * scale;
     const [cx, cy] = [x * scale, canvas.row(y)];
+    view.spots?.lamps.push({ x, y });
     for (
       let py = Math.max(0, Math.floor(cy - reach));
       py < Math.min(canvas.rows, cy + reach);

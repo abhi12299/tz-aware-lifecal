@@ -45,10 +45,14 @@ export interface Square {
 export interface Spots {
   houses: House[];
   trees: Tree[];
+  /** Where street lamps stand. */
+  lamps: { x: number; y: number }[];
   /** Null where nobody lives in sight. */
   square: Square | null;
   /** Above this line nothing nearer stands in front of the houses. */
   clear: number;
   /** Makes one place differ from the next, but a city is one place. */
   seed: number;
+  /** Whether the land hides all of the sky within some units of a point. */
+  isSolid: (x: number, y: number, reach: number) => boolean;
 }

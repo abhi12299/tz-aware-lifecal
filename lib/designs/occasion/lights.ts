@@ -1,6 +1,6 @@
 import type { House, Spots } from "../land/spots";
 import { mix, n } from "../svg";
-import type { Point, Taken } from "./room";
+import { isFree, type Point, type Taken } from "./room";
 
 /** Everything that a light needs to know about the evening. */
 export interface Evening {
@@ -29,31 +29,52 @@ export const FLAME = "#ffc36b";
 export const BULB = "#ffedd2";
 export const RED = "#ef6a55";
 
+export interface Look {
+  color?: string;
+  /** Half its size across and up. */
+  wide: number;
+  tall?: number;
+  glow: number;
+  /** Share of air in front of it. */
+  far?: number;
+  dim?: number;
+}
+
+const glowWidth = ({ haze }: Evening, glow: number) => glow * (1 + 0.7 * haze);
+
+/**
+ * Whether a light there leaves all in the sky as it is. It may stand before the
+ * land anywhere, but leaves have gaps, and roofs end.
+ */
+export function isClear(
+  evening: Evening,
+  p: Point,
+  { wide, glow }: Pick<Look, "wide" | "glow">,
+): boolean {
+  const { spots, taken } = evening;
+  const reach = glowWidth(evening, glow);
+  return spots.isSolid(p.x, p.y, reach) || isFree(taken, p, wide, reach);
+}
+
 /** One light: a small heart, and a soft glow that grows in haze. */
-export function light(
-  { uid, haze, strength, air }: Evening,
-  { x, y }: Point,
-  {
-    color = FLAME,
-    wide = 1.1,
-    tall = wide,
-    glow = 5.5,
-    far = 0,
-    dim = 1,
-  }: {
-    color?: string;
-    /** Half its size across and up. */
-    wide?: number;
-    tall?: number;
-    glow?: number;
-    /** Share of air in front of it. */
-    far?: number;
-    dim?: number;
-  },
-): string {
+export function light(evening: Evening, p: Point, look: Look): string {
+  const { uid, haze, strength, air } = evening;
+  const { color = FLAME, wide, tall = wide, glow, far = 0, dim = 1 } = look;
+  if (!isClear(evening, p, look)) return "";
   const seen = strength * dim * (1 - 0.35 * far);
-  const [cx, cy] = [n(x), n(y)];
-  return `<circle cx="${cx}" cy="${cy}" r="${n(glow * (1 + 0.7 * haze))}" fill="url(#${uid}glow)" fill-opacity="${n(seen * (0.62 + 0.3 * haze))}"/><ellipse cx="${cx}" cy="${cy}" rx="${n(wide)}" ry="${n(tall)}" fill="${mix(color, air, 0.45 * far)}" fill-opacity="${n(seen * (1 - 0.55 * haze))}"/>`;
+  const at = `cx="${n(p.x)}" cy="${n(p.y)}"`;
+  return `<circle ${at} r="${n(glowWidth(evening, glow))}" fill="url(#${uid}glow)" fill-opacity="${n(seen * (0.62 + 0.3 * haze))}"/><ellipse ${at} rx="${n(wide)}" ry="${n(tall)}" fill="${mix(color, air, 0.45 * far)}" fill-opacity="${n(seen * (1 - 0.55 * haze))}"/>`;
+}
+
+/** Lights that make one shape together. Null if too few of them have room. */
+export function cluster(
+  evening: Evening,
+  lights: [Point, Look][],
+  least = 0.85,
+): string | null {
+  const drawn = lights.map(([p, look]) => light(evening, p, look));
+  const seen = drawn.filter((one) => one !== "").length;
+  return seen >= least * lights.length ? drawn.join("") : null;
 }
 
 export const glowOf = ({ uid }: Evening, color = FLAME) =>

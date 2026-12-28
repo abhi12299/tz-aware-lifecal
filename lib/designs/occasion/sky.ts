@@ -89,7 +89,7 @@ export function drawKites(
     { x: x - way * 62, y: y + 62 * k },
   ];
   const alongString = ([a, b, c]: [Point, Point, Point]) =>
-    [0.3, 0.5, 0.7, 0.9].map((t) => ({
+    Array.from({ length: 24 }, (_, i) => (i + 1) / 24).map((t) => ({
       x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * b.x + t * t * c.x,
       y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * b.y + t * t * c.y,
     }));
@@ -155,6 +155,9 @@ function burst(
   return `<path d="${lines.join("")}" fill="none" stroke="${colors[0]}" stroke-width=".95" stroke-linecap="round" stroke-opacity="${n(0.5 * strength)}"/><g fill="${colors[1]}" fill-opacity="${n(0.9 * strength)}">${tips.join("")}</g>`;
 }
 
+/** How far the light in the air behind a burst reaches, next to its radius. */
+const FLARE = 1.4;
+
 /**
  * One gold firework far beyond the land and a dim echo of it, where there is a
  * gap between the stars. Too full a sky, and there is none.
@@ -163,39 +166,48 @@ export function drawFireworks(
   options: Air & { minute: number },
 ): { defs: string; body: string } | null {
   const { taken, height, k, seed, uid, minute } = options;
-  const top = TOP * height;
-  const find = (radius: number, from: number, clearOf: Point | null) => {
+  const turn = Math.floor(minute / 10);
+  const find = (radius: number, salt: number, main: Point | null) => {
+    // The trails open upward a little less far than they fall.
+    const glow = radius * (main ? 1 : FLARE);
+    const top = TOP * height + glow;
     let best: Point | null = null;
     let least = Number.POSITIVE_INFINITY;
     for (let i = 0; i < 500; i++) {
       const p = {
-        x: 110 + 780 * hash(i, from, seed + 751),
-        y: top + radius + (0.12 * height - radius) * hash(i, from, seed + 752),
+        x: 110 + 780 * hash(i, salt, seed + 751),
+        y: top + (0.67 * height - top) * hash(i, salt, seed + 752),
       };
       // It stands beyond the land, so its lowest trails may sink behind that.
       const land = taken.skyline(p.x - radius, p.x + radius);
       if (p.y + radius * 0.6 > land) continue;
-      if (!isFree(taken, { x: p.x, y: p.y + radius * 0.12 }, radius)) continue;
-      const apart = clearOf ? Math.abs(p.x - clearOf.x) : 200;
+      const apart = main ? Math.abs(p.x - main.x) : 200;
       if (apart < 90) continue;
+      const middle = { x: p.x, y: p.y + 0.16 * radius };
+      const reach = 1.12 * radius + 1.2;
+      if (!isFree(taken, middle, reach, Math.max(reach, glow + 0.16 * radius)))
+        continue;
       const cost =
         (land - p.y) / (45 * k) +
         // Over high roofs it would look like a flower on a stem.
         Math.max(0, 0.66 * height - land) / (32 * k) +
         Math.max(0, 130 - Math.abs(p.x - 500)) / 90 +
-        (clearOf ? apart / 300 : 0);
+        (main ? apart / 300 : 0);
       if (cost < least) [best, least] = [p, cost];
     }
     return best;
   };
-  const hour = Math.floor(minute / 10);
-  for (const radius of [29, 25, 21, 17]) {
-    const main = find(radius * Math.min(1, k + 0.08), hour, null);
+  const scale = Math.min(1, k + 0.08);
+  for (const radius of [29, 25, 21, 17].map((size) => size * scale)) {
+    const main = find(radius, turn, null);
     if (!main) continue;
-    const echo = find(13, hour + 7, main);
+    const small = 13 * scale;
+    const echo = find(small, turn + 7, main);
+    const gold: [string, string] = ["#ffd394", "#fff0d2"];
+    const rose: [string, string] = ["#e9a08c", "#f4c4b0"];
     return {
       defs: `<radialGradient id="${uid}flare"><stop offset="0" stop-color="#ffdca0" stop-opacity=".3"/><stop offset=".5" stop-color="#ffc98a" stop-opacity=".1"/><stop offset="1" stop-color="#ffc98a" stop-opacity="0"/></radialGradient>`,
-      body: `<circle cx="${n(main.x)}" cy="${n(main.y)}" r="${n(radius * 1.5)}" fill="url(#${uid}flare)"/>${burst(main, radius, 15, 1, seed + 1, ["#ffd394", "#fff0d2"])}${echo ? burst(echo, 13, 10, 0.5, seed + 2, ["#e9a08c", "#f4c4b0"]) : ""}`,
+      body: `<circle cx="${n(main.x)}" cy="${n(main.y)}" r="${n(radius * FLARE)}" fill="url(#${uid}flare)"/>${burst(main, radius, 15, 1, seed + 1, gold)}${echo ? burst(echo, small, 10, 0.5, seed + 2, rose) : ""}`,
     };
   }
   return null;

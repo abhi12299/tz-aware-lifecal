@@ -29,21 +29,25 @@ function gapTo(p: Point, [from, to]: [Point, Point]): number {
   return Math.hypot(p.x - from.x - dx * share, p.y - from.y - dy * share);
 }
 
-/** Whether a round mark there would touch nothing that is in the sky. */
+/**
+ * Whether a round mark there would touch nothing that is in the sky. Its glow
+ * may pass a star, but never reach a name, the Sun, the Moon or a planet.
+ */
 export function isFree(
   { discs, boxes, stars, lines }: Taken,
   p: Point,
   reach: number,
+  glow = reach,
 ): boolean {
   const gap = (q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
   return (
-    discs.every((disc) => gap(disc) >= disc.radius + reach + WIDE) &&
+    discs.every((disc) => gap(disc) >= disc.radius + glow + WIDE) &&
     boxes.every(
       ([left, top, right, bottom]) =>
-        p.x < left - reach - WIDE ||
-        p.x > right + reach + WIDE ||
-        p.y < top - reach - WIDE ||
-        p.y > bottom + reach + WIDE,
+        p.x < left - glow - WIDE ||
+        p.x > right + glow + WIDE ||
+        p.y < top - glow - WIDE ||
+        p.y > bottom + glow + WIDE,
     ) &&
     stars.every((star) => gap(star) >= star.radius + reach + NARROW) &&
     lines.every((line) => gapTo(p, line) >= reach + NARROW)

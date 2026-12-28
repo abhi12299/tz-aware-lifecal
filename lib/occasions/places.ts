@@ -49,11 +49,15 @@ const AFRICA = zones(`
   Africa/Johannesburg Africa/Windhoek Africa/Gaborone Africa/Harare
   Africa/Lusaka Africa/Maputo Africa/Luanda Africa/Nairobi Africa/Kampala
   Africa/Kigali Africa/Dar_es_Salaam Africa/Lagos Africa/Accra Africa/Abidjan
-  Africa/Douala Africa/Kinshasa Africa/Lubumbashi`);
+  Africa/Douala Africa/Kinshasa Africa/Lubumbashi Africa/Blantyre
+  Africa/Brazzaville Africa/Libreville Africa/Bujumbura Africa/Bangui
+  Africa/Maseru Africa/Mbabane Africa/Monrovia Africa/Lome Africa/Porto-Novo
+  Africa/Malabo Africa/Sao_Tome Africa/Ceuta`);
 const WEST = zones("America/ Europe/ Atlantic/ Australia/ Pacific/");
 const EAST = [
   ...zones("Asia/Manila Asia/Hong_Kong Asia/Macau Asia/Seoul Asia/Beirut"),
   ...zones("Asia/Dili Indian/Mauritius Indian/Reunion Indian/Mahe"),
+  ...zones("Indian/Antananarivo Indian/Christmas Indian/Cocos"),
   ...INDIA,
   ...MALAYSIA,
   ...SINGAPORE,
@@ -72,6 +76,13 @@ export const MIDNIGHT = [
   ...CHRISTMAS_LATE.filter((zone) => zone !== "Africa/Addis_Ababa"),
   ...zones("Asia/Dubai Asia/Bangkok Asia/Taipei Asia/Colombo Asia/Yerevan"),
 ];
+
+/**
+ * Where 1 January is a holiday, but not one with fireworks. Countries with
+ * another new year of their own, such as Nepal, Iran and Ethiopia, are on no
+ * list.
+ */
+export const QUIET_MIDNIGHT = zones("Asia/Tokyo Asia/Shanghai Asia/Urumqi");
 
 export const isAmong = (timezone: string, names: string[]) =>
   names.some((name) =>

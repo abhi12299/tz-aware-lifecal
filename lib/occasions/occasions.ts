@@ -1,9 +1,11 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 import { type CalendarDate, minutesInTimezone } from "@/lib/calendar/date";
+import { fitsClock } from "@/lib/calendar/location";
 import {
   BY_AGREEMENT,
   BY_EYE,
   BY_MECCA,
+  byEither,
   chineseNewYear,
   type DateRule,
   dayNumber,
@@ -22,7 +24,8 @@ interface Occasion {
   /** What it is called there. */
   name: string;
   on: DateRule;
-  custom: Custom;
+  /** Null where it is kept, but not with anything seen from a roof. */
+  custom: Custom | null;
   places: string[];
   /** Left out although a group in `places` has them. */
   except?: string[];
@@ -62,11 +65,26 @@ const deepavali = indianMonth({
 });
 
 /** The feast after the month of fasting, and the one of the pilgrimage. */
-const bothEids =
-  (sighting: Sighting): DateRule =>
-  (day, place) =>
-    islamicMonth(10, 1, sighting)(day, place) ??
-    islamicMonth(12, 10, sighting)(day, place);
+const EIDS: [month: number, date: number][] = [
+  [10, 1],
+  [12, 10],
+];
+/**
+ * Everywhere some go by Mecca and others by a crescent of their own, whatever
+ * the country as a whole does, so both count.
+ */
+const eid =
+  (sighting: Sighting, feasts = EIDS): DateRule =>
+  (day, place) => {
+    for (const [month, date] of feasts) {
+      const found = byEither(
+        islamicMonth(month, date, sighting),
+        islamicMonth(month, date, BY_MECCA),
+      )(day, place);
+      if (found) return found;
+    }
+    return null;
+  };
 
 /**
  * One row for each name, date and custom. Where two fall together the first of
@@ -95,26 +113,26 @@ const OCCASIONS: Occasion[] = [
   },
   {
     name: "Eid",
-    on: bothEids(BY_EYE),
+    on: eid(BY_EYE),
     custom: "bulbs",
     places: At.OWN_CRESCENT,
   },
-  { name: "Eid", on: bothEids(BY_MECCA), custom: "bulbs", places: At.ARAB },
+  { name: "Eid", on: eid(BY_MECCA), custom: "bulbs", places: At.ARAB },
   {
     name: "Bayram",
-    on: bothEids(BY_MECCA),
+    on: eid(BY_MECCA),
     custom: "bulbs",
     places: At.TURKEY,
   },
   {
     name: "Hari Raya",
-    on: bothEids(BY_AGREEMENT),
+    on: eid(BY_AGREEMENT),
     custom: "bulbs",
     places: At.MALAY,
   },
   {
     name: "Lebaran",
-    on: islamicMonth(10, 1, BY_AGREEMENT),
+    on: eid(BY_AGREEMENT, [EIDS[0]]),
     custom: "bulbs",
     places: At.INDONESIA,
   },
@@ -149,12 +167,18 @@ const OCCASIONS: Occasion[] = [
     custom: "fireworks",
     places: At.MIDNIGHT,
   },
+  {
+    name: "New Year",
+    on: fixed(1, 1),
+    custom: null,
+    places: At.QUIET_MIDNIGHT,
+  },
 ];
 
 export interface OccasionNow {
   /** For the words. Null on the evening before, and where dates are divided. */
   name: string | null;
-  custom: Custom;
+  custom: Custom | null;
   /** Whether it is the day or the evening for that custom. */
   isOut: boolean;
   /** Only the evening before or after the main one, when less is put out. */
@@ -164,10 +188,8 @@ export interface OccasionNow {
 /** The new year is seen in for the first hour, and phones may run early. */
 const MIDNIGHT_FROM = 23 * 60 + 50;
 const MIDNIGHT_UNTIL = 60;
-/** Until this hour a night still belongs to the evening it began with. */
-const DAWN = 6 * 60;
-/** Clocks can be a few hours off the Sun, as in the far west of China. */
-const STRAY = 52;
+/** Until noon a night still belongs to the evening it began with. */
+const NOON = 12 * 60;
 
 /** What people keep at a place on this day or evening, if anything. */
 export function occasionAt({
@@ -183,12 +205,10 @@ export function occasionAt({
 }): OccasionNow | null {
   const today = dayNumber(date);
   const minutes = minutesInTimezone(timezone, now);
-  // A place on another side of the world than its clock is only a guess.
-  const zone = (today * 1440 + minutes - now.getTime() / 60_000) / 4;
-  const stray = ((((zone - place.longitude) % 360) + 540) % 360) - 180;
-  if (Math.abs(stray) > STRAY) return null;
+  const ahead = today * 1440 + minutes - now.getTime() / 60_000;
+  if (!fitsClock(place, timezone, ahead)) return null;
 
-  const evening = minutes < DAWN ? today - 1 : today;
+  const evening = minutes < NOON ? today - 1 : today;
   let best: (OccasionNow & { rank: number }) | null = null;
   for (const { name, on, custom, places, except = [] } of OCCASIONS) {
     if (!At.isAmong(timezone, places) || At.isAmong(timezone, except)) continue;
@@ -200,9 +220,13 @@ export function occasionAt({
       isOut =
         (minutes < MIDNIGHT_UNTIL && isToday !== null) ||
         (minutes >= MIDNIGHT_FROM && on(today + 1, place) !== null);
-    else {
+    else if (custom) {
       const evenings = EVENINGS[custom] ?? [];
-      const night = evenings.findIndex((after) => on(evening - after, place));
+      const night = evenings.findIndex((after) => {
+        const found = on(evening - after, place);
+        // There is one fire, so it is not lit on two evenings to be safe.
+        return custom === "bonfire" ? found === "sure" : found !== null;
+      });
       isOut = night >= 0;
       isEve = night > 0;
     }
