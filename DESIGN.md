@@ -179,7 +179,8 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - Contrast comes from what is behind. The wall of the room for the stairs is plain and pale, so a dark thing stands before it by day. After dark the lights of the thing itself fall on that wall, the floor and the kerb. By day there is a shadow on the wall and a bright side toward the Sun, and never an outline or a glow.
 - The walls of the house below are as dark as the trees next to it and sink into the shade between .712 and .75, later than the land. A plant covers the corner. Without both the roof looks cut out.
 - It is in the lower right, or as in a mirror in the lower left if a landmark, a palm, or the Sun or Moon coming up or going down is on the right.
-- It is only there on the days it is used and where people live: in towns and between fields. Everywhere else the day has its name, and what the trees there can carry.
+- It is only there on the days it is used. We stand on a house ourselves, so it can be anywhere on land, but not at sea and not on ice.
+- It stays above the words. If a long line of them reaches below it on a short screen, it is a little higher, and what hangs from its edge begins after them.
 - To test a picture, make it 402 pixels wide and show it to somebody who does not know the day. They should name the thing within three seconds.
 
 ### Dates and places

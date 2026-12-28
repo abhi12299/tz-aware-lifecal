@@ -472,6 +472,10 @@ export const live: Design = {
       place,
     });
     const minute = minutesInTimezone(timezone, now);
+    const rows = height < 1950 ? ROWS.short : ROWS.tall;
+    const lead = weather
+      ? `${weather.name}, ${formatTemperature(weather.celsius, timezone)}`
+      : "";
     const land = drawLand({
       height,
       scale,
@@ -507,6 +511,11 @@ export const live: Design = {
       day: dayOfYear,
       hasOccasion: occasion !== null,
       hasRoof: occasion !== null && needsRoof(occasion),
+      words: weather && {
+        right: 500 + textWidth(lead, LEAD) / 2,
+        top:
+          (weather.news ? rows.leadWithNews : rows.lead) * height - 0.76 * LEAD,
+      },
       isParty: occasion?.custom === "party",
       motion,
       uid,
@@ -1251,7 +1260,6 @@ export const live: Design = {
         MORE,
       ]);
 
-    const rows = height < 1950 ? ROWS.short : ROWS.tall;
     const lift = weather ? 0 : rows.withoutWeather;
     const [red, , blue] = channels(light.far);
     const quiet = red > blue ? "#f6e6de" : "#e0e7ef";
@@ -1282,11 +1290,7 @@ export const live: Design = {
       });
     const details = [
       weather
-        ? line(
-            `${weather.name}, ${formatTemperature(weather.celsius, timezone)}`,
-            weather.news ? rows.leadWithNews : rows.lead,
-            LEAD,
-          )
+        ? line(lead, weather.news ? rows.leadWithNews : rows.lead, LEAD)
         : "",
       weather?.news ? line(weather.news, rows.news, MORE, quiet) : "",
       ...column(left, "start"),

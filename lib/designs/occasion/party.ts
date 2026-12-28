@@ -95,7 +95,7 @@ function flags(
 }
 
 /** The places of what hangs in bows along the kerb, on the wall below it. */
-function bows({ from, to, foot, metre }: Roof, gap: number): Point[] {
+function bows({ from, to, foot, metre, words }: Roof, gap: number): Point[] {
   const { wide, deep } = METRES.bow;
   // The plant at the corner has the first metre.
   const start = from + 1.05 * metre;
@@ -105,7 +105,10 @@ function bows({ from, to, foot, metre }: Roof, gap: number): Point[] {
     const x = start + (Math.floor(i / each) + (i % each) / each) * wide * metre;
     const t = (i % each) / each;
     return { x, y: foot + (0.16 + deep * 4 * t * (1 - t)) * metre };
-  }).filter(({ x }) => x < 1004);
+  }).filter(
+    ({ x, y }) =>
+      x < 1004 && !(words && x < words.right + 14 && y > words.top - 12),
+  );
 }
 
 /** New Year by day: flags on the string, a paper chain and some confetti. */

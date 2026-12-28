@@ -16,14 +16,11 @@ interface Hold {
   isPeakRight?: boolean;
 }
 
-/** Coloured bulbs, paper lanterns, or by day flags or a green garland. */
-export type Strand = "bulbs" | "lanterns" | "flags" | "garland";
+/** Coloured bulbs, paper lanterns, or by day a green garland. */
+export type Strand = "bulbs" | "lanterns" | "garland";
 
-/** Flags of plain paper, and the baubles on a garland. */
-const PAPERS: Partial<Record<Strand, string[]>> = {
-  flags: ["#c8483a", "#e3a92f", "#2f8f86", "#e9dcc0", "#b8487e"],
-  garland: ["#d8412f", "#f1e8d4", "#d8412f", "#e8b54a"],
-};
+/** The baubles on a garland. */
+const BAUBLES = ["#d8412f", "#f1e8d4", "#d8412f", "#e8b54a"];
 
 /** How thick a garland is. */
 const ROPE = 4;
@@ -53,17 +50,11 @@ function marksOf(hold: Hold, kind: Strand, k: number) {
             { wide: 2.4 * big, tall: 2.4 * big, glow: 0 },
             3 * big,
           ]
-        : kind === "flags"
-          ? [
-              9 * hold.size,
-              { wide: 4 * big, tall: 4.8 * big, glow: 0 },
-              4.4 * big,
-            ]
-          : [
-              10 * hold.size,
-              { wide: 1.4 * big, tall: 1.4 * big, glow: 6.4 * big },
-              1,
-            ];
+        : [
+            10 * hold.size,
+            { wide: 1.4 * big, tall: 1.4 * big, glow: 6.4 * big },
+            1,
+          ];
   const points = hang(hold, Math.max(5, Math.round(count)), k).map(
     ({ x, y }) => ({ x, y: y + drop }),
   );
@@ -185,9 +176,9 @@ export function drawStrands(
 function drawSpan(evening: Evening, hold: Hold, kind: Strand): string {
   const { k, seed, uid, air: haze, near } = evening;
   const { from, to, air, foot, isPeakRight } = hold;
-  const papers = PAPERS[kind];
-  const strength = papers ? 1 : evening.strength;
-  const wood = papers ? mix(near, "#1a1c22", 0.55) : "#0a0e1c";
+  const isGarland = kind === "garland";
+  const strength = isGarland ? 1 : evening.strength;
+  const wood = isGarland ? mix(near, "#1a1c22", 0.55) : "#0a0e1c";
   const pole = ({ x, y }: Point) => `M${n(x)} ${n(y - 2)}V${n(foot ?? y)}`;
   const poles = foot
     ? `<path d="${isPeakRight === false ? "" : pole(from)}${isPeakRight ? "" : pole(to)}" stroke="${wood}" stroke-width="1.5" stroke-opacity="${n(0.8 * strength)}"/>`
@@ -197,27 +188,21 @@ function drawSpan(evening: Evening, hold: Hold, kind: Strand): string {
     `<path d="M${n(from.x)} ${n(from.y)}Q${n((from.x + to.x) / 2)} ${n(low)} ${n(to.x)} ${n(to.y)}" fill="none" ${look}/>`;
   const green = (color: string) => mix(color, haze, 0.08 + 0.5 * air);
   const big = Math.min(1, hold.size);
-  const wire =
-    kind === "garland"
-      ? line(`stroke="${green("#1f5236")}" stroke-width="${n(ROPE * big)}"`) +
-        // Its needles catch the light here and there.
-        line(
-          `stroke="${green("#4c9a63")}" stroke-width="${n(0.6 * ROPE * big)}" stroke-dasharray="1.3 1.5"`,
-        )
-      : line(
-          `stroke="#0c1024" stroke-width=".8" stroke-opacity="${n(0.55 * strength)}"`,
-        );
+  const wire = isGarland
+    ? line(`stroke="${green("#1f5236")}" stroke-width="${n(ROPE * big)}"`) +
+      // Its needles catch the light here and there.
+      line(
+        `stroke="${green("#4c9a63")}" stroke-width="${n(0.6 * ROPE * big)}" stroke-dasharray="1.3 1.5"`,
+      )
+    : line(
+        `stroke="#0c1024" stroke-width=".8" stroke-opacity="${n(0.55 * strength)}"`,
+      );
   const { points, look } = marksOf(hold, kind, k);
   const marks = points.map((p, i) => {
     const dim = 0.86 + 0.14 * hash(i, 4, seed);
-    if (papers) {
-      const { wide, tall } = look;
-      const paint = mix(papers[i % papers.length], haze, 0.1 + 0.5 * air);
-      if (kind === "garland")
-        return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(wide)}" fill="${paint}"/>`;
-      // A light wind lifts them all a little to one side.
-      const tip = p.x + wide * (0.25 + 0.5 * hash(i, 5, seed));
-      return `<path d="M${n(p.x - wide)} ${n(p.y - tall)}H${n(p.x + wide)}L${n(tip)} ${n(p.y + tall)}Z" fill="${paint}"/>`;
+    if (isGarland) {
+      const paint = mix(BAUBLES[i % BAUBLES.length], haze, 0.1 + 0.5 * air);
+      return `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(look.wide)}" fill="${paint}"/>`;
     }
     if (kind === "bulbs")
       return light(evening, p, {

@@ -74,7 +74,7 @@ export function drawOccasion({
 
   const isDry = !isFoggy && !falling;
   const isTown = spots.houses.length > 0;
-  const isLivedIn = isTown || spots.square !== null;
+  const isLivedIn = isTown || spots.square !== null || spots.roof !== null;
   const day = { ...sky, sunX: sun.x, hour };
   const parts: { defs: string; sky?: string; land?: string }[] = [];
   const fly = (drawing: ReturnType<typeof drawKites>) => {
@@ -83,7 +83,7 @@ export function drawOccasion({
   let shown: Firework[] = [];
   const fireworks = (count: number) => {
     // A village beyond the fields has a few as well.
-    const most = isTown ? count : Math.min(2, count);
+    const most = isTown ? count : Math.min(4, count);
     if (sun.altitude > -6 || !isDry || most === 0) return;
     if (!isLivedIn) return;
     const show = { ...sky, minute, count: most };
@@ -146,11 +146,9 @@ export function drawOccasion({
           drawRoofLines(evening) + onRoof(roof, drawBulbs),
           glowOf(evening) + poolOf(evening),
         );
-      else put(drawStrands(evening, "bulbs"));
       fireworks(partyFireworks(minute, isEve));
     } else {
       if (roof) put(onRoof(roof, drawPaper), "");
-      else put(drawStrands(evening, "flags"), "");
       if (sun.altitude >= 3 && isDry && isLivedIn) fly(drawBalloons(day));
     }
   }

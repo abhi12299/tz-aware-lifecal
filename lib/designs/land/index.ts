@@ -18,7 +18,7 @@ import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
-import { drawRoof, isRoofLeft, ROOF_SHADE } from "./roof";
+import { drawRoof, isRoofLeft, ROOF_SHADE, type Words } from "./roof";
 import type { Spots } from "./spots";
 import {
   drawBlocks,
@@ -121,6 +121,8 @@ export interface LandOptions {
   hasOccasion: boolean;
   /** Whether people put things on the roof next to ours. */
   hasRoof: boolean;
+  /** The first line of words below the land. */
+  words: Words | null;
   /** Whether more of them than usual are still up. */
   isParty: boolean;
   motion: boolean;
@@ -496,9 +498,9 @@ export function drawLand(options: LandOptions): {
 
   const { width, rows } = canvas;
   let wall = "";
-  // Somebody has to live there, or there is no roof next to ours.
-  const isLivedIn = style !== null || (spots?.square ?? null) !== null;
-  if (spots && options.hasRoof && isLivedIn && !terrain.isAtSea) {
+  // We stand on a house ourselves, so there can be one more anywhere on land.
+  const isHome = !terrain.isAtSea && !terrain.isFrozen;
+  if (spots && options.hasRoof && isHome) {
     const isFlipped = isRoofLeft(spots, sun, moon);
     const long = Math.round(ROOF_SHADE[1] * height * scale) - top;
     const layer = canvas.longLayer(long);
@@ -506,7 +508,10 @@ export function drawLand(options: LandOptions): {
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
     spots.roof = {
-      ...drawRoof({ ...view, canvas: layer, lamp, spots: undefined }),
+      ...drawRoof(
+        { ...view, canvas: layer, lamp, spots: undefined },
+        options.words,
+      ),
       isFlipped,
     };
     if (isFlipped) layer.flip();

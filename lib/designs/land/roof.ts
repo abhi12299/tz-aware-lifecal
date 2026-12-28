@@ -17,16 +17,29 @@ export interface Roof {
   foot: number;
   /** Units for one metre at that edge, across and up. */
   metre: number;
+  /** How many metres that edge is below our eyes. */
+  down: number;
   /** The wall of the room that the stairs come up in, plain and in one light. */
   room: { from: number; to: number; top: number; foot: number; metre: number };
   isFlipped: boolean;
+  /** Words that come out from the middle below it. Nothing may hang into them. */
+  words: Words | null;
 }
+
+/** The end of a line of words on either side of the middle, and its top. */
+export interface Words {
+  right: number;
+  top: number;
+}
+
+/** What its size follows from. */
+type Base = Pick<Roof, "from" | "foot" | "metre" | "down">;
 
 /** Units that a metre has when it is one metre off. */
 const LENS = 866;
 /** How many units a metre has at the edge of the roof. It is 16 metres off. */
 const METRE = 54;
-/** How far that edge is below our eyes, and the kerb above the floor. */
+/** How far that edge is below our eyes at most, and the kerb above the floor. */
 const DOWN = 1.63;
 const KERB = 0.34;
 /** How far the roof reaches back. */
@@ -44,20 +57,20 @@ const WOOD: Rgb = [104, 78, 58];
 
 /** A spot on the floor, so many metres from its left end and behind its edge. */
 export function spotOn(
-  { from, foot, metre }: Pick<Roof, "from" | "foot" | "metre">,
+  { from, foot, metre, down }: Base,
   across: number,
   back: number,
 ): { x: number; foot: number; metre: number } {
   const share = 1 / (1 + (back * METRE) / LENS);
   return {
     x: 500 + (from + across * METRE - 500) * share,
-    foot: foot - DOWN * metre + (DOWN + KERB) * metre * share,
+    foot: foot - down * metre + (down + KERB) * metre * share,
     metre: metre * share,
   };
 }
 
 /** The part of the view that the things on it fill, on the right side. */
-const BUSY = [690, 930] as const;
+const BUSY = [664, 930] as const;
 
 /**
  * Which side it is on: the one where it stands before no landmark, no palm, and
@@ -74,7 +87,7 @@ export function isRoofLeft(
     for (const { kind, x } of trees)
       if (kind === "palm") sum += 2 * meets(x - 40, x + 40);
     for (const disc of [sun, moon])
-      if (disc && disc.up > -0.1 && disc.up < 0.2)
+      if (disc && disc.up > -0.1 && disc.up < 0.3)
         sum += 3 * meets(disc.x - 75, disc.x + 75);
     return sum;
   };
@@ -117,13 +130,20 @@ function fill(
 }
 
 /** Draws it on the right side. We look down on it a little, and onto its wall. */
-export function drawRoof(view: View): Omit<Roof, "isFlipped"> {
+export function drawRoof(
+  view: View,
+  words: Words | null,
+): Omit<Roof, "isFlipped"> {
   const { canvas, lamp, look, horizon, k } = view;
   const veil = veilFor(view, NEXT_DOOR, 150);
   const metre = METRE * k;
   const [from, to] = [628, 1090];
-  const foot = horizon + DOWN * metre;
-  const base = { from, to, foot, metre };
+  // On a short screen long words reach below it, so there we are not as high.
+  const isOver = words !== null && words.right + 12 > from;
+  const most = isOver ? (words.top - 10 - horizon) / metre : DOWN;
+  const down = clamp(most, 0.8, DOWN);
+  const foot = horizon + down * metre;
+  const base = { from, to, foot, metre, down };
   const wide = (to - from) / METRE;
   const snowy = (color: Rgb) => blend(color, SNOW, look.white * 0.9);
   const [a, b] = [spotOn(base, 0, DEEP), spotOn(base, wide, DEEP)];
@@ -195,14 +215,14 @@ export function drawRoof(view: View): Omit<Roof, "isFlipped"> {
   box(from - 0.06 * metre, foot - 0.6 * thin, to, foot + 0.7 * thin, rim);
   box(from, foot + 0.7 * thin, to, foot + 1.6 * thin, wall(0.16), 0.6);
   drawCreeper(view, veil, base);
-  return { ...base, room };
+  return { ...base, room, words };
 }
 
 /** The room that the stairs come up in, with its door. */
 function drawStairs(
   { canvas, lamp, look, horizon }: View,
   veil: Veil,
-  base: Pick<Roof, "from" | "foot" | "metre">,
+  base: Base,
 ): Roof["room"] {
   const { x: from, foot, metre } = spotOn(base, 2.1, 5.2);
   const to = from + (3.9 * METRE * metre) / base.metre;
@@ -255,11 +275,7 @@ function drawStairs(
 }
 
 /** A plant that grows up the corner of the house and over the edge of its roof. */
-function drawCreeper(
-  view: View,
-  veil: Veil,
-  { from, foot, metre }: Pick<Roof, "from" | "foot" | "metre">,
-) {
+function drawCreeper(view: View, veil: Veil, { from, foot, metre }: Base) {
   const { seed } = view.look;
   const tufts = 34;
   for (let i = 0; i < tufts; i++) {
