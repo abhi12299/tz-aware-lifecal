@@ -280,16 +280,30 @@ export function drawLand(options: LandOptions): {
     if (isNear) {
       // Low trees and lawns around its foot. A railway would hide that.
       const foot = hasRailway ? -3 : 13;
-      const lawn = (at: number, size: number, salt: number) =>
-        drawWood(view, veilFor(view, 0.42, 20), {
+      const lawn = (at: number, size: number, salt: number) => {
+        const veil = veilFor(view, 0.42, 20);
+        const end = half + 60;
+        drawWood(view, veil, {
           foot: () => at,
           size,
           count: 60,
           seed: seed + salt,
-          from: x - half - 60,
-          to: x + half + 60,
+          from: x - end,
+          to: x + end,
           isDense: true,
         });
+        // Low bushes close both ends, or its shade would stop in a straight line.
+        const low = hasRailway ? 10 : 13;
+        for (const way of [-1, 1])
+          drawWood(view, veil, {
+            foot: (across) => low + 5 * (Math.abs(across - x) - end + 1),
+            size: 0.8 * size,
+            count: 12,
+            seed: seed + salt + 4 + way,
+            from: x + way * (end - 1),
+            to: x + way * (end + 2),
+          });
+      };
       lawn(hasRailway ? 1 : 8, 8, 60);
       if (isInWater)
         drawPool(view, { x, half: half + 70, foot: foot + 1, deep: 34 });
@@ -404,16 +418,18 @@ export function drawLand(options: LandOptions): {
           horizon) /
         view.k;
       place({ x, foot: crest(x) + 5, away: 0.34 });
-      drawWood(view, veilFor(view, 0.36, 20), {
-        foot: (at) => crest(at) + 5 + 0.05 * Math.abs(at - x),
-        size: 7.5,
-        count: 34,
-        seed: seed + 73,
-        from: x - 78,
-        to: x + 78,
-        kind: look.trees,
-        isDense: true,
-      });
+      // A wood on the slope around its foot, thinner toward both sides.
+      for (let row = 0; row < 5; row++)
+        drawWood(view, veilFor(view, 0.36, 20), {
+          foot: (at) => crest(at) + 5 + 4 * row + 0.05 * Math.abs(at - x),
+          size: 7.5,
+          count: 60,
+          seed: seed + 73 + row,
+          from: x - 78,
+          to: x + 78,
+          gap: (at) => ease(30, 78, Math.abs(at - x)),
+          kind: look.trees,
+        });
     }
     const isBelow = isNear && !isOnHill;
     if (scene !== "desert" && style) {
