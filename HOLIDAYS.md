@@ -9,7 +9,8 @@ How to read it:
 - The rules know countries and states, not cities. If a source is about one city, the whole state still gets the picture.
 - A link without a mark was opened and read. **(excerpt)** means that only the excerpt of a search engine was seen, so open the page before you quote it. **"No link"** means that the research mentions evidence but gives no address for it. **"No source"** means that none was found, which is no proof that a custom is absent.
 - **Decision** means a decision of the project and not a sourced fact. The owner wants holidays to be fun and to show celebrations, not only what is proven, so several pictures are shown more widely than the sources go. These places are listed under the table.
-- The rules already cover customs that have no picture in `lib/designs/occasion/index.ts` yet. Until they have one, only the name shows, also where the table says "drawn". On 28 December 2026 these were Janmashtami, Raksha Bandhan, Mid-Autumn (both kinds), Chuseok, Dragon Boat, Nauryz, Songkran and Thingyan, Midsummer (both kinds) and Children's Day (both kinds).
+- Every custom in the table has its picture. If a new row in `DRAWINGS` names a custom that `lib/designs/occasion/index.ts` does not draw, only the name shows.
+- Two days come from the calendar of another country (`BORROWED` in `lib/occasions/festivals-data.ts`): Halloween in India from the British one, and the Mid-Autumn Festival in Vietnam and Singapore from the Chinese one. Both are decisions of the project.
 
 ### The table
 
@@ -136,6 +137,7 @@ An earlier draft left out 17 places. In two of them another custom is known. In 
 
 - **Åland at Midsummer.** People there raise a pole and light no bonfire ([Time Out](https://www.timeout.com/finland/things-to-do/midsummer-in-finland), [MTV Uutiset](https://www.mtvuutiset.fi/artikkeli/miksi-juhannusta-juhlitaan-lue-perinteen-salat/3273584)). With the timezone of Åland nothing is shown. A phone there on the time of Helsinki gets the bonfire of Finland, and that is wrong.
 - **Janmashtami, the day.** In Maharashtra and at Tirumala the pot is broken on the day after (no link), and in Udupi too (excerpt, no link). The code draws it on the day in the calendar.
+- **Thingyan, the days.** The calendar of Myanmar lists nine days or more under the name of the Water Festival, and the picture is there on all of them. The days on which people throw water are probably fewer (no source was looked for).
 - **Janmashtami, thin places.** Madhya Pradesh rests on one contest in Gwalior. In Andhra Pradesh and Telangana one report has the pot on a post and not on a rope (excerpt, no link).
 - **Jammu and Kashmir.** One entry covers two places that differ. Holi and the market for Raksha Bandhan are sourced for Jammu, not for the Kashmir valley.
 - **Diwali in Kerala.** One source sees hardly any of it, others describe lamps (no link).
