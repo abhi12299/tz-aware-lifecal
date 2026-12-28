@@ -13,7 +13,7 @@ import {
 import { type View, veilFor } from "./view";
 
 /**
- * The tiled counter on our terrace, a little more than three metres from us. It
+ * The tiled counter on our terrace, four metres from us. It
  * is as deep as a table, so we see its top, and what is wet on it shines.
  */
 export interface Counter extends Near {
@@ -22,16 +22,16 @@ export interface Counter extends Near {
 }
 
 /** From us to its front and its back, and how far right its left end is. */
-export const FRONT = 3.3;
-export const BACK = 4.15;
-const END = 0.86;
-const DOWN = 0.385;
+export const FRONT = 3.9;
+export const BACK = 4.9;
+const END = 0.99;
+const DOWN = 0.45;
 /** The pale edge of its top. */
 export const LIP = 0.042;
 
 const SNOW: Rgb = [238, 243, 250];
-const TILE: Rgb = [38, 158, 164];
-const STONE: Rgb = [236, 228, 212];
+const TILE: Rgb = [104, 184, 184];
+const STONE: Rgb = [246, 238, 224];
 
 export const counter: NearPlace<Counter> = {
   busy: [640, 1000],
