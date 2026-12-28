@@ -113,9 +113,9 @@ const playWall: NearPlace<Parapet> = {
 export const children: Festive = {
   place: () => playWall,
   draw(scene) {
-    const { evening, isDry, isFalling, isFlying, onNear } = scene;
+    const { nearby, isDry, isFalling, isFlying, onNear } = scene;
     return [
-      { defs: shadeOf(evening) },
+      { defs: shadeOf(nearby) },
       onNear(playWall, (own, wall) =>
         drawWall(own, wall, { isDry, isFalling }),
       ),

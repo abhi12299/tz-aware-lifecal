@@ -28,7 +28,7 @@ export const chuseok: Festive = {
     const lit = { strength };
     return [
       {
-        defs: silkDefs({ ...scene.evening, ...lit }),
+        defs: silkDefs({ ...scene.nearby, ...lit }),
         ...onNear(court, (evening, near) =>
           drawCorner({ ...evening, ...lit }, near, isFalling),
         ),
@@ -197,6 +197,7 @@ function drawSilk(
     .join("");
   return (
     `<path d="M${n(x)} ${n(y - 3)}V${n(top)}" stroke="${dark}" stroke-width="${n(0.014 * metre)}"/>` +
+    `<path d="M${n(x)} ${n(low)}v${n(0.06 * metre)}" stroke="${gold}" stroke-width="${n(0.014 * metre)}"/>` +
     `<path d="${threads}" stroke="${tone(isBlue ? BLUE : RED, low)}" stroke-width="${n(0.02 * metre)}" stroke-linecap="round"/>` +
     part(top, over) +
     part(low, under) +

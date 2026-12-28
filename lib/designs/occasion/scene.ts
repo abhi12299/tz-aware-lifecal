@@ -21,6 +21,12 @@ export interface Layer {
 /** All that a holiday can ask about the view, and what it can draw with. */
 export interface Scene {
   evening: Evening;
+  /**
+   * The same as what is on the place close to us sees it. On the left that is as
+   * in a mirror. Gradients for things there need it, or the Sun is on the wrong
+   * side of them.
+   */
+  nearby: Evening;
   /** All that is in the sky, also high up. */
   taken: Taken;
   sky: Air & Day;

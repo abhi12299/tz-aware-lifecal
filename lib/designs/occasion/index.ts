@@ -160,6 +160,7 @@ export function drawOccasion({
   const { near } = spots;
   const scene: Scene = {
     evening,
+    nearby: near?.isFlipped ? mirrored(evening) : evening,
     taken,
     sky: { ...sky, sunX: sun.x, hour },
     timezone,

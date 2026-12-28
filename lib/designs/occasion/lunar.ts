@@ -43,7 +43,7 @@ export const lunar: Festive = {
   place: () => porch,
   isLate: true,
   draw(scene) {
-    const { evening, isDark } = scene;
+    const { evening, nearby, isDark } = scene;
     const plant = plantOf(scene);
     const lanterns = scene.onNear(porch, hangLanterns);
     // On a house that stands low they shine in the shade beside the words.
@@ -52,7 +52,7 @@ export const lunar: Festive = {
     return [
       scene.fireworks(fireworksAt(scene), RED_AND_GOLD),
       {
-        defs: lanternDefs(evening, RED_SILK) + washOf(evening),
+        defs: lanternDefs(nearby, RED_SILK) + washOf(evening),
         ...scene.onNear(porch, (evening, near) =>
           drawBehind(evening, near, plant),
         ),
