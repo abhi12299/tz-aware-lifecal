@@ -1,4 +1,4 @@
-import { hash, type Rgb, type Veil } from "./canvas";
+import type { Rgb, Veil } from "./canvas";
 import { blend, under } from "./light";
 import {
   downFor,
@@ -9,7 +9,7 @@ import {
   type NearPlace,
   type Words,
 } from "./near";
-import { bush, LEAF, stroke } from "./trees";
+import { stroke } from "./trees";
 import { type View, veilFor } from "./view";
 
 /**
@@ -63,20 +63,11 @@ export function spotOn(
   };
 }
 
-const BUSY = [664, 930] as const;
-
 /** The roof next to ours. */
-export const roof: NearPlace<Roof> = { busy: BUSY, draw: drawRoof };
-
-/** The same on New Year, with a plant that grows up the corner of the house. */
-export const greenRoof: NearPlace<Roof> = {
-  busy: BUSY,
-  isBehindWords: true,
-  draw: (view, words) => drawRoof(view, words, true),
-};
+export const roof: NearPlace<Roof> = { busy: [664, 930], draw: drawRoof };
 
 /** Draws it on the right side. We look down on it a little, and onto its wall. */
-function drawRoof(view: View, words: Words | null, isGreen = false): Roof {
+function drawRoof(view: View, words: Words | null): Roof {
   const { canvas, lamp, look, horizon, k } = view;
   const veil = veilFor(view, NEAR_AIR, 150);
   const metre = METRE * k;
@@ -150,7 +141,6 @@ function drawRoof(view: View, words: Words | null, isGreen = false): Roof {
   const room = drawStairs(view, veil, base);
   box(from - 0.06 * metre, foot - 0.6 * thin, to, foot + 0.7 * thin, rim);
   box(from, foot + 0.7 * thin, to, foot + 1.6 * thin, wall(0.16), 0.6);
-  if (isGreen) drawCreeper(view, veil, base);
   return { ...base, room, floor, high: room, words };
 }
 
@@ -216,21 +206,4 @@ function drawStairs(
     side: back.x,
     door: { from: door, to: end, top: lintel },
   };
-}
-
-/** A plant that grows up the corner of the house and over the edge of its roof. */
-function drawCreeper(view: View, veil: Veil, { from, foot, metre }: Base) {
-  const { seed } = view.look;
-  const tufts = 34;
-  for (let i = 0; i < tufts; i++) {
-    const [a, b, c] = [1, 2, 3].map((salt) => hash(i, salt, seed + 87));
-    // From below, so that the ones on the edge come last.
-    const up = i / (tufts - 1);
-    const size = (0.25 + 0.15 * a) * metre;
-    const x = from + (-0.5 + (1.05 + 0.35 * up) * b) * metre;
-    const y = foot + (2.1 * (1 - up) - 0.12 + 0.3 * c) * metre;
-    const tint = 0.78 + 0.35 * c;
-    const bare = LEAF.map((v) => v * tint) as Rgb;
-    bush(view, veil, x, y, size, bare, seed + i * 7);
-  }
 }

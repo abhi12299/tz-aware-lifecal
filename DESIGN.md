@@ -178,7 +178,7 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - One main thing, at least 110 pixels high or wide on 1206. Lights have a heart of 5 pixels or more. If a thing is too small to see, bring it nearer and never make it bigger.
 - The edge of the roof is 16 metres off and 1.63 below our eyes, and a metre there has 54 units. That is the measure for all that stands on it. The door is 2 metres high, so that everybody can compare.
 - Contrast comes from what is behind. The wall of the room for the stairs is plain and pale, so a dark thing stands before it by day. After dark the lights of the thing itself fall on that wall, the floor and the kerb. By day there is a shadow on the wall and a bright side toward the Sun, and never an outline or a glow.
-- The walls of the house below can just be seen, so that the roof is no floating slab. They sink into the shade between .712 and .75, later than the land. On New Year a plant covers the corner. After dark light falls on them, on the floor and on the kerb, always with clear edges.
+- The walls of the house below can just be seen, so that the roof is no floating slab. They sink into the shade between .712 and .75, later than the land. After dark light falls on them, on the floor and on the kerb, always with clear edges.
 - It is in the lower right, or as in a mirror in the lower left if a landmark, a palm, or the Sun or Moon coming up or going down is on the right.
 - It is only there on the days it is used. We stand on a house ourselves, so it can be anywhere on land, but not at sea and not on ice.
 - It stays above the words. If a long line of them reaches below it on a short screen, it is a little higher, and what hangs from its edge begins with a whole bow after them.
@@ -212,7 +212,7 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
 - `lib/occasions/where.ts` says in which countries and in which parts of them a day is kept in the way that is drawn. Elsewhere there is only its name, or nothing. It can take a drawing away, but never adds a day. The reasons and the sources are in [HOLIDAYS.md](HOLIDAYS.md), place by place. The part of a country comes from the position, looked up on the server in `lib/terrain/region.ts`, and only counts if it lies in the country of the timezone.
-- Halloween in India is the one day that a country has without its own calendar. Its date comes from the British calendar.
+- Three days are shown in a country whose own calendar leaves them out: Halloween in India, with its date from the British calendar, and the Mid-Autumn Festival in Vietnam and Singapore, with its date from the Chinese one, which lists the day itself and not the day after. `BORROWED` in `festivals-data.ts` has them. If the other calendar cannot be reached, its last copy counts, and without one the day is an ordinary day.
 
 ## Four calendars
 
@@ -245,6 +245,7 @@ These are settled. Do not reopen them in a review.
 - Holidays are fun. Fireworks are there at New Year and Diwali wherever those are kept, also in Delhi, and paper flags on New Year’s Day. Bans on fireworks and missing proof for a detail are no reason to leave out joy. Which festival belongs to which place still needs a source.
 - Halloween is shown in all of India too, playful and not scary.
 - If two festivals fall on one day, the country’s own one has priority.
+- The Mid-Autumn Festival is shown in Vietnam and Singapore too, although their calendars do not list it.
 - On Diwali sky lanterns rise over the roofs after dark. They fly, so they need no support.
 - Chuseok and Children’s Day have a cheerful picture that people there would recognise, although no source says what has to be in it.
 - The things of a holiday are easy to see: near us, with light and contrast, at their real size.
