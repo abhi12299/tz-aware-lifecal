@@ -63,11 +63,20 @@ export function spotOn(
   };
 }
 
+const BUSY = [664, 930] as const;
+
 /** The roof next to ours. */
-export const roof: NearPlace<Roof> = { busy: [664, 930], draw: drawRoof };
+export const roof: NearPlace<Roof> = { busy: BUSY, draw: drawRoof };
+
+/** The same on New Year, with a plant that grows up the corner of the house. */
+export const greenRoof: NearPlace<Roof> = {
+  busy: BUSY,
+  isBehindWords: true,
+  draw: (view, words) => drawRoof(view, words, true),
+};
 
 /** Draws it on the right side. We look down on it a little, and onto its wall. */
-function drawRoof(view: View, words: Words | null): Roof {
+function drawRoof(view: View, words: Words | null, isGreen = false): Roof {
   const { canvas, lamp, look, horizon, k } = view;
   const veil = veilFor(view, NEAR_AIR, 150);
   const metre = METRE * k;
@@ -141,7 +150,7 @@ function drawRoof(view: View, words: Words | null): Roof {
   const room = drawStairs(view, veil, base);
   box(from - 0.06 * metre, foot - 0.6 * thin, to, foot + 0.7 * thin, rim);
   box(from, foot + 0.7 * thin, to, foot + 1.6 * thin, wall(0.16), 0.6);
-  drawCreeper(view, veil, base);
+  if (isGreen) drawCreeper(view, veil, base);
   return { ...base, room, floor, high: room, words };
 }
 

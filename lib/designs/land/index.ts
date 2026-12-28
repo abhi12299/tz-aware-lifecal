@@ -11,12 +11,18 @@ import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { pngLink } from "../png";
 import { clamp, mix, n, WIDTH } from "../svg";
-import { Canvas, hash } from "./canvas";
+import { Canvas, hash, type Rgb } from "./canvas";
 import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
-import { isNearLeft, NEAR_SHADE, type NearPlace, type Words } from "./near";
+import {
+  isNearLeft,
+  NEAR_SHADE,
+  type NearPlace,
+  shadeAt,
+  type Words,
+} from "./near";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
 import type { Spots } from "./spots";
@@ -526,6 +532,8 @@ export function drawLand(options: LandOptions): {
     if (isFlipped) lamp.right *= -1;
     const own = { ...view, canvas: layer, lamp, spots: undefined };
     spots.near = { place, near: place.draw(own, options.words), isFlipped };
+    if (options.words && !place.isBehindWords)
+      sinkBeside(layer, options.words, near);
     if (isFlipped) layer.flip();
     sink(layer, NEAR_SHADE);
     canvas.over(layer);
@@ -557,4 +565,20 @@ export function drawLand(options: LandOptions): {
     spots,
     landmark: isNear ? stands : null,
   };
+}
+
+/** Lets the walls of a near place go into the shade beside long words. */
+function sinkBeside(canvas: Canvas, words: Words, shade: Rgb) {
+  const { data, width, rows, scale } = canvas;
+  const last = Math.min(width, Math.ceil((words.right + 74) * scale));
+  for (let row = 0; row < rows; row++) {
+    const y = canvas.y(row);
+    if (y < words.top - 44) continue;
+    for (let column = Math.round(500 * scale); column < last; column++) {
+      const share = shadeAt(words, column / scale, y);
+      const i = (row * width + column) * 4;
+      for (let at = 0; at < 3; at++)
+        data[i + at] += (shade[at] * data[i + 3] - data[i + at]) * share;
+    }
+  }
 }

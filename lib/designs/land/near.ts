@@ -1,3 +1,4 @@
+import { ease } from "../noise";
 import { clamp } from "../svg";
 import type { Canvas, Rgb, Veil } from "./canvas";
 import type { Source } from "./light";
@@ -34,6 +35,8 @@ export interface Words {
 export interface NearPlace<T extends Near = Near> {
   /** From where to where the things on it are, on the right side. */
   busy: readonly [from: number, to: number];
+  /** Whether its walls may go on behind long words. */
+  isBehindWords?: boolean;
   draw: (view: View, words: Words | null) => T;
 }
 
@@ -51,6 +54,11 @@ export const LENS = 866;
 export const NEAR_AIR = 0.008;
 /** Where walls so close to us sink into the shade below, as shares of the height. */
 export const NEAR_SHADE: readonly [from: number, to: number] = [0.712, 0.75];
+
+/** How far a wall has gone into the shade beside words, from 0 to 1. */
+export function shadeAt({ right, top }: Words, x: number, y: number): number {
+  return ease(right + 74, right + 18, x) * ease(top - 44, top - 6, y);
+}
 
 /** How far below our eyes an edge can be, in metres, so that it is above words. */
 export function downFor(
