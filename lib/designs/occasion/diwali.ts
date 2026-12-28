@@ -132,11 +132,11 @@ function drawWall(evening: Evening, wall: Parapet, scene: Scene): string {
       across,
     );
     const at = { x, y: y - 0.018 * metre, metre };
-    return flower(evening, at, i % 2 === 1, true);
+    return flower(evening, at, i % 2 === 1, "loose");
   };
   const loose = [between(0, 0.2), between(1, 0.3), "", between(3, 0.4)];
   return (
-    `<defs>${diyaShapes(evening)}${flowerShapes(evening)}</defs>` +
+    `<defs>${diyaShapes(evening, true)}${flowerShapes(evening, true)}</defs>` +
     plaster(evening, wall, AGAIN) +
     pools(
       evening,
@@ -150,7 +150,7 @@ function drawWall(evening: Evening, wall: Parapet, scene: Scene): string {
         rangoli(evening, wall, ROW[2], 0.2)) +
     garland(evening, wall) +
     lamps
-      .map((one, i) => (loose[i] ?? "") + drawDiya(evening, one))
+      .map((one, i) => (loose[i] ?? "") + drawDiya(evening, one, true))
       .reverse()
       .join("")
   );

@@ -45,8 +45,11 @@ const BOWL =
 const HULL =
   "M-42 -8C-66 -22 -72 -62 -58 -90C-46 -113 -24 -124 0 -124C24 -124 46 -113 58 -90C72 -62 66 -22 42 -8Z";
 
-/** Clay by day, and in the light of its own flame. */
-export function diyaShapes(evening: Evening): string {
+/**
+ * Clay by day, and in the light of its own flame. `isAbove` is for lamps that are
+ * drawn above the shade that the words stand on, with a part of it on them.
+ */
+export function diyaShapes(evening: Evening, isAbove = false): string {
   const { uid, horizon, k, strength, spots } = evening;
   const clay = (color: string, lit: number, dark: string) =>
     mix(paint(evening, color, horizon, { lit }), dark, 0.75 * strength);
@@ -57,8 +60,9 @@ export function diyaShapes(evening: Evening): string {
   const dots = clay("#f6e6cc", 0.4, "#d9a066");
   const body = `<linearGradient id="${uid}clay"><stop offset="0" stop-color="${clay("#c8693f", left, "#a24a22")}"/><stop offset=".55" stop-color="${clay("#b9582f", front, "#6d2f1a")}"/><stop offset="1" stop-color="${clay("#a64c29", right, "#45201a")}"/></linearGradient>`;
   const y = horizon + 30 * k;
-  const seen = (color: string) => shaded(evening, color, y);
-  const light = (share: number) => n(lightOver(evening, share, y));
+  const seen = (color: string) => (isAbove ? shaded(evening, color, y) : color);
+  const light = (share: number) =>
+    n(isAbove ? lightOver(evening, share, y) : share);
   const fire =
     `<linearGradient id="${uid}fire" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${seen("#ff9a34")}" stop-opacity=".75"/><stop offset=".3" stop-color="${seen("#ffb63f")}"/><stop offset="1" stop-color="${seen("#ff8b2a")}"/></linearGradient>` +
     `<radialGradient id="${uid}gleam"><stop offset="0" stop-color="${FLAME}" stop-opacity="${light(0.57)}"/><stop offset=".35" stop-color="${FLAME}" stop-opacity="${light(0.19)}"/><stop offset="1" stop-color="${FLAME}" stop-opacity="0"/></radialGradient>`;
@@ -88,11 +92,12 @@ export function diyaShapes(evening: Evening): string {
 }
 
 /** A flame with its foot at 0, in millimetres. */
-function tongues(evening: Evening, y: number): string {
+function tongues(evening: Evening, y: number, isAbove: boolean): string {
   const { uid } = evening;
+  const seen = (color: string) => (isAbove ? shaded(evening, color, y) : color);
   const tongue = (wide: number, tall: number, foot: number) =>
     `M0 ${n(foot)}C${n(-wide)} ${n(foot)} ${n(-wide)} ${n(foot - 0.42 * tall)} ${n(-0.18 * wide)} ${n(foot - 0.74 * tall)}Q0 ${n(foot - 0.88 * tall)} 1 ${n(foot - tall)}Q${n(0.2 * wide)} ${n(foot - 0.8 * tall)} ${n(0.5 * wide)} ${n(foot - 0.6 * tall)}C${n(wide)} ${n(foot - 0.32 * tall)} ${n(0.9 * wide)} ${n(foot)} 0 ${n(foot)}Z`;
-  return `<path d="${tongue(18, 68, 4)}" fill="url(#${uid}fire)"/><path d="${tongue(12, 47, 3)}" fill="${shaded(evening, "#ffe28a", y)}"/><path d="${tongue(6.5, 27, 1)}" fill="${shaded(evening, "#fffbe6", y)}"/>`;
+  return `<path d="${tongue(18, 68, 4)}" fill="url(#${uid}fire)"/><path d="${tongue(12, 47, 3)}" fill="${seen("#ffe28a")}"/><path d="${tongue(6.5, 27, 1)}" fill="${seen("#fffbe6")}"/>`;
 }
 
 /** Where the light of a lamp comes from. */
@@ -104,19 +109,23 @@ function flameOf({ spot: { x, y, metre }, isCovered }: Diya): Spot {
 }
 
 /** One lamp with its shadow, and its flame if it burns. */
-export function drawDiya(evening: Evening, diya: Diya): string {
+export function drawDiya(
+  evening: Evening,
+  diya: Diya,
+  isAbove = false,
+): string {
   const { uid, strength, seed } = evening;
   const { spot, isLit, isCovered } = diya;
   const { x, y, metre } = spot;
   const s = metre / 1000;
   const aside = castOf(evening) * 0.05 * metre;
   const half = isCovered ? 68 : 46;
-  const shadow = `<ellipse cx="${n(x + aside)}" cy="${n(y)}" rx="${n(half * s)}" ry="${n(8 * s)}" fill="#1d1a22" fill-opacity="${n(0.41 * (1 - 0.3 * strength))}"/>`;
+  const shadow = `<ellipse cx="${n(x + aside)}" cy="${n(y)}" rx="${n(half * s)}" ry="${n(8 * s)}" fill="#1d1a22" fill-opacity="${n((isAbove ? 0.41 : 0.34) * (1 - 0.3 * strength))}"/>`;
   const lean = 7 * (hash(Math.round(x), 4, seed) - 0.5);
   const use = (id: string) => `<use href="#${uid}${id}"/>`;
   const fire = isCovered
     ? use("shine")
-    : `<g transform="translate(${WICK.x} ${WICK.y}) rotate(${n(lean)})">${tongues(evening, y - 60 * s)}</g>`;
+    : `<g transform="translate(${WICK.x} ${WICK.y}) rotate(${n(lean)})">${tongues(evening, y - 60 * s, isAbove)}</g>`;
   const layer = (color: string, share: number) =>
     share > 0
       ? `<use href="#${uid}${isCovered ? "hull" : "bowl"}" fill="${color}" fill-opacity="${n(share)}"/>`
@@ -124,7 +133,9 @@ export function drawDiya(evening: Evening, diya: Diya): string {
   // Without a flame of its own it is darker than those that burn.
   const dark = isLit ? "" : layer("#171420", 0.45 * strength);
   // The shade that the words stand on lies over all of them a little.
-  const shade = layer(evening.near, LEFT * shadeOn(evening, y - 25 * s));
+  const shade = isAbove
+    ? layer(evening.near, LEFT * shadeOn(evening, y - 25 * s))
+    : "";
   return `${isLit ? glow(evening, diya) : ""}${shadow}<g transform="translate(${n(x)} ${n(y)}) scale(${Math.round(s * 1e4) / 1e4})">${use(isCovered ? "dome" : "diya")}${isLit && isCovered ? fire : ""}${dark}${shade}${isLit && !isCovered ? fire : ""}</g>`;
 }
 
