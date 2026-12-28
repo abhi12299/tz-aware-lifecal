@@ -22,5 +22,9 @@ function withoutFaintComets(sky: SkyData): SkyData {
 }
 
 export default async function Page() {
-  return <Home sky={withoutFaintComets(await getSkyData())} />;
+  return (
+    <Home
+      sky={withoutFaintComets(await getSkyData(Number.POSITIVE_INFINITY))}
+    />
+  );
 }

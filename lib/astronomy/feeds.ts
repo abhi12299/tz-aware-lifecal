@@ -58,7 +58,8 @@ export interface SkyData {
   flybys: Flyby[];
 }
 
-const TIMEOUT = 6000;
+/** Long, because some are slow and no picture waits for them. */
+const TIMEOUT = 20_000;
 
 async function get(url: string): Promise<Response> {
   const response = await fetch(url, {

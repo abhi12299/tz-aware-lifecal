@@ -1,12 +1,19 @@
-import { unstable_cache } from "next/cache";
 import type { Place } from "@/lib/astronomy/ephemeris";
+import { storedCopy } from "@/lib/stored-copy";
 import { getReports, seenNear } from "./airports";
 import type { Forecast, Reading } from "./forecast";
 
 const MINUTE = 60_000;
 /** The picture has to be ready while a phone waits for it. */
-const TIMEOUT = 2500;
+const PATIENCE = 2500;
+const TIMEOUT = 10_000;
+/**
+ * The weather services renew their forecasts every one to six hours, so one
+ * from the last hourly visit is as good as new. What it is doing now comes from
+ * the airports.
+ */
 const FRESH = 15 * MINUTE;
+const GOOD = 3 * 60 * MINUTE;
 /** How far the forecast reaches back and ahead. */
 const PAST_HOURS = 25;
 const AHEAD_HOURS = 38;
@@ -101,29 +108,25 @@ async function load(latitude: number, longitude: number): Promise<Outlook> {
  * The weather, or null if it cannot be had: what the nearest airport sees now,
  * and what the forecasts from Open-Meteo agree on for the hours around it. The
  * airports come in one file for the whole world, so nobody is told where you
- * are for that. For the forecasts, only a rounded place is passed on, good to about 10 km, which also lets neighbours share
- * one answer. The quarter of an hour is part of the key because a cache that
- * refreshes in the background would show each hourly visit the last hour.
+ * are for that. For the forecasts, only a rounded place is passed on, good to
+ * about 10 km, which also lets neighbours share one answer.
  */
 export async function getForecast(place: Place): Promise<Forecast | null> {
   const [latitude, longitude] = [place.latitude, place.longitude].map(
     (degrees) => Math.round(degrees * 10) / 10,
   );
-  const quarter = Math.floor(Date.now() / FRESH);
-  try {
-    const [{ hours, height }, reports] = await Promise.all([
-      unstable_cache(
-        () => load(latitude, longitude),
-        ["outlook", String(latitude), String(longitude), String(quarter)],
-        { revalidate: 3600 },
-      )(),
-      getReports(),
-    ]);
-    const expected = hours.find(({ at }) => at >= Date.now()) ?? hours[0];
-    return { current: seenNear(reports, place, height, expected), hours };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "unknown";
-    console.warn(`[weather] not available: ${reason}`);
-    return null;
-  }
+  const [outlook, reports] = await Promise.all([
+    storedCopy(
+      ["outlook", String(latitude), String(longitude)],
+      () => load(latitude, longitude),
+      { fresh: FRESH, good: GOOD, patience: PATIENCE },
+    ),
+    getReports(PATIENCE),
+  ]);
+  if (!outlook) return null;
+  const { hours, height } = outlook;
+  const expected = hours.find(({ at }) => at >= Date.now());
+  // The copy is so old that it says nothing about now.
+  if (!expected) return null;
+  return { current: seenNear(reports, place, height, expected), hours };
 }
