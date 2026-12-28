@@ -18,6 +18,7 @@ import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
 import { lunar } from "./lunar";
 import { midautumn } from "./midautumn";
+import { nauryz } from "./nauryz";
 import { party } from "./party";
 import { rakhi } from "./rakhi";
 import type { Taken } from "./room";
@@ -43,6 +44,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   harvest: chuseok,
   moon: midautumn,
   grill: barbecue,
+  tents: nauryz,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
