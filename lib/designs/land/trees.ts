@@ -186,6 +186,20 @@ export interface Wood {
   isDense?: boolean;
 }
 
+/** Only a tree big enough to be told from the others is worth a note. */
+function noteFir(
+  { spots, k }: View,
+  x: number,
+  foot: number,
+  tall: number,
+  air: number,
+) {
+  if (tall < 20 * k) return;
+  const top = foot - tall;
+  const wide = tall * 0.4;
+  spots?.trees.push({ kind: "fir", x, foot, top, wide, trunk: [], air });
+}
+
 /** A row of trees at one distance, no two the same. */
 export function drawWood(view: View, veil: Veil, wood: Wood) {
   const { canvas, horizon, k, lamp } = view;
@@ -220,17 +234,11 @@ export function drawWood(view: View, veil: Veil, wood: Wood) {
       color[2] * (1.85 - tint),
     ];
     const y = horizon + foot(x) * k;
-    if (kind === "fir")
-      fir(
-        view,
-        veil,
-        x,
-        y + size * 0.2 * k,
-        size * 1.7 * big * k,
-        bare,
-        seed + i * 13,
-      );
-    else bush(view, veil, x, y, size * big * k, bare, seed + i * 13);
+    if (kind === "fir") {
+      const [stem, tall] = [y + size * 0.2 * k, size * 1.7 * big * k];
+      fir(view, veil, x, stem, tall, bare, seed + i * 13);
+      noteFir(view, x, stem, tall, veil[Math.max(0, canvas.row(y) | 0)] ?? 0);
+    } else bush(view, veil, x, y, size * big * k, bare, seed + i * 13);
   }
 }
 
@@ -331,6 +339,15 @@ export function drawOak(
   const y = horizon + foot * k;
   const wood = under(BARK, lamp, 0.12, 0.5);
   const high = tall * k;
+  view.spots?.trees.push({
+    kind: "oak",
+    x,
+    foot: y,
+    top: y - high,
+    wide,
+    trunk: [],
+    air: veil[Math.max(0, canvas.row(y - high / 2) | 0)],
+  });
   castShadow(view, veil, { x, foot, wide: wide * 0.2, tall });
   stroke(
     canvas,
@@ -416,13 +433,24 @@ export function drawPalm(
       veil,
     );
   const parts = 9;
+  const trunk: [number, number][] = [];
   for (let i = 1; i <= parts; i++) {
     const t = i / parts;
     const [qx, qy] = [x + lean * t ** 1.7, y - high * t];
     const wide = (tall * 0.05 + 1.4) * (1.25 - 0.55 * t) * k;
     stroke(canvas, [px, py, qx, qy], [wide, wide * 0.94], wood, veil);
     [px, py] = [qx, qy];
+    trunk.push([px, py]);
   }
+  view.spots?.trees.push({
+    kind: "palm",
+    x,
+    foot: y,
+    top: py,
+    wide: high,
+    trunk,
+    air: veil[Math.max(0, canvas.row(y) | 0)] ?? 0,
+  });
   const leaves = 11;
   for (let i = 0; i < leaves; i++) {
     const spread = (i / (leaves - 1)) * 2 - 1;
@@ -506,9 +534,10 @@ export function plantSlopes(
       const foot = (y + canvas.top) / scale;
       const big = tall * (0.75 + 0.5 * hash(i, row, look.seed + 98));
       const veil = haze(z, h);
-      if (trees.kind === "fir")
+      if (trees.kind === "fir") {
         fir(view, veil, across, foot + big * 0.1, big, bare, i * 31 + row);
-      else
+        noteFir(view, across, foot + big * 0.1, big, veil);
+      } else
         crown(view, veil, {
           x: across,
           y: foot - big * 0.25,

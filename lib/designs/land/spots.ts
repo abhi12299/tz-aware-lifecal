@@ -1,0 +1,54 @@
+/** A building as it was drawn, in units of the drawing. */
+export interface House {
+  left: number;
+  right: number;
+  top: number;
+  foot: number;
+  /** The long side, without the end wall. */
+  from: number;
+  to: number;
+  /** Height of one floor. */
+  floor: number;
+  /** Whether the roof is flat, with a level edge. */
+  isFlat: boolean;
+  /** Share of the air's colour in front of it, from 0 to 1. */
+  air: number;
+}
+
+/** A tree as it was drawn. */
+export interface Tree {
+  kind: "fir" | "oak" | "palm";
+  x: number;
+  top: number;
+  foot: number;
+  wide: number;
+  /** The way up the trunk of a palm. */
+  trunk: [x: number, y: number][];
+  air: number;
+}
+
+/** Open ground in front of the houses, where a place would meet. */
+export interface Square {
+  x: number;
+  foot: number;
+  /** How tall a tree there would look. */
+  tall: number;
+  /** Close to us, with a big city around it. */
+  isStreet: boolean;
+}
+
+/**
+ * What there is in a view that people could hang a light on. Things are listed
+ * in the order they were drawn in, so a later one may hide an earlier one. Only
+ * filled in on the days that need it.
+ */
+export interface Spots {
+  houses: House[];
+  trees: Tree[];
+  /** Null where nobody lives in sight. */
+  square: Square | null;
+  /** Above this line nothing nearer stands in front of the houses. */
+  clear: number;
+  /** Makes one place differ from the next, but a city is one place. */
+  seed: number;
+}

@@ -38,12 +38,14 @@ import {
   momentInTimezone,
 } from "@/lib/calendar/date";
 import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
+import { occasionAt } from "@/lib/occasions/occasions";
 import { formatTemperature, weatherAt } from "@/lib/weather/forecast";
 import { behindClock } from "./clock";
 import { drawLand } from "./land";
 import { lightAt, mixLight } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { ease } from "./noise";
+import { drawOccasion } from "./occasion";
 import { drawPlanet, planetReach } from "./planets";
 import { sunPicture } from "./sun-disc";
 import {
@@ -462,6 +464,13 @@ export const live: Design = {
       away: Math.cos(altitude * RAD) * Math.cos((azimuth - facing) * RAD),
     });
     const mist = weather && mistIn(weather, light, darkness);
+    const occasion = occasionAt({
+      date: { year, month, day },
+      now,
+      timezone,
+      place,
+    });
+    const minute = minutesInTimezone(timezone, now);
     const land = drawLand({
       height,
       scale,
@@ -493,8 +502,9 @@ export const live: Design = {
               strength: 0.62 * moonWash * darkness * (1 - 0.7 * cover),
             }
           : null,
-      hour: minutesInTimezone(timezone, now) / 60,
+      hour: minute / 60,
       day: dayOfYear,
+      hasOccasion: occasion?.isOut ?? false,
       motion,
       uid,
     });
@@ -956,6 +966,7 @@ export const live: Design = {
         })
         .join("");
 
+    const meteors: [Point, Point][] = [];
     /** Every meteor of a shower points back to the same spot among the stars. */
     const drawMeteors = () =>
       activeShowers(sky.showers, now)
@@ -1005,6 +1016,7 @@ export const live: Design = {
             )
               continue;
             heads.push(b);
+            meteors.push([a, b]);
             const sx = ((b.y - a.y) / length) * 2.2;
             const sy = (-(b.x - a.x) / length) * 2.2;
             const id = `${uid}m${which}${streaks.length}`;
@@ -1080,6 +1092,46 @@ export const live: Design = {
       });
     if (drawn) defs.push(drawn.defs);
 
+    // Festive things come last, and keep clear of all that is there already.
+    const festive =
+      occasion &&
+      land.spots &&
+      drawOccasion({
+        occasion,
+        spots: land.spots,
+        height,
+        light,
+        weather,
+        minute,
+        uid,
+        taken: {
+          discs,
+          boxes: labels.boxes,
+          skyline: land.skyline,
+          stars: (stars?.points ?? []).filter(
+            ({ isSeen, x, y }) => isSeen && y < land.skyline(x),
+          ),
+          lines: [...(stars?.links ?? []), ...meteors, ...ways()],
+        },
+        air: mist?.color ?? light.low,
+        haze: mist?.strength ?? 0,
+        sun: { altitude: sun.altitude, x: sunAt.x },
+      });
+    /** The dotted way of the Sun by day, or of the Moon at night, as lines. */
+    function ways(): [Point, Point][] {
+      if (!isDay && !isMoonDrawn) return [];
+      const [from, at] = isDay
+        ? [midnight, (d: Date) => projectSun(sunPosition(place, d))]
+        : [
+            new Date(now.getTime() - 12 * HOUR),
+            (d: Date) => projectMoon(moonPosition(place, d)),
+          ];
+      const points = Array.from({ length: 73 }, (_, i) =>
+        at(new Date(from.getTime() + i * 20 * MINUTE)),
+      );
+      return points.slice(1).map((p, i) => [points[i], p]);
+    }
+
     const almanacNow = almanac({ place, now, timezone, sky });
     const daylight = hoursOfLight(dayOfYear, latitude);
     const minutes = Math.round(daylight * 60);
@@ -1139,7 +1191,14 @@ export const live: Design = {
       darkHours.reduce((sum, hour) => sum + hour.cover, 0) / darkHours.length >
         0.85;
     const change = hoursOfLight(dayOfYear + 1, latitude) - daylight;
-    const event = almanacNow.events.find(
+    // The name of an occasion comes after an eclipse and a shower at its peak.
+    const events = occasion?.name
+      ? [
+          ...almanacNow.events,
+          { text: occasion.name, rank: 1.5, isForDay: true },
+        ].sort((a, b) => a.rank - b.rank)
+      : almanacNow.events;
+    const event = events.find(
       ({ text, isForDay }) =>
         (isForDay || !isDaytime) && textWidth(text, EVENT) <= LINE,
     );
@@ -1221,6 +1280,7 @@ ${drawn?.style ?? ""}
 </style>`
       : "";
 
+    if (festive) defs.push(festive.defs);
     defs.push(
       land.defs,
       `<radialGradient id="${uid}sunglow">${HALO.map(([offset, opacity]) => `<stop offset="${offset}" stop-color="${light.sun}" stop-opacity="${opacity}"/>`).join("")}</radialGradient>`,
@@ -1245,7 +1305,7 @@ ${planetLayer}
 ${cometLayer}
 ${drawn?.veil ?? ""}
 ${labels.drawn.join("")}
-${land.land}
+${festive?.sky ?? ""}${land.land}${festive?.land ? `<g${motion ? ` class="${uid}land"` : ""}>${festive.land}</g>` : ""}
 ${drawn?.front ?? ""}
 <rect y="${n(height * SCRIM_TOP)}" width="${WIDTH}" height="${n(height * (1 - SCRIM_TOP))}" fill="url(#${uid}scrim)"/>
 ${details}`;

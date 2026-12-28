@@ -11,6 +11,7 @@ import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
 import { drawPlains } from "./plains";
 import { drawRelief } from "./relief";
+import type { Spots } from "./spots";
 import {
   drawBlocks,
   drawFarCity,
@@ -108,6 +109,8 @@ export interface LandOptions {
   /** Hours since midnight there, and the day of the year. */
   hour: number;
   day: number;
+  /** Whether to tell where the houses and trees came to stand. */
+  hasOccasion: boolean;
   motion: boolean;
   uid: string;
 }
@@ -123,6 +126,7 @@ export function drawLand(options: LandOptions): {
   style: string;
   /** The highest the land reaches between two places across. */
   skyline: (from: number, to?: number) => number;
+  spots: Spots | null;
 } {
   const { height, scale, light, latitude, longitude, darkness, haze } = options;
   const { sun, moon, hour, day, motion, uid } = options;
@@ -165,6 +169,9 @@ export function drawLand(options: LandOptions): {
   };
   const { isMirrored } = look;
   const horizon = 0.665 * height;
+  const spots: Spots | null = options.hasOccasion
+    ? { houses: [], trees: [], square: null, clear: 0, seed }
+    : null;
   const view: View = {
     canvas,
     lamp: lampFor(light, sun, moon),
@@ -173,16 +180,31 @@ export function drawLand(options: LandOptions): {
     k: height / 2174,
     darkness: Math.max(darkness, 0.5 * options.gloom),
     awake: awakeAt(hour),
+    spots: spots ?? undefined,
+  };
+  /** Where a place would meet, and how far down its houses can be seen. */
+  const meet = (x: number, foot: number, tall: number, clear: number) => {
+    if (!spots) return;
+    spots.square = {
+      x: isMirrored ? 1000 - x : x,
+      foot: horizon + foot * view.k,
+      tall: tall * view.k,
+      isStreet: scene === "plains" && style !== null,
+    };
+    spots.clear = horizon + clear * view.k;
   };
 
-  if (scene === "coast")
+  if (scene === "coast") {
     drawCoast(view, {
       light,
       source: sun.up > 0 ? sun : moon,
       style,
       isAtSea: terrain.isAtSea,
     });
-  else if (scene === "plains" && style) {
+    if (style && !terrain.isAtSea) meet(772, 1, 22, -4);
+  } else if (scene === "plains" && style) {
+    if (hasRailway) meet(634, 46, 38, -32);
+    else meet(612, 58, 40, -6);
     drawFarCity(view, style);
     drawBlocks(view, { style });
     if (hasRailway) {
@@ -207,8 +229,10 @@ export function drawLand(options: LandOptions): {
       color: [66, 84, 44],
       isDense: true,
     });
-  } else if (scene === "plains" && !isFrozen) drawPlains(view);
-  else {
+  } else if (scene === "plains" && !isFrozen) {
+    drawPlains(view);
+    if (look.cover === "fields") meet(385, 38, 30, 0);
+  } else {
     // Where trees stand close together, they also frame the view.
     const isWild = scene !== "desert" && !isFrozen && isWooded(look.cover);
     const ground =
@@ -224,6 +248,13 @@ export function drawLand(options: LandOptions): {
       const front = canvas.layer();
       drawRelief({ ...view, canvas: front }, { ...ground, far: 4.2 });
       canvas.over(front);
+      if (spots)
+        spots.houses = spots.houses.filter(({ left, right, top }) => {
+          const x = Math.round(((left + right) / 2) * scale);
+          const y = Math.round(canvas.row(top + 4 * view.k));
+          return (front.data[(y * canvas.width + x) * 4 + 3] ?? 1) < 0.5;
+        });
+      meet(690, 17, 24, 10);
     } else {
       const relief = drawRelief(view, ground);
       if (!isFrozen) plantSlopes(view, ground, relief);
@@ -231,6 +262,7 @@ export function drawLand(options: LandOptions): {
     if (scene !== "desert" && style) {
       const foot = scene === "mountains" ? 40 : 34;
       const [from, to] = isMirrored ? [250, 690] : [310, 750];
+      meet(560, foot + 5, 26, foot - 3);
       drawRibbon(view, style, {
         from,
         to,
@@ -302,5 +334,6 @@ export function drawLand(options: LandOptions): {
       for (let x = a; x <= b; x++) best = Math.min(best, tops[x]);
       return (top + best) / scale;
     },
+    spots,
   };
 }

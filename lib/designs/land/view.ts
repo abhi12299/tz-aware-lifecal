@@ -2,6 +2,7 @@ import { ease } from "../noise";
 import type { Canvas, Veil } from "./canvas";
 import type { Look } from "./country";
 import type { Lamp } from "./light";
+import type { Spots } from "./spots";
 
 /** Everything that the parts of a scene share. */
 export interface View {
@@ -16,6 +17,8 @@ export interface View {
   darkness: number;
   /** Share of windows with a light on. */
   awake: number;
+  /** Where houses and trees came to stand, if somebody wants to know. */
+  spots?: Spots;
 }
 
 /**

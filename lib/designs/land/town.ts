@@ -76,6 +76,18 @@ function drawBlock(view: View, veil: Veil, b: Block) {
   const floor = b.floor * k * scale;
   const from = b.end > 0 ? x0 : seam;
   const to = b.end > 0 ? seam : x1;
+  if (b.away < 0.6)
+    view.spots?.houses.push({
+      left: b.left,
+      right: b.left + b.wide,
+      top,
+      foot: horizon + b.foot * k,
+      from: from / scale,
+      to: to / scale,
+      floor: b.floor * k,
+      isFlat: !b.roof,
+      air: veil[clamp(Math.round(y0), 0, canvas.rows - 1)],
+    });
   const stacks = Math.max(1, Math.round((to - from) / scale / 24));
   const bay = shape.bay
     ? Math.max(2.2, shape.bay * scale)
