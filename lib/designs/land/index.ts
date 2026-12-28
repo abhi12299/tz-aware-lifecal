@@ -197,6 +197,7 @@ export function drawLand(options: LandOptions): {
         trees: [],
         lamps: [],
         square: null,
+        sea: null,
         isHome: !terrain.isAtSea && !terrain.isFrozen,
         near: null,
         lamp: lampFor(light, sun, moon),
@@ -274,6 +275,8 @@ export function drawLand(options: LandOptions): {
       place,
     });
     if (style && !terrain.isAtSea) meet(772, 1, 22, -4);
+    if (spots && !terrain.isAtSea)
+      spots.sea = isMirrored ? { from: 0, to: 590 } : { from: 410, to: 1000 };
   } else if (scene === "plains" && style) {
     if (hasRailway) meet(634, 46, 38, -32);
     else meet(612, 58, 40, -6);

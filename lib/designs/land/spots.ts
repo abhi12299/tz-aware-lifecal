@@ -65,6 +65,8 @@ export interface Spots {
   lamps: { x: number; y: number }[];
   /** Null where nobody lives in sight. */
   square: Square | null;
+  /** Open water in front of us, from side to side, clear of the beach. */
+  sea: { from: number; to: number } | null;
   /** Whether people could have a house here at all. */
   isHome: boolean;
   /** The place close to us, on the days that something is put up there. */

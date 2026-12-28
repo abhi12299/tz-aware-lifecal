@@ -20,10 +20,17 @@ export interface Ledge extends Near {
   post: { from: number; to: number; top: number };
   /** How far the top of the wall reaches back, in units of height. */
   deep: number;
+  /** How much snow lies on it, from 0 to 1. */
+  white: number;
 }
 
 const METRE = 200;
 const DOWN = 0.42;
+/**
+ * The same for a wall that is a little higher. What is 40 centimetres tall on it
+ * ends about at the horizon, so it hardly stands before anything in the sky.
+ */
+const HIGH = 0.37;
 /** How deep the wall is, and how thick the slab that lies on it, in metres. */
 const DEEP = 0.32;
 const SLAB = 0.07;
@@ -32,15 +39,22 @@ const SNOW: Rgb = [238, 243, 250];
 const PLASTER: Rgb = [222, 190, 152];
 const STONE: Rgb = [206, 194, 176];
 
-export const ledge: NearPlace<Ledge> = { busy: [680, 1000], draw: drawLedge };
+export const ledge: NearPlace<Ledge> = {
+  busy: [680, 1000],
+  draw: (view, words) => drawLedge(view, words, DOWN),
+};
+export const highLedge: NearPlace<Ledge> = {
+  busy: [680, 1000],
+  draw: (view, words) => drawLedge(view, words, HIGH),
+};
 
 /** Things on it stand at `foot`, or up to `deep` higher if they are farther back. */
-function drawLedge(view: View, words: Words | null): Ledge {
+function drawLedge(view: View, words: Words | null, most: number): Ledge {
   const { canvas, lamp, look, horizon, k } = view;
   const veil = veilFor(view, NEAR_AIR, 150);
   const metre = METRE * k;
   const [from, to] = [694, 1010];
-  const down = downFor(view, words, { from, metre: METRE, down: DOWN });
+  const down = downFor(view, words, { from, metre: METRE, down: most });
   const foot = horizon + down * metre;
   const share = 1 / (1 + (DEEP * METRE) / LENS);
   const deep = foot - (horizon + down * metre * share);
@@ -129,5 +143,6 @@ function drawLedge(view: View, words: Words | null): Ledge {
   );
 
   const high = { from: post.from, to: post.to, top: post.top - deep };
-  return { from, to, foot, metre, down, high, words, post, deep };
+  const { white } = look;
+  return { from, to, foot, metre, down, high, words, post, deep, white };
 }
