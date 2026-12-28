@@ -14,6 +14,7 @@ import {
 } from "./pumpkin";
 import type { Point } from "./room";
 import type { Festive, When } from "./scene";
+import { fadeIn } from "./shade";
 import { drift, SNOW, snowOf } from "./snow";
 
 /** How far the Sun is below the horizon at dawn, in degrees. */
@@ -183,18 +184,16 @@ const lowOn = ({ foot, metre, words }: Ledge) =>
 /** The colours of the light, and the outlines that keep it on the wall. */
 function shades(evening: Evening, wall: Ledge): string {
   const { uid } = evening;
-  const { foot, deep, post, words, metre } = wall;
+  const { foot, deep, post, metre } = wall;
   const thick = SIZE.slab * metre;
+  const low = lowOn(wall);
+  // The bottom of the front slants a little, as `fadeIn` needs it.
+  const slant = wayOut(wall) ? 1 : 0;
   const [a, b] = [post.from - 7, post.to + 7];
   const stop = (at: number, color: string, share: number) =>
     `<stop offset="${at}" stop-color="${color}" stop-opacity="${share}"/>`;
   const clip = (id: string, d: string) =>
     `<clipPath id="${uid}${id}"><path d="${d}"/></clipPath>`;
-  // Beside long words the wall goes into the shade, and its light as well.
-  const fade =
-    words && words.right + 74 > a
-      ? `<linearGradient id="${uid}beside" gradientUnits="userSpaceOnUse" x1="${n(words.right + 18)}" y1="${n(words.top - 6)}" x2="${n(words.right + 74)}" y2="${n(words.top - 44)}"><stop offset="0"/><stop offset="1" stop-color="#fff"/></linearGradient><mask id="${uid}aside" maskUnits="userSpaceOnUse" x="${n(a - 9)}" y="${n(post.top - 9)}" width="330" height="${n(lowOn(wall) - post.top + 9)}"><path d="${box(a - 9, post.top - 9, 1010, lowOn(wall))}" fill="url(#${uid}beside)"/></mask>`
-      : "";
   return (
     pumpkinShades(evening) +
     clip(
@@ -207,17 +206,42 @@ function shades(evening: Evening, wall: Ledge): string {
     ) +
     clip(
       "front",
-      box(post.to, foot + thick, 1010, lowOn(wall)) +
-        box(post.from, post.top + thick, post.to, lowOn(wall)),
+      `M${n(post.from)} ${n(post.top + thick)}H${n(post.to)}V${n(foot + thick)}H1010V${n(low)}L${n(post.from)} ${n(low + slant)}Z`,
     ) +
-    fade +
     `<radialGradient id="${uid}violet">${stop(0, "#9a74e6", 0.5) + stop(0.6, "#7a58c4", 0.24) + stop(1, "#7a58c4", 0)}</radialGradient>` +
     `<radialGradient id="${uid}spill">${stop(0, "#ffbe68", 0.9) + stop(0.4, "#ff9a3c", 0.45) + stop(1, "#ff8a2c", 0)}</radialGradient>`
   );
 }
 
-const besideOf = ({ uid }: Evening, { words, post }: Ledge) =>
-  words && words.right + 74 > post.from - 7 ? ` mask="url(#${uid}aside)"` : "";
+/**
+ * Beside long words the wall goes into the shade, and its light as well. This is
+ * the way along which it comes out of it, or null if the words are short.
+ */
+const wayOut = ({ words, post }: Ledge): [Point, Point] | null =>
+  words && words.right + 74 > post.from - 7
+    ? [
+        { x: words.right + 18, y: words.top - 6 },
+        { x: words.right + 74, y: words.top - 44 },
+      ]
+    : null;
+
+/** The front of the wall between two places, as far as it is seen beside words. */
+const fadeOnFront = (
+  wall: Ledge,
+  way: [Point, Point],
+  [start, end] = [wall.post.from, 1010],
+  share = 1,
+) =>
+  fadeIn(
+    way,
+    {
+      top: wall.post.top + SIZE.slab * wall.metre,
+      low: lowOn(wall),
+      start: Math.max(start, wall.post.from),
+      end: Math.min(end, 1010),
+    },
+    share,
+  );
 
 /**
  * The wall once more over the shade that the words stand on, for it is close to
@@ -249,11 +273,17 @@ function drawFaces(evening: Evening, wall: Ledge): string {
   /** Its top begins at `x0`, or farther left at the back. */
   const slab = (x0: number, x1: number, y: number, far = x0) =>
     `<path d="M${n(far)} ${n(y - deep)}H${n(back(x1))}L${n(x1)} ${n(y)}H${n(x0)}Z" fill="${top}"/><path d="${box(x0, y, x1, y + thick)}" fill="${front}"/>`;
-  const shade = (x0: number, x1: number, y: number) =>
-    `<path d="${box(x0, y, x1, y + 0.8 * thick)}" fill="#17121f" fill-opacity="${n(0.4 - 0.15 * strength)}"/>`;
+  const way = wayOut(wall);
+  const dim = n(0.4 - 0.15 * strength);
+  const under = `${box(post.from, post.top + thick, post.to, post.top + 1.8 * thick)}${box(post.to, foot + thick, 1010, foot + 1.8 * thick)}`;
+  const [from, to] = way ?? [];
+  const plaster =
+    from && to
+      ? `<linearGradient id="${uid}under" gradientUnits="userSpaceOnUse" x1="${n(from.x)}" y1="${n(from.y)}" x2="${n(to.x)}" y2="${n(to.y)}"><stop offset="0" stop-color="#17121f" stop-opacity="0"/><stop offset="1" stop-color="#17121f" stop-opacity="${dim}"/></linearGradient><g clip-path="url(#${uid}front)" fill="url(#${uid}plaster)">${fadeOnFront(wall, [from, to])}</g><path d="${under}" fill="url(#${uid}under)"/>`
+      : `<path d="${box(post.from, post.top + thick, post.to, low)}${box(post.to, foot + thick, 1010, low)}" fill="url(#${uid}plaster)"/><path d="${under}" fill="#17121f" fill-opacity="${dim}"/>`;
   return (
     `<linearGradient id="${uid}plaster" gradientUnits="userSpaceOnUse" x1="0" y1="${n(foot)}" x2="0" y2="${n(low)}">${wallAt(0, 0.72, "#3d2b48", 0.95)}${wallAt(0.45, 0.68, "#33254a", 0.7)}${wallAt(1, 0.6, "#241c3c", 0)}</linearGradient>` +
-    `<g${besideOf(evening, wall)}><path d="${box(post.from, post.top + thick, post.to, low)}${box(post.to, foot + thick, 1010, low)}" fill="url(#${uid}plaster)"/>${shade(post.from, post.to, post.top + thick)}${shade(post.to, 1010, foot + thick)}</g>` +
+    plaster +
     slab(post.to, 1010 / share, foot) +
     slab(a, b, post.top, back(a)) +
     `<path d="M${n(back(a))} ${n(post.top - deep)}L${n(a)} ${n(post.top)}v${n(thick)}L${n(back(a))} ${n(post.top - deep + thick * share)}Z" fill="${end}"/>`
@@ -325,7 +355,17 @@ function wash(evening: Evening, wall: Ledge, bows: Bow[]): string {
       return [x, y + 14, 84, 46];
     }),
   );
-  return `<g${besideOf(evening, wall)}>${pools(evening, "front", "violet", [[middle, foot, 330, 0.54 * metre]])}${pools(evening, "front", "spill", warm, 0.72)}</g>`;
+  const violet: Oval = [middle, foot, 330, 0.54 * metre];
+  const way = wayOut(wall);
+  if (!way)
+    return (
+      pools(evening, "front", "violet", [violet]) +
+      pools(evening, "front", "spill", warm, 0.72)
+    );
+  const { uid, strength } = evening;
+  const faded = (id: string, [x, y, rx, ry]: Oval, share: number, i = 0) =>
+    `<radialGradient id="${uid}${id}${i}" href="#${uid}${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${n(x)} ${n(y)}) scale(${n(rx)} ${n(ry)})"/><g fill="url(#${uid}${id}${i})">${fadeOnFront(wall, way, [x - rx, x + rx], share * strength)}</g>`;
+  return `<g clip-path="url(#${uid}front)">${faded("violet", violet, 1)}${warm.map((oval, i) => faded("spill", oval, 0.72, i)).join("")}</g>`;
 }
 
 interface Bow {
