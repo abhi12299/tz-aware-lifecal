@@ -73,13 +73,15 @@ If the forecast cannot be had within 2.5 seconds, the sky is drawn without weath
 
 ## Landscapes
 
-The land under Live sky follows the place: coast, plains, hills, mountains or desert, with a skyline in and around big cities, palms where it is warm all year, snow on high peaks and white ground where there is ice all year. Every place on Earth gets one of them, because the choice comes from measurements:
+The land under Live sky follows the place: coast, plains, hills, mountains or desert, with a town in and around big cities, palms where it is warm all year, snow on high peaks and white ground where there is ice all year. It is drawn dot by dot and lit by the Sun or Moon where they really stand, and haze and fog thicken the air in front of it. Every place on Earth gets one of them, because the choice comes from measurements:
 
 - Heights at 49 points up to 28 km around, from Open-Meteo (Copernicus DEM). Sea or a big lake nearby means coast; how much the land rises and falls tells plains, hills and mountains apart.
 - Rain and temperature over the last two full years, which set deserts apart.
 - A list of 289 big cities in `lib/terrain/cities.ts`, from GeoNames (CC BY 4.0).
 
-Each place is looked up once and kept for 90 days. If that fails, the land is the range of hills it always was. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose one yourself.
+Towns look different by part of the world: flats, offices or old houses. Delhi has its raised Metro.
+
+Each place is looked up once and kept for 90 days. If that fails, the land is ordinary hills in the same style. Add `land=coast`, `plains`, `hills`, `mountains` or `desert` to the link to choose one yourself.
 
 ## Where the Sun, Moon and planets come from
 

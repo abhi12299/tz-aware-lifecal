@@ -17,7 +17,7 @@ Use a 1000-unit width and H = 1000 × pixel height / pixel width. Positions belo
 | .86–.96 | Keep clear for iOS buttons. Only the single calendar caption may sit here, centred in x = 285–715, baseline .922. |
 | .96–1 | Leave clear for the home indicator. |
 
-Keep the complete Sun and Moon at least 24 from the sides except where land covers them. Ease the projected centre and its trail together. Keep planet rings and comet heads 24 inside. Halos, stars and weather can bleed. Keep sky label ink within x = 45–955 and 12 from a ridge, disc or another label. Test the entire glyph box and ring, including its tilt. If pushing one body clear of another puts it outside, try the nearest free inward angle. Reserve the bodies before placing names. Try right, left, below, above and further up, and take the nearest place, letting one faint star weigh as much as one step further away. Keep most of a line between two names, or they read as one. Drop a name if no place is free.
+Keep the complete Sun and Moon at least 24 from the sides except where land covers them. Ease the projected centre and its trail together. Keep planet rings and comet heads 24 inside. Halos, stars and weather can bleed. Keep sky label ink within x = 45–955 and 12 from a ridge, disc or another label. Test the entire glyph box and ring, including its tilt. If pushing one body clear of another puts it outside, try the nearest free inward angle. Reserve the bodies before placing names. Try right, left, below, above and further up, and take the nearest place, letting one faint star weigh as much as one step further away. Keep most of a line between two names, or they read as one. Low sky near sunset can be too bright for white letters, so count a place as taken where the sky, its glow and its haze leave less than 4:1. Drop a name if no place is free.
 
 ## Live sky type and reading order
 
@@ -66,8 +66,58 @@ Retain the altitude-based morning and evening interpolation. Use these anchors i
 - Keep enlarged planets at radii 8–17 plus Saturn’s rings. Make the brightest planet’s halo weaker than the Moon’s. Keep the real coloured stars at radii 1.1–5.4. Use just 2 or 3 named figures. Prefer planets over figure names. Use a 1.5–1.8 stroke at .22–.30 alpha for links. Protect text with 8 units of extra space from nearby links, dots, streaks and rain. Preserve the star field by choosing clear label positions first.
 - In clear skies keep the trail at width 3, pitch 15. Use the land’s dark colour when the sky at the top of the trail is a pale blue, and white in warm light and at night. Break the path whenever it dips out of view. Limit meteors to 3 strong streaks per shower, 80–170 long and 4.4 wide at the head, with a shared radiant and fading tails. Keep them off figure lines, names and the clock.
 - Put clouds behind the bodies. Keep their perspective and the warm edge facing the light. Desaturate toward grey by up to 58% at full cover, then mix toward #1C2433 by up to 20% in rain and 34% in storms. Cap the combined foreground weather wash over celestial bodies at .25. Let the cloud background carry the stronger effect. Avoid bright white behind a daylight crescent.
-- Use 18–48 unit rain strokes that fade in from their upper end, with one wind direction. Rain and snow go round names, the Sun, the Moon and planets. Reduce their alpha by 75% behind the clock. Keep quiet soft snow at radii 2.6–6.8, no more than 220 flakes before clipping. Finish both above .70. Use one bolt starting below .34, with 1–3 thinner branches and one diffuse flash. Put fog in the valleys between layers, strongest near .66, gone at .72.
-- Keep the mountains as cut silhouettes. Use the 12 month shapes in Long day. Only filled ridges break the skyline. Live sky is not about the year, so it always has all twelve. Never draw future ridges as outlines.
+- Use 18–48 unit rain strokes that fade in from their upper end, with one wind direction. Rain and snow go round names, the Sun, the Moon and planets. Reduce their alpha by 75% behind the clock. Keep quiet soft snow at radii 2.6–6.8, no more than 220 flakes before clipping. Finish both above .70. Use one bolt starting below .34, with 1–3 thinner branches and one diffuse flash. Fog lies low over the land.
+- In Long day keep the mountains as cut silhouettes, with the 12 month shapes. Only filled ridges break the skyline. Never draw future ridges as outlines. Live sky is about the place, so its land follows the rules below.
+
+## Landscapes in Live sky
+
+The place decides the land: coast, plains, hills, mountains or desert, with a town near a big city, palms or broad trees where it is warm all year, snow on high peaks, and ice where it never thaws. Every place on Earth gets one of them. If the lookup fails, the land is the ordinary hills in this same style, so a failure never looks like one.
+
+### One picture, one light
+
+The Moon, the Sun and the clouds are worked out dot by dot from where the light really is. So is the land. This is the rule that everything else here follows from.
+
+- Every slope, wall and crown takes its light from the real height and side of the Sun, and at night from the Moon at its real phase. East sides light up in the morning and west sides in the evening. A new Moon leaves only shapes and lamps.
+- Shade takes its colour from the light table above, a sixth of the way from “far” to “near”, and turns nearly grey under a high Sun. Never shade with black or brown.
+- Distance is air. Everything fades toward the colour of the sky just above the horizon, more the farther it is, and warmer near a low Sun. A thing at our feet keeps about 95% of its own colour, a thing in the far distance about 25%.
+- Haze pales the lower sky and takes the far row away. Fog is thickest low down, so roofs and peaks float clear of it. Both lie behind the Sun, Moon and planets.
+- Do not draw land as flat shapes. Beside a mapped Moon they look like another picture.
+
+### The view from the roof
+
+Compose every scene as seen from just above the trees near us: one dark, broken edge close by, a middle distance where something catches the light, and a long pale distance. One line leads across it and goes out of sight behind something.
+
+- The strip runs from .59 to .724 of the height. The flat horizon is at .665. Heights below are units above it on a tall screen, and shrink with the height of a short one.
+- Keep the sky low at x 85–185 and 830–935 on level land. The Sun and Moon come up and go down there.
+- Shade the land smoothly to the “near” colour between .668 and .722, before the shade for the words goes over it. Nothing important belongs below .69.
+- Never let the top of the strip cut a peak. Draw the whole view lower instead, all in one measure, with 24 units free above the highest point.
+- Half of the places are mirrored, everything in them together, and the small folds, trees and roofs follow the place. A whole city, or one degree of latitude and longitude, shares one look, so that a trip across town changes nothing.
+
+| Land | Shapes | What catches the light |
+| --- | --- | --- |
+| Delhi | Two blocks of flats 128 and 112 high at x 244–420, a lower group at 688–828, a low town seen between the piers of the Metro, the far city gathering near 550 | End walls, and the glass of a few rooms at sunset |
+| Other flat cities | The same view without the Metro: flats, offices, or old houses with a spire and a dome, by part of the world | End walls |
+| Plains | A level horizon, strips of crops that open like a fan, one spreading tree 65 high at x 305, a dark hedge coming in from the other side | A band of pale stubble |
+| Hills | A wooded shoulder 102 high at x 235, a nearer spur falling the other way, a pale hill in the gap | A meadow on the shoulder |
+| Mountains | One uneven massif, a low pass, a farther range through it, firs close to us | Snow, and the edges of the ridges |
+| Desert | One dune 92 high at x 345 whose edge winds down toward us, a low swell far off | The edge of the dune |
+| Coast | A ruler-level sea, a headland 49 high on one side, a beach that hooks in from the other with rocks or two palms | A broken path below the Sun or Moon, which stops at land |
+| Ice | Long low drifts and a few far peaks, no trees | The tops of the drifts |
+
+### People
+
+- A town in hills, mountains, desert or by the sea is a small ribbon, lower than the land around it. Towers never stand above peaks. In the desert it lies in the gap beside the dune. By the sea a wall along the water carries every house.
+- Lit windows follow the hour: about 4 in 10 at half past seven in the evening, 1 in 20 at three in the morning. A dark wet or foggy day has a few.
+- The train belongs to Delhi. It has four cars, stands clear of the flats, is not there every hour, and stops for the night. It is a drawing, not a timetable.
+- No famous buildings. They compete with the Sun, promise a view that may be wrong, and make ordinary places second best.
+
+- A single tree needs a dark footprint and roots, or it floats. Its shadow fades with the air, as the tree does.
+
+### Speed
+
+One dot for each pixel of the phone, and only from the top of the land down. The server packs the pictures inside the drawing with zlib. Keep loops over dots free of new arrays, take noise from the table, look at waves every third dot, and give no colour to slopes that others hide.
+
+The land costs time and bytes. On the same 11 scenes and machine, Live sky with cut silhouettes took 144 ms and 712 KB for each picture, and with this land it takes 185 ms and 869 KB. Do not let it grow from there. Measure the two versions in turns, because runs at different times on a busy machine differ by more than the change.
 
 ## Four calendars
 
