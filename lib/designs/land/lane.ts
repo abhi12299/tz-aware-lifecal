@@ -1,3 +1,4 @@
+import { clamp } from "../svg";
 import type { Rgb, Veil } from "./canvas";
 import { blend, under } from "./light";
 import {
@@ -6,6 +7,7 @@ import {
   NEAR_AIR,
   type Near,
   type NearPlace,
+  type Outline,
   type Words,
 } from "./near";
 import type { Part } from "./porch";
@@ -24,272 +26,281 @@ export interface Pier extends Part {
  * pale front of one, and close to us on the right the side of the other. Both
  * have a wall around the roof with a pier at the corner, so that a rope can go
  * from house to house. It is in the lower right of the picture, or as in a
- * mirror in the lower left.
+ * mirror in the lower left, where no planet and no name is. If both sides have
+ * one, the houses are a little lower.
  */
 export interface Lane extends Near {
   /** The piers on both sides of the lane. */
   piers: [left: Pier, right: Pier];
+  /** Where a thing hangs over the lane, before the plain part of the front. */
+  hook: { x: number; y: number; metre: number };
   /** The front across the lane, from its top down, with the units of a metre. */
-  front: { from: number; to: number; top: number; metre: number };
-  /** The side of the house close to us, and the way of its upper edge. */
+  front: Part & { metre: number };
+  /** The side of the house close to us, from the far end of its upper edge on. */
   side: Corner[];
   /** The glass of the windows across the lane. */
   panes: Part[];
-  /** From which row on all of it is in the shade below. */
-  end: number;
 }
 
-/** Distances in metres: the front across the lane, and the corner close to us. */
-const ACROSS = 7.5;
-const CLOSE = 5.5;
-/** Heights in metres next to our eyes. */
+/** How far off things are in metres: the front, the pier close to us, a hook. */
+const AWAY = { front: 5.8, close: 4, hook: 4.68 };
+/** How much lower the houses can be in metres, the best one first. */
+const DROPS = [0, 0.15, 0.3, 0.44];
+/** Heights in metres above our eyes. */
 const HIGH = {
-  front: 0.47,
-  frontPier: 0.75,
-  side: 0.33,
-  sidePier: 0.56,
-  /** Slabs over the windows keep the rain off. */
-  slab: -0.52,
-  window: -0.64,
-  sill: -1.7,
+  front: 0.37,
+  frontPier: 0.59,
+  side: 0.25,
+  sidePier: 0.42,
+  hook: 0.335,
+  /** The slab over a window that keeps the rain off, and the window below. */
+  slab: -0.55,
+  window: -0.66,
 };
-const PIER = 0.2;
-const COPING = 0.065;
+/** A window, in metres. Everybody knows how large one is. */
+const WINDOW = { wide: 0.68, tall: 1.2, gap: 0.62 };
+const PIER = { front: 0.2, side: 0.16 };
+const COPING = 0.055;
+/** How far to our right the side of the close house is, and where a hook is. */
+const SIDE = 2.03;
+const HOOK = 856;
+/** How far back the house across the lane goes. */
+const DEEP = 2.2;
 
 const SNOW: Rgb = [238, 243, 250];
 const CREAM: Rgb = [250, 233, 200];
-const TEAL: Rgb = [70, 164, 168];
+const TEAL: Rgb = [62, 160, 166];
 const TRIM: Rgb = [214, 120, 84];
-const SHUTTER: Rgb = [62, 128, 168];
+const FRAME: Rgb = [62, 128, 168];
 const GLASS: Rgb = [70, 78, 88];
 
-export const lane: NearPlace<Lane> = { busy: [650, 1000], draw: drawLane };
+/** Where the front begins, which is after the words below. */
+const startAt = (words: Words | null) =>
+  clamp((words?.right ?? 0) + 34, 702, 716);
+
+/** A place on the screen: metres to our right, above our eyes, and away. */
+const placesOf =
+  ({ horizon, k }: Pick<View, "horizon" | "k">, drop: number) =>
+  (across: number, up: number, away: number): Corner => [
+    500 + (across * LENS) / away,
+    horizon - (((up - drop) * LENS) / away) * k,
+  ];
+
+export const lane: NearPlace<Lane> = {
+  busy: [648, 1000],
+  draw: (view, words) => drawLane(view, words, DROPS[0]),
+  heights: DROPS.map((drop) => ({
+    outline(view, words): Outline {
+      const at = placesOf(view, drop);
+      const start = startAt(words);
+      const across = ((start - 500) * AWAY.front) / LENS;
+      const pier = at(0, HIGH.frontPier, AWAY.front)[1];
+      const [end, close] = at(SIDE, HIGH.sidePier, AWAY.close - PIER.side);
+      return [
+        at(across, HIGH.front, AWAY.front + DEEP),
+        [start - 8, at(0, HIGH.front, AWAY.front)[1]],
+        [start - 7, pier],
+        [start + 36, pier],
+        // Flowers on the rope, which sinks toward its middle.
+        [start + 37, pier + 8 * view.k],
+        [HOOK, at(0, HIGH.hook, AWAY.hook)[1] - 9 * view.k],
+        [end - 30, close + 12 * view.k],
+        [end - 29, close],
+        [1000, close],
+      ];
+    },
+    draw: (view, words) => drawLane(view, words, drop),
+  })),
+};
 
 /** Draws it on the right side. */
-function drawLane(view: View, words: Words | null): Lane {
-  const { canvas, lamp, look, horizon, k } = view;
+function drawLane(view: View, words: Words | null, drop: number): Lane {
+  const { horizon, k } = view;
   const veil = veilFor(view, NEAR_AIR, 170);
-  /** A place on the screen: metres to the right of us, up, and away. */
-  const at = (across: number, up: number, away: number): Corner => [
-    500 + (across * LENS) / away,
-    horizon - ((up * LENS) / away) * k,
-  ];
+  const at = placesOf(view, drop);
+  const { front, pier, panes } = drawFront(view, veil, at, startAt(words));
+  const { side, pier: close } = drawSide(view, veil, at);
+  return {
+    from: front.from,
+    to: front.to,
+    foot: horizon + 60 * k,
+    metre: front.metre,
+    down: 0.5,
+    high: { from: front.from - 54, to: front.to, top: pier.top },
+    words,
+    piers: [pier, close],
+    hook: {
+      x: HOOK,
+      y: at(0, HIGH.hook, AWAY.hook)[1],
+      metre: (LENS / AWAY.hook) * k,
+    },
+    front,
+    side,
+    panes,
+  };
+}
+
+type At = ReturnType<typeof placesOf>;
+
+/** The house across the lane: its front, its left side, and its roof wall. */
+function drawFront(view: View, veil: Veil, at: At, start: number) {
+  const { canvas, lamp, look, horizon, k } = view;
+  const wide = LENS / AWAY.front;
+  const metre = wide * k;
   const left = Math.max(0, -lamp.right);
   const toUs = 0.3 + 0.3 * lamp.up;
-  const snowy = (color: Rgb) => blend(color, SNOW, 0.92 * look.white);
-  const end = horizon + 200 * k;
-  const low = -4;
+  const trim = blend(TRIM, SNOW, 0.92 * look.white);
+  const box = (
+    from: number,
+    top: number,
+    to: number,
+    foot: number,
+    color: Rgb,
+    [lit, open]: [number, number],
+  ) => canvas.box(from, top, to, foot, under(color, lamp, lit, open), veil);
 
-  // The house across the lane begins where the words below end.
-  const start = Math.min(716, Math.max(702, (words?.right ?? 0) + 34));
-  const corner = ((start - 500) * ACROSS) / LENS;
-  const far = 3;
+  const across = (start - 500) / wide;
+  const top = at(0, HIGH.front, AWAY.front)[1];
+  const end = horizon + 200 * k;
+  const [back, backTop] = at(across, HIGH.front, AWAY.front + DEEP);
   fill(
     canvas,
     [
-      at(corner, HIGH.front, ACROSS + far),
-      at(corner, HIGH.front, ACROSS),
-      at(corner, low, ACROSS),
-      at(corner, low, ACROSS + far),
+      [back, backTop],
+      [start, top],
+      [start, end],
+      [back, end],
     ],
     under(CREAM, lamp, 0.06 + 0.7 * left, 0.6),
     veil,
   );
-  const wide = LENS / ACROSS;
-  const front = {
-    from: start,
-    to: 1010,
-    top: at(0, HIGH.front, ACROSS)[1],
-    metre: wide * k,
-  };
-  canvas.box(
-    front.from,
-    front.top,
-    front.to,
-    end,
-    under(CREAM, lamp, toUs, 0.98),
-    veil,
-  );
-  const panes = drawWindows(view, veil, front);
+  const front = { from: start, to: 1010, top, foot: end, metre };
+  box(start, top, front.to, end, CREAM, [toUs, 1]);
+  const panes = drawWindows(view, veil, at, front);
 
-  // The wall around its roof has a slab on top, which throws a thin shadow.
-  const thick = COPING * front.metre;
-  canvas.box(
-    front.from,
-    front.top + thick,
-    front.to,
-    front.top + 1.7 * thick,
-    under(CREAM, lamp, 0.02, 0.6),
-    veil,
-    0.8,
-  );
-  canvas.box(
-    front.from - 0.04 * wide,
-    front.top,
-    front.to,
-    front.top + thick,
-    under(snowy(TRIM), lamp, toUs + 0.1, 0.95),
-    veil,
-  );
-  const first: Pier = {
+  // The slab on the wall around its roof throws a thin shadow.
+  const thick = COPING * metre;
+  box(start, top + thick, front.to, top + 1.8 * thick, CREAM, [0.02, 0.68]);
+  box(start - 5, top, front.to, top + thick, trim, [toUs + 0.1, 0.95]);
+  const pier: Pier = {
     from: start,
-    to: start + PIER * wide,
-    top: at(0, HIGH.frontPier, ACROSS)[1],
-    foot: front.top,
-    metre: wide * k,
+    to: start + PIER.front * wide,
+    top: at(0, HIGH.frontPier, AWAY.front)[1],
+    foot: top,
+    metre,
   };
-  canvas.box(
-    first.from,
-    first.top,
-    first.to,
-    first.foot,
-    under(CREAM, lamp, toUs, 0.98),
-    veil,
-  );
-  const isLeft = lamp.right < 0;
-  canvas.box(
-    isLeft ? first.to - 0.05 * wide : first.from,
-    first.top,
-    isLeft ? first.to : first.from + 0.05 * wide,
-    first.foot,
-    under(CREAM, lamp, 0.05, 0.7),
-    veil,
-    0.6,
-  );
-  canvas.box(
-    first.from - 0.035 * wide,
-    first.top,
-    first.to + 0.035 * wide,
-    first.top + 0.06 * front.metre,
-    under(snowy(TRIM), lamp, toUs + 0.1, 0.95),
-    veil,
-  );
-
-  // Of the house close to us we see the side, which comes toward us.
-  const reach = 2.8;
-  const near = CLOSE - 0.95;
-  const teal = under(TEAL, lamp, 0.1 + 0.7 * left, 0.86);
-  const side = [
-    at(reach, HIGH.side, CLOSE),
-    at(reach, HIGH.side, near),
-    at(reach, low, near),
-    at(reach, low, CLOSE),
-  ];
-  fill(canvas, side, teal, veil);
-  // Its slab reaches out a little over the lane.
-  const slab = (out: number, up: number, down: number, color: Rgb) =>
-    fill(
-      canvas,
-      [
-        at(reach - out, up, CLOSE + out),
-        at(reach - out, up, near),
-        at(reach - out, down, near),
-        at(reach - out, down, CLOSE + out),
-      ],
-      color,
-      veil,
-    );
-  slab(
-    0,
-    HIGH.side - COPING,
-    HIGH.side - 2.1 * COPING,
-    under(TEAL, lamp, 0, 0.5),
-  );
-  slab(
-    0.03,
-    HIGH.side,
-    HIGH.side - COPING,
-    under(snowy(CREAM), lamp, 0.2 + 0.6 * left, 0.95),
-  );
-  const close = LENS / CLOSE;
-  const nearer = CLOSE - PIER;
-  // The pier on its corner: the side toward the lane, and the one toward us.
-  const box = (out: number, up: number, down: number, a: Rgb, b: Rgb) => {
-    fill(
-      canvas,
-      [
-        at(reach - out, up, CLOSE + out),
-        at(reach - out, up, nearer - out),
-        at(reach - out, down, nearer - out),
-        at(reach - out, down, CLOSE + out),
-      ],
-      a,
-      veil,
-    );
-    const [x, y] = at(reach - out, up, nearer - out);
-    const [to, foot] = at(reach + PIER + out, down, nearer - out);
-    canvas.box(x, y, to, foot, b, veil);
-  };
-  box(0, HIGH.sidePier, HIGH.side, teal, under(TEAL, lamp, toUs, 0.98));
-  box(
-    0.03,
-    HIGH.sidePier,
-    HIGH.sidePier - 0.05,
-    under(snowy(CREAM), lamp, 0.2 + 0.6 * left, 0.84),
-    under(snowy(CREAM), lamp, toUs, 0.98),
-  );
-  const second: Pier = {
-    from: at(reach, 0, CLOSE)[0],
-    to: at(reach + PIER, 0, nearer)[0],
-    top: at(0, HIGH.sidePier, CLOSE)[1],
-    foot: at(0, HIGH.side, CLOSE)[1],
-    metre: close * k,
-  };
-
-  return {
-    from: start,
-    to: 1010,
-    foot: horizon + 60 * k,
-    metre: front.metre,
-    down: 0.5,
-    high: { from: start - 40, to: 1010, top: first.top },
-    words,
-    piers: [first, second],
-    front,
-    side,
-    panes,
-    end,
-  };
+  box(pier.from, pier.top, pier.to, top, CREAM, [toUs, 0.98]);
+  // The side of the pier that is away from the Sun.
+  const dark = lamp.right < 0 ? pier.to - 6 : pier.from;
+  box(dark, pier.top, dark + 6, top, CREAM, [0.05, 0.74]);
+  box(pier.from - 5, pier.top, pier.to + 5, pier.top + 0.9 * thick, trim, [
+    toUs + 0.1,
+    0.95,
+  ]);
+  return { front, pier, panes };
 }
 
-/** Two windows with a slab over each and blue shutters. Returns their glass. */
-function drawWindows(
-  { canvas, lamp, horizon }: View,
-  veil: Veil,
-  { metre }: Lane["front"],
-): Part[] {
-  const y = (up: number) => horizon - up * metre;
+/** The house close to us. Its side comes toward us, up to the picture's edge. */
+function drawSide({ canvas, lamp, look, k }: View, veil: Veil, at: At) {
+  const left = Math.max(0, -lamp.right);
   const toUs = 0.3 + 0.3 * lamp.up;
-  return [752, 884].flatMap((from) => {
-    const to = from + 44;
-    const [top, foot] = [y(HIGH.window), y(HIGH.sill)];
+  const cream = blend(CREAM, SNOW, 0.92 * look.white);
+  const { close } = AWAY;
+  const near = close - 0.6;
+  const low = -2;
+  const teal = under(TEAL, lamp, 0.12 + 0.7 * left, 0.9);
+  /** A part of its side, from one height to another. */
+  const strip = (
+    out: number,
+    [up, down]: [number, number],
+    [from, to]: [number, number],
+    color: Rgb,
+  ): Corner[] => {
+    const corners = [
+      at(SIDE - out, up, from),
+      at(SIDE - out, up, to),
+      at(SIDE - out, down, to),
+      at(SIDE - out, down, from),
+    ];
+    fill(canvas, corners, color, veil);
+    return corners;
+  };
+  const side = strip(0, [HIGH.side, low], [close, near], teal);
+  const slab = HIGH.side - COPING;
+  strip(0, [slab, slab - 0.05], [close, near], under(TEAL, lamp, 0.02, 0.56));
+  strip(
+    0.02,
+    [HIGH.side, slab],
+    [close + 0.02, near],
+    under(cream, lamp, 0.2 + 0.6 * left, 0.95),
+  );
+  // The pier on its corner: the side toward the lane, and the one toward us.
+  const nearer = close - PIER.side;
+  const block = (out: number, [up, down]: [number, number], colors: Rgb[]) => {
+    strip(out, [up, down], [close + out, nearer - out], colors[0]);
+    const [x, top] = at(SIDE - out, up, nearer - out);
+    const [to, foot] = at(SIDE + PIER.side + out, down, nearer - out);
+    canvas.box(x, top, to, foot, colors[1], veil);
+  };
+  block(0, [HIGH.sidePier, HIGH.side], [teal, under(TEAL, lamp, toUs, 1)]);
+  block(
+    0.02,
+    [HIGH.sidePier, HIGH.sidePier - 0.04],
+    [
+      under(cream, lamp, 0.2 + 0.6 * left, 0.84),
+      under(cream, lamp, toUs, 0.98),
+    ],
+  );
+  const [from, top] = at(SIDE, HIGH.sidePier, close);
+  const pier: Pier = {
+    from,
+    to: at(SIDE + PIER.side, 0, nearer)[0],
+    top,
+    foot: side[0][1],
+    metre: (LENS / close) * k,
+  };
+  return { side, pier };
+}
+
+/** Windows with a slab over each, and plain wall between. Returns their glass. */
+function drawWindows(
+  { canvas, lamp }: View,
+  veil: Veil,
+  at: At,
+  { from: start, metre }: Lane["front"],
+): Part[] {
+  const wide = LENS / AWAY.front;
+  const toUs = 0.3 + 0.3 * lamp.up;
+  const [slab, top] = [HIGH.slab, HIGH.window].map(
+    (up) => at(0, up, AWAY.front)[1],
+  );
+  const foot = top + WINDOW.tall * metre;
+  const first = start + 0.09 * wide;
+  return [first, first + (WINDOW.wide + WINDOW.gap) * wide].flatMap((from) => {
+    const to = from + WINDOW.wide * wide;
     const box = (
       [x0, y0, x1, y1]: [number, number, number, number],
       color: Rgb,
       lit: number,
       open: number,
     ) => canvas.box(x0, y0, x1, y1, under(color, lamp, lit, open), veil);
-    box([from - 4, top - 3, to + 4, foot], CREAM, toUs, 1.1);
-    box([from, top, to, foot], GLASS, 0.06, 0.6);
-    for (const x of [from - 17, to + 4]) {
-      box([x, top - 2, x + 13, foot], SHUTTER, toUs, 0.9);
-      for (let i = 0; i < 9; i++)
-        box(
-          [x + 2, top + 3 + i * 7, x + 11, top + 5 + i * 7],
-          SHUTTER,
-          0.04,
-          0.6,
-        );
-    }
-    const middle = (from + to) / 2;
-    box([middle - 1.5, top, middle + 1.5, foot], SHUTTER, toUs, 0.9);
+    const frame = 0.05 * wide;
     // Under the slab the wall is in the shade.
-    const slab = y(HIGH.slab);
-    box([from - 20, slab + 6, to + 20, slab + 11], CREAM, 0.02, 0.62);
-    box([from - 23, slab, to + 23, slab + 6], CREAM, toUs + 0.2, 1.08);
-    return [
-      [from, middle - 1.5],
-      [middle + 1.5, to],
-    ].map(([a, b]) => ({ from: a, to: b, top, foot }));
+    const thick = 0.055 * metre;
+    box([from - 6, slab, to + 6, slab + 2.1 * thick], CREAM, 0.02, 0.66);
+    box([from - 9, slab, to + 9, slab + thick], CREAM, toUs + 0.2, 1.1);
+    box([from, top, to, foot], FRAME, toUs, 0.95);
+    // Two leaves, each with a bar across below the upper pane.
+    const half = (to - from - 3 * frame) / 2;
+    const bar = top + 0.36 * metre;
+    return [from + frame, from + 2 * frame + half].flatMap((x) =>
+      [
+        { from: x, to: x + half, top: top + 0.05 * metre, foot: bar },
+        { from: x, to: x + half, top: bar + 0.035 * metre, foot },
+      ].map((pane) => {
+        box([pane.from, pane.top, pane.to, pane.foot], GLASS, 0.06, 0.62);
+        return pane;
+      }),
+    );
   });
 }
