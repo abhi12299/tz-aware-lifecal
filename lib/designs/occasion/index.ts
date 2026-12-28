@@ -5,8 +5,9 @@ import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
+import { diwali } from "./diwali";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
-import { drawLamps } from "./lamps";
+import type { Lantern } from "./lanterns";
 import { type Evening, glowOf, mirrored } from "./lights";
 import { party } from "./party";
 import { drawPowder } from "./powder";
@@ -37,17 +38,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   kites: {
     draw: ({ isFlying, fly, sky }) => (isFlying ? [fly(drawKites(sky))] : []),
   },
-  lamps: {
-    draw: ({ evening, isDark, isEve, minute, fireworks }) =>
-      isDark
-        ? [
-            { defs: glowOf(evening), land: drawLamps(evening) },
-            fireworks(
-              minute >= 720 ? (isEve ? 1 : 5) : minute < 60 && !isEve ? 2 : 0,
-            ),
-          ]
-        : [],
-  },
+  lamps: diwali,
   lanterns: {
     draw: ({ evening, isDark }) =>
       isDark
@@ -91,6 +82,8 @@ interface Drawn {
   land: string;
   /** The fireworks there are at this moment. */
   fireworks: Firework[];
+  /** The paper lanterns that fly. */
+  lanterns: Lantern[];
 }
 
 /**
@@ -200,5 +193,6 @@ export function drawOccasion({
     sky: all("sky"),
     land: all("land"),
     fireworks: layers.flatMap((layer) => layer.fireworks ?? []),
+    lanterns: layers.flatMap((layer) => layer.lanterns ?? []),
   };
 }
