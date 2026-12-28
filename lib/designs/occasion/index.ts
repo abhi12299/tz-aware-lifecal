@@ -4,6 +4,7 @@ import type { Near, NearPlace } from "../land/near";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
+import { barbecue } from "./barbecue";
 import { christmas } from "./christmas";
 import { chuseok } from "./chuseok";
 import { diwali } from "./diwali";
@@ -16,6 +17,7 @@ import { kitefest, kites } from "./kites";
 import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
 import { lunar } from "./lunar";
+import { midautumn } from "./midautumn";
 import { party } from "./party";
 import { rakhi } from "./rakhi";
 import type { Taken } from "./room";
@@ -39,6 +41,8 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   pot: handi,
   boat: dragonboat,
   harvest: chuseok,
+  moon: midautumn,
+  grill: barbecue,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
