@@ -1,4 +1,5 @@
 import { hash } from "../land/canvas";
+import type { Words } from "../land/near";
 import { type Roof, roof } from "../land/roof";
 import { clamp, mix, n } from "../svg";
 import { type Evening, glowOf, light } from "./lights";
@@ -32,12 +33,14 @@ interface Carp {
   body: string;
   scale: string;
   fin: string;
+  /** How much warmth it takes from the lamp. Black cloth gives little back. */
+  warm?: number;
 }
 
 const CARPS: Carp[] = [
   {
     ...{ long: 2.6, down: 1.4 },
-    ...{ body: "#23262e", scale: "#aeb7c4", fin: "#d9a43a" },
+    ...{ body: "#23262e", scale: "#aeb7c4", fin: "#d9a43a", warm: 0.03 },
   },
   {
     ...{ long: 2.1, down: 2.12 },
@@ -172,7 +175,9 @@ function strip(
 
 function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
   const { strength } = evening;
-  const { foot, metre } = near;
+  const { foot, metre, words } = near;
+  // Without a line of weather the columns of words begin higher up.
+  const end = evening.horizon + (words ? 172 : 142) * evening.k;
   const wind = windAt(evening);
   const { rig, isOut } = findRig(evening, near, wind);
   const { x, top, way } = rig;
@@ -190,7 +195,10 @@ function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
     isOut[0] ? drawRibbons(evening, at(RIBBONS_DOWN), blow(9)) : "",
   ];
   return (
-    (strength > 0 ? drawLight(evening, near) + doorway(evening, near) : "") +
+    (strength > 0
+      ? besideWords(evening, words, end, drawGlow(evening, near)) +
+        doorway(evening, near)
+      : "") +
     drawPole(evening, near, rig) +
     (isIn ? "" : cloths.join("")) +
     drawWheel(evening, at(0.1), metre) +
@@ -198,15 +206,17 @@ function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
   );
 }
 
-/** The light on the house, which stops short of the words beside and below it. */
-function drawLight(evening: Evening, near: Roof): string {
-  const { uid, horizon } = evening;
-  const { words } = near;
-  const glow = drawGlow(evening, near);
-  if (!words) return glow;
-  const end = n(0.748 * (horizon / 0.665));
-  const beside = `V${end}H${n(words.right + 22)}V${n(words.top - 12)}H0Z`;
-  return `<clipPath id="${uid}lit"><path d="M0 0H1090${beside}"/></clipPath><g clip-path="url(#${uid}lit)">${glow}</g>`;
+/** Light on a wall, which stops short of the words beside and below it. */
+export function besideWords(
+  { uid }: Evening,
+  words: Words | null,
+  end: number,
+  lit: string,
+): string {
+  const beside = words
+    ? `H${n(words.right + 22)}V${n(words.top - 12)}H0Z`
+    : "H0Z";
+  return `<clipPath id="${uid}lit"><path d="M0 0H1090V${n(end)}${beside}"/></clipPath><g clip-path="url(#${uid}lit)">${lit}</g>`;
 }
 
 type Reach = (Point & { half: number })[];
@@ -236,13 +246,27 @@ function clothReach(
   }));
 }
 
+/** The sky without the stars that no line goes to. Those may be hidden. */
+function figuresOf(taken: Taken): Taken {
+  const { stars, lines } = taken;
+  const isDrawn = ({ x, y }: Point) =>
+    lines.some((ends) =>
+      ends.some((end) => Math.hypot(end.x - x, end.y - y) < 1),
+    );
+  return { ...taken, stars: stars.filter(isDrawn) };
+}
+
+/** The lowest pole whose carps stay above the door. */
+const ABOVE_DOOR = 166;
+
 /**
  * The first place for the pole where nothing in the sky is behind the carps. If
- * there is none, it is the one with most of them, and the others stay in.
+ * there is none, it is the one with most of them, and the others stay in. If it
+ * can be, they do not hang before the door while there is light in it.
  */
 function findRig(evening: Evening, near: Roof, wind: number) {
-  const { taken, spots, horizon, k } = evening;
-  const { metre } = near;
+  const { taken, spots, horizon, k, strength } = evening;
+  const { metre, room } = near;
   const { landmark } = spots;
   const [from, to] = !landmark
     ? [-1, -1]
@@ -257,30 +281,45 @@ function findRig(evening: Evening, near: Roof, wind: number) {
         isFree(sky, p, p.half) &&
         (p.x + p.half < from - 6 || p.x - p.half > to + 6),
     );
+  const isBeforeDoor = (reach: Reach) =>
+    strength > 0 &&
+    reach.some(
+      (p) =>
+        p.x + p.half > room.door.from &&
+        p.x - p.half < room.door.to &&
+        p.y + 0.8 * p.half > room.door.top,
+    );
   const things = [{ long: METRES.ribbons.long, down: RIBBONS_DOWN }, ...CARPS];
-  const rigs = [196, 172, 150, 128, 106].flatMap((high) =>
+  const rigs = [196, 181, ABOVE_DOOR, 150, 128, 106].flatMap((high) =>
     ([-1, 1] as const).flatMap((way) =>
-      (way < 0 ? [892, 912, 872, 932, 852, 826] : [742, 716, 770, 796]).map(
+      (way < 0 ? [892, 912, 872, 932, 852, 832] : [742, 716, 770, 832]).map(
         (x) => {
           const rig: Rig = { x, top: horizon - high * k, way };
           const pole = poleReach(rig, metre);
           const cloths = things.map((one) => clothReach(rig, one, metre, wind));
-          return { rig, pole, cloths };
+          return { rig, high, pole, cloths };
         },
       ),
     ),
   );
-  const best = rigs.find(({ pole, cloths }) =>
-    [pole, ...cloths].every((reach) => isOpen(reach, taken)),
+  const figures = figuresOf(taken);
+  const tall = rigs.filter(({ high }) => high >= ABOVE_DOOR);
+  const best = tall.find(({ pole, cloths }) =>
+    [pole, ...cloths].every((reach) => isOpen(reach, figures)),
   );
   if (best) return { rig: best.rig, isOut: things.map(() => true) };
-  // Then they may hide a star or a line, like the house, but nothing else.
+  // By day the only lines are the dotted ways of the Sun and the Moon.
   const discs: Taken = { ...taken, stars: [], lines: [] };
+  const sky = strength > 0 ? figures : discs;
   const [first] = rigs
     .filter(({ pole }) => isOpen(pole, discs))
     .map(({ rig, cloths }) => {
-      const isOut = cloths.map((reach) => isOpen(reach, discs));
-      const worth = isOut.reduce((sum, is, i) => sum + (is ? WORTH[i] : 0), 0);
+      const isOut = cloths.map((reach) => isOpen(reach, sky));
+      const worth = cloths.reduce(
+        (sum, reach, i) =>
+          sum + (isOut[i] ? WORTH[i] - (isBeforeDoor(reach) ? 0.6 : 0) : 0),
+        0,
+      );
       return { rig, isOut, worth };
     })
     .sort((a, b) => b.worth - a.worth);
@@ -290,10 +329,10 @@ function findRig(evening: Evening, near: Roof, wind: number) {
 /** The colour of cloth in the air: by day in the Sun, after dark in the lamp. */
 function clothOf(evening: Evening, y: number) {
   const lit = 0.25 + 0.75 * lightOn(evening, 0);
-  return (color: string, glow = 0.94) =>
+  return (color: string, glow = 0.94, warm = 0.16) =>
     mix(
       paint(evening, color, y, { lit, open: 1.02 }),
-      mix(color, "#ffc27a", 0.16),
+      mix(color, "#ffc27a", warm),
       glow * evening.strength,
     );
 }
@@ -320,7 +359,7 @@ function drawCords(
 function drawCarp(
   evening: Evening,
   pole: Point,
-  { long, body, scale, fin }: Carp,
+  { long, body, scale, fin, warm }: Carp,
   { metre, way, wind, turn }: Wind,
 ): string {
   const { strength } = evening;
@@ -391,7 +430,7 @@ function drawCarp(
   return (
     drawCords(evening, pole, along, half(0)) +
     fill(dorsal, tone(fin)) +
-    fill(outline, tone(body)) +
+    fill(outline, tone(body, 0.94, warm)) +
     fill(belly, tone("#f7eedd"), 0.94) +
     line(scales, tone(scale), 0.0105) +
     shade +
