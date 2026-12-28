@@ -52,6 +52,8 @@ const FAINT = 2.1;
 export interface Show {
   minute: number;
   count: number;
+  /** Colours of trails to choose from. Without them it is all of them. */
+  colors?: string[];
 }
 
 /**
@@ -60,7 +62,10 @@ export interface Show {
  * left out.
  */
 export function placeFireworks(options: Air & Show): Firework[] {
-  const { landmark, height, k, seed, minute, count } = options;
+  const { landmark, height, k, seed, minute, count, colors } = options;
+  const sparks = colors
+    ? SPARKS.filter(([own]) => colors.includes(own))
+    : SPARKS;
   const taken = {
     ...options.taken,
     stars: options.taken.stars.filter(({ radius }) => radius > FAINT),
@@ -132,7 +137,8 @@ export function placeFireworks(options: Air & Show): Firework[] {
       const side = isMirrored ? 1 - across : across;
       const at = find(radius, side, 11 * turn + i, low);
       if (!at) continue;
-      const [color] = kind === "rain" ? GOLD : SPARKS[(i * 5 + turn) % 6];
+      const [color] =
+        kind === "rain" ? GOLD : sparks[(i * 5 + turn) % sparks.length];
       const strength = Math.max(0.72, 1 - 0.05 * i);
       placed.push({ ...at, kind, radius, color, strength });
       return;

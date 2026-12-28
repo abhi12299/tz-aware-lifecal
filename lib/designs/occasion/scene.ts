@@ -42,8 +42,11 @@ export interface Scene {
     draw: (evening: Evening, near: T) => string,
   ) => Layer;
   fly: (drawing: Drawing) => Layer;
-  /** At most so many fireworks. None by day or in bad weather. */
-  fireworks: (count: number) => Layer;
+  /**
+   * At most so many fireworks. None by day or in bad weather. They have all
+   * colours, or only those of the trails that are named.
+   */
+  fireworks: (count: number, colors?: string[]) => Layer;
 }
 
 /** How a holiday is drawn. Each one has a file of its own. */

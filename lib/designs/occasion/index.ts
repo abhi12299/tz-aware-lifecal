@@ -8,12 +8,12 @@ import { blazeOf, drawBonfire } from "./bonfire";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf, mirrored } from "./lights";
+import { lunar } from "./lunar";
 import { party } from "./party";
 import { drawPowder } from "./powder";
 import type { Taken } from "./room";
 import type { Festive, Layer, Scene } from "./scene";
 import { drawKites } from "./sky";
-import { drawStrands, paperOf } from "./strand";
 import { drawTree, shadowOf } from "./tree";
 
 const tree: Festive = {
@@ -48,17 +48,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
           ]
         : [],
   },
-  lanterns: {
-    draw: ({ evening, isDark }) =>
-      isDark
-        ? [
-            {
-              defs: glowOf(evening, "#ff7a4a") + paperOf(evening),
-              land: drawStrands(evening, "lanterns", { most: 1 }),
-            },
-          ]
-        : [],
-  },
+  lanterns: lunar,
   colors: {
     draw({ evening, taken, altitude, isDark, isDay, isEve, isFalling }) {
       const layers: Layer[] = [];
@@ -182,11 +172,11 @@ export function drawOccasion({
     },
     fly: (drawing) =>
       drawing ? { defs: drawing.defs, sky: drawing.body } : {},
-    fireworks(count) {
+    fireworks(count, colors) {
       // A village beyond the fields has a few as well.
       const most = spots.houses.length > 0 ? count : Math.min(4, count);
       if (sun.altitude > -6 || !isDry || most === 0 || !spots.isHome) return {};
-      const show = { ...sky, minute, count: most };
+      const show = { ...sky, minute, count: most, colors };
       const fireworks = placeFireworks(show);
       return { ...scene.fly(drawFireworks(show, fireworks)), fireworks };
     },
