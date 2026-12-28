@@ -1,9 +1,11 @@
 import { hash, noise2 } from "../land/canvas";
+import { LENS } from "../land/near";
 import { ease } from "../noise";
 import { pngLink } from "../png";
 import { channels, clamp, mix, n } from "../svg";
 import type { Evening } from "./lights";
-import { isFree } from "./room";
+import { paint } from "./paint";
+import type { Point } from "./room";
 
 /** The colours that are thrown and heaped up at Holi. */
 export const POWDERS = {
@@ -14,168 +16,367 @@ export const POWDERS = {
   orange: "#f2641c",
   violet: "#8a45c4",
 };
+const { pink, yellow, green, blue, orange, violet } = POWDERS;
+/** Neighbours in this order give a clean colour where they meet. */
+const ROW = [yellow, orange, pink, violet, blue, green];
 
-interface Cloud {
-  /** The spot that it was thrown up from. */
-  x: number;
-  foot: number;
-  /** In units. */
+/** Some handfuls that went up together. */
+interface Burst extends Point {
+  /** Units of a metre there. */
+  metre: number;
+  /** In metres: how high it goes, how wide it opens, and how far it drifts. */
+  high: number;
   wide: number;
-  tall: number;
+  drift: number;
   color: string;
+  /** How thick it is, about 1. */
+  thick: number;
   salt: number;
 }
 
-/** Metres across and up of a big one, thrown up by many people at once. */
-const BIG = { wide: 21, tall: 23 };
-const SMALL = { wide: 11, tall: 11 };
+/** A soft lump of powder on the way of a burst. */
+interface Puff extends Point {
+  rx: number;
+  ry: number;
+  thick: number;
+}
+
+/** We stand so many metres above the ground. */
+const HIGH = 17;
+/** One dot of the powder is so many units wide, for it has no hard edges. */
+const DOT = 2.5;
 
 /**
- * Clouds of coloured powder over the town. Two big ones go up from the lanes
- * just below us, and smaller ones from flat roofs farther off.
+ * Powder in the air on the day of Holi. It is thrown up from lanes, fields,
+ * sand and roofs, and from the terrace right behind our wall. It opens as it
+ * rises, the wind takes it to one side, and one sees through it.
  */
 export function drawPowder(evening: Evening): string {
-  const { spots, horizon, k, hour, seed, taken } = evening;
-  if (!spots.square) return "";
-  const turn = Math.floor(hour);
-  const { near, landmark, houses } = spots;
-  const isLeft = near?.isFlipped ?? false;
-  const side = (x: number) => (isLeft ? 1000 - x : x);
-  const down = 64;
-  const lane = (x: number, color: string, share: number, salt: number) => ({
-    x: side(x + 14 * (hash(salt, turn, seed + 860) - 0.5)),
-    foot: horizon + down * k,
-    wide: ((BIG.wide * down) / 17) * k * share,
-    tall: ((BIG.tall * down) / 17) * k * share,
-    color,
-    salt,
-  });
-  // Elsewhere there is water or a field at that spot, and no lane.
-  const clouds: Cloud[] = spots.square.isStreet
-    ? [lane(240, POWDERS.yellow, 0.9, 2), lane(306, POWDERS.pink, 1.1, 1)]
-    : [];
-  const lanes = clouds.length;
-  const colors = [POWDERS.blue, POWDERS.orange, POWDERS.green];
+  const { spots } = evening;
+  if (!spots.isHome) return "";
+  const wind = windOf(evening);
+  const bursts = [
+    ...onRoofs(evening),
+    ...onGround(evening),
+    ...behindWall(evening),
+  ];
+  const puffs = bursts.map((burst) => puffsOf(burst, wind));
+  return (
+    clipOf(evening) +
+    `<g clip-path="url(#${evening.uid}air)">${field(evening, bursts, puffs, wind)}${grains(evening, bursts, puffs)}</g>`
+  );
+}
+
+/** It blows away from the wall next to us, into the picture. */
+const windOf = ({ spots: { near } }: Evening) => (near?.isFlipped ? 1 : -1);
+
+/** Other handfuls go up each hour. */
+const turnOf = ({ hour, seed }: Evening) => seed + 31 * Math.floor(hour);
+
+/** From the ground, the nearest last. None behind our wall. */
+function onGround(evening: Evening): Burst[] {
+  const { spots, horizon, k } = evening;
+  const { near, landmark, sites } = spots;
+  const turn = turnOf(evening);
+  const first = Math.floor(6 * hash(turn, 1, 861));
+  return sites
+    .flatMap(([x, down], i): Burst[] => {
+      const [a, b, c, d] = [2, 3, 4, 5].map((j) => hash(i, j, turn + 862));
+      const y = horizon + down * k;
+      const metre = (down / HIGH) * k;
+      // A few are large and the others small, or they would stand like a fence.
+      const big = 0.5 + 0.85 * c ** 1.6;
+      let high = 20 * big;
+      const at = x + 60 * (b - 0.5);
+      // Before a landmark it stays below its foot.
+      if (landmark && at > landmark.from - 50 && at < landmark.to + 50)
+        high = Math.min(high, (y - landmark.foot) / metre - 1);
+      const one = {
+        x: at,
+        y,
+        metre,
+        high,
+        wide: 15 * big,
+        drift: 10 + 9 * a,
+        color: ROW[(first + i) % ROW.length],
+        thick: 0.6 + 0.45 * d,
+        salt: i,
+      };
+      if (d < 0.45) return [one];
+      // Somebody next to them has another colour.
+      const other = {
+        ...one,
+        x: at + (a < 0.5 ? -1 : 1) * 0.5 * one.wide * metre,
+        high: high * 0.72,
+        wide: one.wide * 0.8,
+        color: ROW[(first + i + 1) % ROW.length],
+        salt: 40 + i,
+      };
+      return [other, one];
+    })
+    .filter(({ x, high }) => {
+      const at = near?.isFlipped ? 1000 - x : x;
+      return high > 3 && !(near && at > near.near.from - 20);
+    })
+    .sort((a, b) => a.y - b.y);
+}
+
+/** From a few flat roofs, all along their edge. */
+function onRoofs(evening: Evening): Burst[] {
+  const { spots, k } = evening;
+  const { houses, landmark, clear } = spots;
+  const turn = turnOf(evening);
+  const found: Burst[] = [];
   const roofs = houses
     .filter(
       ({ left, right, isFlat, air, top }) =>
-        isFlat &&
-        air < 0.6 &&
-        right - left > 24 &&
-        top < spots.clear &&
-        left > 60 &&
-        right < 940,
+        isFlat && air < 0.62 && right - left > 14 && top < clear,
     )
-    .sort(
-      (a, b) => hash(a.left | 0, turn, seed) - hash(b.left | 0, turn, seed),
-    );
-  for (const { left, right, top, floor } of roofs) {
-    const color = colors[clouds.length - lanes];
-    if (!color) break;
-    const x = (left + right) / 2;
-    if (clouds.some((one) => Math.abs(one.x - x) < 90)) continue;
+    .map((house, i) => ({ house, pick: hash(i, 7, turn + 863) }))
+    .sort((a, b) => a.pick - b.pick);
+  for (const { house, pick } of roofs) {
+    if (found.length === 4) break;
+    const x = (house.left + house.right) / 2;
+    if (found.some((one) => Math.abs(one.x - x) < 110)) continue;
+    if (landmark && x > landmark.from - 40 && x < landmark.to + 40) continue;
     // A floor is three metres high.
-    const metre = clamp(floor / 3, 1.6, 6);
-    const [wide, tall] = [SMALL.wide * metre, SMALL.tall * metre];
-    clouds.push({
+    const metre = clamp(house.floor / 3, 1.2 * k, 5 * k);
+    found.push({
       x,
-      foot: top + 2,
-      wide,
-      tall,
-      color,
-      salt: clouds.length + 3,
+      y: house.top + 0.5 * metre,
+      metre,
+      high: 6 + 3 * pick,
+      wide: Math.min(9, (house.right - house.left) / metre),
+      drift: 9,
+      color: ROW[(found.length * 2 + Math.floor(6 * pick)) % ROW.length],
+      thick: 0.8,
+      salt: 20 + found.length,
     });
   }
-  const isOpen = ({ x, foot, wide, tall }: Cloud) =>
-    isFree(taken, { x, y: foot - 0.6 * tall }, 0.5 * Math.max(wide, tall)) &&
-    !(
-      landmark &&
-      x + 0.6 * wide > landmark.from &&
-      x - 0.6 * wide < landmark.to &&
-      foot - tall < landmark.foot
-    );
-  return clouds
-    .filter(isOpen)
-    .reverse()
-    .map((one) => cloud(evening, one))
-    .join("");
+  return found;
+}
+
+/** On the terrace behind our wall, nine metres off, there is a party as well. */
+function behindWall(evening: Evening): Burst[] {
+  const { spots, horizon, k } = evening;
+  if (!spots.near) return [];
+  const { near, isFlipped } = spots.near;
+  const metre = (LENS / 9) * k;
+  return [
+    [812, 1.45, orange],
+    [964, 1.5, violet],
+    [896, 1.85, pink],
+  ].map(([x, high, color], i) => ({
+    x: isFlipped ? 1000 - Number(x) : Number(x),
+    y: Math.max(near.foot, horizon + 80 * k) + 0.15 * metre,
+    metre,
+    high: Number(high),
+    wide: 1.15,
+    drift: 0.75,
+    color: String(color),
+    thick: 0.85,
+    salt: 30 + i,
+  }));
+}
+
+/** The lumps along its way: up at first, and then along with the wind. */
+function puffsOf(burst: Burst, wind: number): Puff[] {
+  const { metre, high, wide, drift, thick, salt } = burst;
+  const count = 22;
+  const lumps = Array.from({ length: count }, (_, i): Puff => {
+    const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, 870 + salt * 7));
+    const t = (i + 0.5) / count;
+    const open = (0.1 + 0.9 * t ** 0.8) * wide;
+    const r = (0.16 + 0.34 * t) * wide * (0.7 + 0.6 * c);
+    return {
+      x:
+        burst.x +
+        (wind * drift * t ** 1.7 + (a - 0.5) * open * (1 - 0.3 * t)) * metre,
+      y: burst.y - (high * t ** 0.62 * (0.8 + 0.3 * b) - 0.1 * r) * metre,
+      // Drawn out along the wind, and more so the longer it has been in it.
+      rx: r * (1.05 + 0.75 * t) * metre,
+      ry: r * (0.95 - 0.2 * t) * metre,
+      thick: thick * (1 - 0.74 * t) * (0.7 + 0.6 * b),
+    };
+  });
+  // What went up before is a thin haze by now, and farther along the wind.
+  const haze = [0.9, 1.9].map(
+    (t, i): Puff => ({
+      x: burst.x + wind * drift * t * metre,
+      y: burst.y - high * (0.66 + 0.1 * i) * metre,
+      rx: wide * (1.3 + 0.5 * i) * metre,
+      ry: wide * 0.5 * metre,
+      thick: 0.2 - 0.07 * i,
+    }),
+  );
+  return [...lumps, ...haze];
 }
 
 /**
- * One cloud, dot by dot. It is narrow where it was thrown up, opens as it rises
- * and ends in loose grains. Smoke has no grains, and a balloon has an edge.
+ * All of the powder as one soft picture. Every dot adds up how much of each
+ * colour is before it, so colours mix where two of them meet.
  */
-function cloud(
+function field(
   evening: Evening,
-  { x, foot, wide, tall, color, salt }: Cloud,
+  bursts: Burst[],
+  puffs: Puff[][],
+  wind: number,
 ): string {
-  const { spots, air, haze, k, hour, seed } = evening;
-  const scale = 1.206 / Math.max(0.8, k);
-  const turn = seed + salt * 17 + Math.floor(hour);
-  const half = 0.86 * wide;
-  const high = 1.16 * tall;
-  const [across, rows] = [
-    Math.round(2 * half * scale),
-    Math.round(high * scale),
-  ];
-  const puffs = Array.from({ length: 34 }, (_, i) => {
-    const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, turn + 870));
-    const up = 0.08 + 0.78 * ((i + 0.5) / 34) ** 0.7;
-    const open = 0.03 + 0.44 * ease(0.05, 0.7, up);
-    // Some stay in the middle, so that it is highest there and never a heart.
-    const aside = i % 4 === 0 ? 0.25 : 1;
-    return {
-      x: aside * (2 * a - 1) * open + 0.1 * (salt % 2 ? 1 : -1) * up * up,
-      y: up + 0.08 * (b - 0.5) - 0.13 * aside * (2 * a - 1) ** 2,
-      r: (0.09 + 0.24 * up) * (0.55 + 0.9 * c),
-    };
+  const { horizon, k, haze, air } = evening;
+  const turn = turnOf(evening) % 997;
+  const top = horizon - 190 * k;
+  const width = 1000 / DOT;
+  const rows = Math.ceil((290 * k) / DOT);
+  const sums = new Float32Array(width * rows * 4);
+  bursts.forEach((burst, index) => {
+    // Bright in the light of the hour, but always a strong colour.
+    const lit = paint(evening, burst.color, 0, { lit: 0.62, open: 1.05 });
+    const tone = channels(mix(mix(lit, burst.color, 0.5), air, 0.3 * haze));
+    const size = burst.wide * burst.metre;
+    const salt = turn + burst.salt * 3;
+    const all = puffs[index];
+    const side = (list: number[], most: number) => [
+      Math.max(0, Math.floor(Math.min(...list))),
+      Math.min(most, Math.ceil(Math.max(...list))),
+    ];
+    const [left, right] = side(
+      all.flatMap(({ x, rx }) => [(x - rx) / DOT, (x + rx) / DOT]),
+      width,
+    );
+    const [high, low] = side(
+      all.flatMap(({ y, ry }) => [(y - ry - top) / DOT, (y + ry - top) / DOT]),
+      rows,
+    );
+    if (right <= left || low <= high) return;
+    const wide = right - left;
+    const own = new Float32Array(wide * (low - high));
+    for (const puff of all) addPuff(own, puff, { left, right, high, low, top });
+    // Threads of powder, long in the direction of the wind.
+    const [fx, fy] = [2.1 / size, 3.7 / size];
+    for (let i = 0; i < own.length; i++) {
+      if (own[i] < 0.01) continue;
+      const [px, py] = [left + (i % wide), high + Math.floor(i / wide)];
+      const at = top + (py + 0.5) * DOT;
+      const p = ((px + 0.5) * DOT + wind * 0.5 * (at - burst.y)) * fx;
+      const q = at * fy;
+      const bend = noise2(p * 1.1, q * 0.6, salt) * 1.3;
+      const thread =
+        0.64 * noise2(p + bend, q + bend, salt + 1) +
+        0.36 * noise2(p * 2.6 + bend, q * 2.4, salt + 2);
+      const much = own[i] * (0.24 + 1.3 * ease(0.24, 0.8, thread));
+      const to = (py * width + px) * 4;
+      for (let c = 0; c < 3; c++) sums[to + c] += tone[c] * much;
+      sums[to + 3] += much;
+    }
   });
-  const field = new Float32Array(across * rows);
-  for (let py = 0; py < rows; py++)
-    for (let px = 0; px < across; px++) {
-      const u = (px + 0.5) / scale / wide - half / wide;
-      const v = (rows - py - 0.5) / scale / tall;
-      const [a, b] = [u + (noise2(u * 7, v * 7, turn) - 0.5) * 0.16, v];
-      let sum = 0;
-      for (const puff of puffs) {
-        const off = ((a - puff.x) ** 2 + (b - puff.y) ** 2) / (puff.r * puff.r);
-        if (off < 1) sum += (1 - off) ** 2;
-      }
-      const fine =
-        0.72 * noise2(u * 8 + 4, v * 8, turn + 1) +
-        0.28 * noise2(u * 19, v * 19, turn + 2);
-      field[py * across + px] = sum * (0.5 + fine) * ease(0, 0.2, v);
+  const pixels = new Uint8ClampedArray(width * rows * 4);
+  const keep = keepOut(evening);
+  for (let i = 0; i < sums.length; i += 4) {
+    const much = sums[i + 3];
+    if (much < 0.012) {
+      // The colour next to it, so that no other one shows at its edge.
+      if (i > 0) for (let c = 0; c < 3; c++) pixels[i + c] = pixels[i + c - 4];
+      continue;
     }
-  const pixels = new Uint8ClampedArray(across * rows * 4);
-  const tone = mix(color, air, 0.05 + 0.4 * haze);
-  const pale = channels(mix(tone, "#fff6ea", 0.5));
-  const deep = channels(mix(tone, "#3a1640", 0.3));
-  const plain = channels(tone);
-  // It is lit on the side of the Sun.
-  const step = Math.max(2, Math.round(0.05 * across));
-  const dx = Math.round(clamp(spots.lamp.right * 1.6, -1, 1) * step);
-  for (let py = 0; py < rows; py++)
-    for (let px = 0; px < across; px++) {
-      const i = py * across + px;
-      const thick = field[i];
-      const grain = hash(px, py, turn + 3);
-      // Loose grains around it, each a dot of its own.
-      const isLoose = thick > 0.006 && grain > 0.95 - 0.3 * thick;
-      const cover = Math.max(
-        (0.3 * ease(0, 0.3, thick) + 0.62 * ease(0.15, 1.5, thick)) *
-          (0.92 + 0.08 * grain),
-        isLoose ? 0.55 : 0,
-      );
-      if (cover < 0.02) continue;
-      const toward =
-        field[(py - step) * across + clamp(px + dx, 0, across - 1)];
-      const lit = clamp((thick - (toward ?? 0)) * 0.55, -1, 1);
-      const end = lit > 0 ? pale : deep;
-      const share = Math.abs(lit) * 0.85;
-      for (let c = 0; c < 3; c++)
-        pixels[i * 4 + c] = plain[c] + (end[c] - plain[c]) * share;
-      pixels[i * 4 + 3] = 255 * cover;
+    // In steps that nobody can see, which pack much smaller.
+    for (let c = 0; c < 3; c++)
+      pixels[i + c] = Math.round(sums[i + c] / much / 6) * 6;
+    const px = (i / 4) % width;
+    const py = Math.floor(i / 4 / width);
+    const free = keep((px + 0.5) * DOT, top + (py + 0.5) * DOT);
+    pixels[i + 3] = Math.round(112 * (1 - Math.exp(-1.15 * much)) * free) * 2;
+  }
+  const link = pngLink(width, rows, pixels, true);
+  return `<image y="${n(top)}" width="1000" height="${n(rows * DOT)}" preserveAspectRatio="none" href="${link}"/>`;
+}
+
+/** Adds one lump to the powder of its burst, thick in the middle. */
+function addPuff(
+  own: Float32Array,
+  { x, y, rx, ry, thick }: Puff,
+  box: Record<"left" | "right" | "high" | "low" | "top", number>,
+) {
+  const { left, right, high, low, top } = box;
+  const lastY = Math.min(low - 1, Math.ceil((y + ry - top) / DOT));
+  const lastX = Math.min(right - 1, Math.ceil((x + rx) / DOT));
+  for (
+    let py = Math.max(high, Math.floor((y - ry - top) / DOT));
+    py <= lastY;
+    py++
+  ) {
+    const v = (top + (py + 0.5) * DOT - y) / ry;
+    for (
+      let px = Math.max(left, Math.floor((x - rx) / DOT));
+      px <= lastX;
+      px++
+    ) {
+      const u = ((px + 0.5) * DOT - x) / rx;
+      const off = u * u + v * v;
+      if (off < 1)
+        own[(py - high) * (right - left) + px - left] += thick * (1 - off) ** 2;
     }
-  const link = pngLink(across, rows, pixels);
-  return `<image x="${n(x - half)}" y="${n(foot - high)}" width="${n(across / scale)}" height="${n(rows / scale)}" href="${link}"/>`;
+  }
+}
+
+/** How much powder may be at a point: none before names, discs or a landmark. */
+function keepOut({ taken, spots: { landmark, near } }: Evening) {
+  const { discs, boxes } = taken;
+  const words = near?.near.words;
+  return (x: number, y: number): number => {
+    let free = 1;
+    for (const disc of discs) {
+      const off = Math.hypot(x - disc.x, y - disc.y) - disc.radius;
+      if (off < 40) free *= ease(6, 40, off);
+    }
+    for (const [left, top, right, bottom] of boxes) {
+      const off = Math.max(left - x, x - right, top - y, y - bottom);
+      if (off < 30) free *= ease(6, 30, off);
+    }
+    if (landmark && y < landmark.foot + 1.5 * DOT) {
+      const off = Math.max(landmark.from - x, x - landmark.to);
+      if (off < 26) free *= ease(3, 26, off);
+    }
+    // The words are in the middle, so they end as far off on both sides.
+    if (words && y > words.top - 26 && Math.abs(x - 500) < words.right - 476)
+      free *= ease(words.top - 6, words.top - 26, y);
+    return free;
+  };
+}
+
+/** Loose grains, most of them at the edges, as one path for each colour. */
+function grains(evening: Evening, bursts: Burst[], puffs: Puff[][]): string {
+  const keep = keepOut(evening);
+  const turn = turnOf(evening);
+  return bursts
+    .map(({ metre, color, salt }, index) => {
+      const isNear = metre > 40;
+      const count = isNear ? 90 : 34;
+      const dots = Array.from({ length: count }, (_, i) => {
+        const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, turn + salt * 11));
+        const puff = puffs[index][Math.floor(a * 22)];
+        const angle = 2 * Math.PI * b;
+        const out = 0.45 + 0.6 * c;
+        const p = {
+          x: puff.x + Math.cos(angle) * puff.rx * out,
+          y: puff.y + Math.sin(angle) * puff.ry * out,
+        };
+        return keep(p.x, p.y) > 0.9 ? `M${n(p.x)} ${n(p.y)}h0` : "";
+      });
+      const wide = isNear ? 1.9 : 1.15;
+      const tone = mix(color, evening.air, 0.1 + 0.4 * evening.haze);
+      return `<path d="${dots.join("")}" stroke="${tone}" stroke-width="${wide}" stroke-linecap="round" stroke-opacity=".7"/>`;
+    })
+    .join("");
+}
+
+/** All but the wall next to us, which stands before the powder. */
+function clipOf({ spots: { near: spot }, horizon, uid }: Evening): string {
+  const bottom = horizon / 0.665;
+  if (!spot)
+    return `<clipPath id="${uid}air"><path d="M0 0H1000V${n(bottom)}H0Z"/></clipPath>`;
+  const { near, isFlipped } = spot;
+  const side = (x: number) => n(isFlipped ? 1000 - x : x);
+  const { from, foot, high } = near;
+  const deep = "deep" in near ? Number(near.deep) : 0;
+  return `<clipPath id="${uid}air"><path d="M${side(0)} 0H${side(1000)}V${n(foot - deep)}H${side(high.to + 7)}V${n(high.top)}H${side(from - 22)}V${n(bottom)}H${side(0)}Z"/></clipPath>`;
 }

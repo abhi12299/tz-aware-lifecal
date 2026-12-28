@@ -1,4 +1,5 @@
 import type { Cover } from "@/lib/terrain/climate";
+import type { Scene } from "@/lib/terrain/terrain";
 import { ease } from "../noise";
 import { clamp } from "../svg";
 import { hash, noise2, type Rgb } from "./canvas";
@@ -7,6 +8,7 @@ import type { Ground } from "./relief";
 
 /** What a place and its weather do to the land. */
 export interface Look {
+  scene: Scene;
   /** Makes one place differ from the next. */
   seed: number;
   /** How thick the air is: 0 clear, 1 fog. */

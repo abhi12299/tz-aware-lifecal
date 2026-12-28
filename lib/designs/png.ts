@@ -71,11 +71,14 @@ function store(raw: Uint8Array): Uint8Array {
  * A picture as a link that can go straight into an SVG. Takes four bytes a
  * pixel: red, green, blue and opacity. Written by hand because this runs both
  * in the page and on the server, and neither can wait for a packing library.
+ * One that is `isSoft`, with little change from dot to dot, packs much smaller
+ * if each dot is written as its difference from the last one.
  */
 export function pngLink(
   width: number,
   height: number,
   pixels: Uint8ClampedArray,
+  isSoft = false,
 ): string {
   const header = new Uint8Array(13);
   const view = new DataView(header.buffer);
@@ -83,11 +86,17 @@ export function pngLink(
   view.setUint32(4, height);
   header.set([8, 6], 8);
 
-  // Each row starts with a byte that says how it was filtered: not at all.
+  // Each row starts with a byte that says how it was filtered: 0 is not at all,
+  // and 1 is by the dot on its left.
   const row = width * 4;
   const raw = new Uint8Array((row + 1) * height);
-  for (let y = 0; y < height; y++)
-    raw.set(pixels.subarray(y * row, (y + 1) * row), y * (row + 1) + 1);
+  for (let y = 0; y < height; y++) {
+    const to = y * (row + 1) + 1;
+    raw.set(pixels.subarray(y * row, (y + 1) * row), to);
+    if (!isSoft) continue;
+    raw[to - 1] = 1;
+    for (let i = row - 1; i >= 4; i--) raw[to + i] -= raw[to + i - 4];
+  }
 
   const parts = [
     Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
