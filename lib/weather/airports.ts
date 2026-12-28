@@ -1,12 +1,12 @@
 import { gunzipSync } from "node:zlib";
-import { unstable_cache } from "next/cache";
 import type { Place } from "@/lib/astronomy/ephemeris";
+import { storedCopy } from "@/lib/stored-copy";
 import type { Reading } from "./forecast";
 
 const MINUTE = 60_000;
 /** The latest report of every airport in one file, renewed each minute. */
 const SOURCE = "https://aviationweather.gov/data/cache/metars.cache.csv.gz";
-const TIMEOUT = 2500;
+const TIMEOUT = 10_000;
 const FRESH = 10 * MINUTE;
 
 /** How far away, how old and how much higher or lower a report may be from. */
@@ -139,19 +139,17 @@ async function load(): Promise<Report[]> {
   return reports;
 }
 
-/** Every airport's latest report, or none if they cannot be had. */
-export async function getReports(): Promise<Report[]> {
-  try {
-    return await unstable_cache(
-      load,
-      ["airports", String(Math.floor(Date.now() / FRESH))],
-      { revalidate: 3600 },
-    )();
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "unknown";
-    console.warn(`[airports] not available: ${reason}`);
-    return [];
-  }
+/**
+ * Every airport's latest report, or none if they cannot be had. If the source
+ * is slow, the last file will do, because `seenNear` skips reports that are
+ * too old.
+ */
+export async function getReports(patience: number): Promise<Report[]> {
+  const reports = await storedCopy(["airports"], load, {
+    fresh: FRESH,
+    patience,
+  });
+  return reports ?? [];
 }
 
 /**

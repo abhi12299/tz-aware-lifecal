@@ -1,12 +1,23 @@
-import { unstable_cache } from "next/cache";
 import type { Place } from "@/lib/astronomy/ephemeris";
+import { firstGood } from "@/lib/first-good";
+import { storedCopy } from "@/lib/stored-copy";
 import { getReports, seenNear } from "./airports";
-import type { Forecast, Reading } from "./forecast";
+import type { Forecast, Outlook, Reading } from "./forecast";
+import { loadMetNorway } from "./met-norway";
 
 const MINUTE = 60_000;
 /** The picture has to be ready while a phone waits for it. */
-const TIMEOUT = 2500;
-const FRESH = 15 * MINUTE;
+const PATIENCE = 2500;
+const TIMEOUT = 10_000;
+/** What Open-Meteo gets before MET Norway is asked as well. */
+const HEAD_START = 1500;
+/**
+ * The weather services renew their forecasts every one to six hours, so one
+ * from the last hourly visit is as good as new. What it is doing now comes from
+ * the airports. MET Norway asks not to be asked again within half an hour.
+ */
+const FRESH = 45 * MINUTE;
+const GOOD = 3 * 60 * MINUTE;
 /** How far the forecast reaches back and ahead. */
 const PAST_HOURS = 25;
 const AHEAD_HOURS = 38;
@@ -78,13 +89,10 @@ function vote(columns: Columns, i: number): Reading {
   };
 }
 
-interface Outlook {
-  hours: Reading[];
-  /** Metres above the sea. */
-  height: number;
-}
-
-async function load(latitude: number, longitude: number): Promise<Outlook> {
+async function loadOpenMeteo(
+  latitude: number,
+  longitude: number,
+): Promise<Outlook> {
   const response = await fetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=weather_code,precipitation,cloud_cover,temperature_2m&models=${MODELS.join(",")}&timeformat=unixtime&past_hours=${PAST_HOURS}&forecast_hours=${AHEAD_HOURS}`,
     { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT) },
@@ -99,31 +107,35 @@ async function load(latitude: number, longitude: number): Promise<Outlook> {
 
 /**
  * The weather, or null if it cannot be had: what the nearest airport sees now,
- * and what the forecasts from Open-Meteo agree on for the hours around it. The
+ * and what the forecasts from Open-Meteo agree on for the hours around it, or
+ * what MET Norway says if Open-Meteo cannot be had. The
  * airports come in one file for the whole world, so nobody is told where you
- * are for that. For the forecasts, only a rounded place is passed on, good to about 10 km, which also lets neighbours share
- * one answer. The quarter of an hour is part of the key because a cache that
- * refreshes in the background would show each hourly visit the last hour.
+ * are for that. For the forecasts, only a rounded place is passed on, good to
+ * about 10 km, which also lets neighbours share one answer.
  */
 export async function getForecast(place: Place): Promise<Forecast | null> {
   const [latitude, longitude] = [place.latitude, place.longitude].map(
     (degrees) => Math.round(degrees * 10) / 10,
   );
-  const quarter = Math.floor(Date.now() / FRESH);
-  try {
-    const [{ hours, height }, reports] = await Promise.all([
-      unstable_cache(
-        () => load(latitude, longitude),
-        ["outlook", String(latitude), String(longitude), String(quarter)],
-        { revalidate: 3600 },
-      )(),
-      getReports(),
-    ]);
-    const expected = hours.find(({ at }) => at >= Date.now()) ?? hours[0];
-    return { current: seenNear(reports, place, height, expected), hours };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "unknown";
-    console.warn(`[weather] not available: ${reason}`);
-    return null;
-  }
+  const [outlook, reports] = await Promise.all([
+    storedCopy(
+      ["outlook", String(latitude), String(longitude)],
+      () =>
+        firstGood(
+          [
+            ["Open-Meteo", () => loadOpenMeteo(latitude, longitude)],
+            ["MET Norway", () => loadMetNorway(latitude, longitude)],
+          ],
+          HEAD_START,
+        ),
+      { fresh: FRESH, good: GOOD, patience: PATIENCE },
+    ),
+    getReports(PATIENCE),
+  ]);
+  if (!outlook) return null;
+  const { hours, height } = outlook;
+  const expected = hours.find(({ at }) => at >= Date.now());
+  // The copy is so old that it says nothing about now.
+  if (!expected) return null;
+  return { current: seenNear(reports, place, height, expected), hours };
 }

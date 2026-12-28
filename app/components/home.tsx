@@ -388,8 +388,8 @@ export function Home({ sky }: { sky: SkyData }) {
             className="underline decoration-edge underline-offset-4 transition-colors hover:text-ink"
           >
             Weather data by Open-Meteo.com
-          </a>{" "}
-          and aviationweather.gov. Privacy-first. No tracking.
+          </a>
+          , MET Norway and aviationweather.gov. Privacy-first. No tracking.
         </p>
       </footer>
 

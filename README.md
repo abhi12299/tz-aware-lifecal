@@ -51,23 +51,25 @@ Positions of the Sun, Moon and planets, rise and set times, moon phases, eclipse
 
 Lists that come from outside are refreshed by the site itself:
 
-| List | Source | Refreshed |
-|------|--------|-----------|
-| Comets | JPL Small-Body Database | Daily |
-| Asteroid flybys | JPL close approach table | Every 12 hours |
-| Meteor showers | Stellarium, following the IMO calendar | Weekly |
-| Stars | Yale Bright Star Catalogue, on two mirrors | Monthly |
+| List | Source | If it is down or slow | Refreshed |
+|------|--------|-----------------------|-----------|
+| Comets | JPL Small-Body Database | Minor Planet Center | Daily |
+| Asteroid flybys | JPL close approach table | ESA NEO Coordination Centre | Every 12 hours |
+| Meteor showers | Stellarium on GitHub, following the IMO calendar | The same file on jsDelivr | Weekly |
+| Stars | Yale Bright Star Catalogue at VizieR | Its copies at Harvard and NASA HEASARC | Monthly |
 
-Each list is checked before it is used. If a source is down or sends something odd, the last good copy stays, and `lib/astronomy/snapshot.json` is the final fallback. Run `pnpm refresh-sky` now and then to update that file.
+The next source is asked when the one before it fails, or has not answered in 5 seconds. Each list is checked before it is used. A picture never waits for them: it takes the last good copy, and a new one is fetched after the picture has been sent. If there is no copy within half a second, `lib/astronomy/snapshot.json` is used. Run `pnpm refresh-sky` now and then to update that file.
 
 ## Weather
 
 Live sky draws the weather where you are: clouds as thick as the real cover, rain, snow, fog and thunderstorms, with a line about what is on its way. The Sun, Moon, planets and stars show through all of it.
 
 - **Now** comes from the nearest airport, if one within 40 km and 400 m of your height has reported in the last 80 minutes. The reports of all airports come in one file from the [Aviation Weather Center](https://aviationweather.gov/), renewed every ten minutes, so that site never learns where you are.
-- **The hours around it**, and now if there is no such airport, come from seven forecasts by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is free for sites without adverts or subscriptions. Rain or snow counts when five of the seven have it. The site passes on your place rounded to a tenth of a degree, about 10 km, and nothing else. Answers are kept for a quarter of an hour.
+- **The hours around it**, and now if there is no such airport, come from seven forecasts by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is free for sites without adverts or subscriptions. Rain or snow counts when five of the seven have it. The site passes on your place rounded to a tenth of a degree, about 10 km, and nothing else. A forecast up to three hours old is used at once and renewed after the picture has been sent, because the weather services themselves only renew theirs every one to six hours.
 
-If the forecast cannot be had within 2.5 seconds, the sky is drawn without weather.
+A picture waits at most 2.5 seconds for either. If the airports are late, the last file is used where its reports are recent enough. If there is no forecast at all, the sky is drawn without weather. All of this is in `lib/stored-copy.ts`.
+
+If Open-Meteo is down, or has not answered in 1.5 seconds, and there is no recent copy, the forecast comes from [MET Norway](https://api.met.no/) instead ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), turned into this site's own weather names). It is one forecast instead of seven. It also gets the rounded place and nothing else about the visitor. MET Norway asks every app to say who it is, so requests carry the address of this repository. If you run your own copy, change `USER_AGENT` in `lib/weather/met-norway.ts`.
 
 `date` and `time` in the link work with weather only from a day back to a day and a half ahead, which is as far as the forecast that is fetched goes.
 

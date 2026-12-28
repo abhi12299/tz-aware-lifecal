@@ -27,6 +27,9 @@ const MAX_SIZE = 3000;
 // The lightest packing already takes away nine tenths.
 packPicturesWith((raw) => deflateSync(raw, { level: 1 }));
 
+/** Milliseconds to wait for the sky lists. There is a copy to fall back on. */
+const PATIENCE = 500;
+
 /** For the designs that do not look at the sky. */
 const NO_SKY: SkyData = {
   starList: { stars: [], figures: [] },
@@ -65,6 +68,7 @@ function readSize(params: URLSearchParams): [number, number] | null {
 }
 
 export async function GET(request: Request) {
+  const startedAt = Date.now();
   const { searchParams } = new URL(request.url);
 
   const size = readSize(searchParams);
@@ -112,10 +116,11 @@ export async function GET(request: Request) {
   // Only Live sky needs these, and the forecast only reaches so far.
   const isLive = design === "live";
   const [sky, forecast, found] = await Promise.all([
-    isLive ? getSkyData() : NO_SKY,
+    isLive ? getSkyData(PATIENCE) : NO_SKY,
     isLive && isInForecast(now) ? getForecast(place) : null,
     isLive ? getTerrain(place) : null,
   ]);
+  const waited = Date.now() - startedAt;
   const land = searchParams.get("land") ?? "";
   const terrain = isScene(land) ? withScene(found, land) : found;
   const svg = renderDesign(design, {
@@ -140,6 +145,9 @@ export async function GET(request: Request) {
   // About ten times faster than next/og, which wraps the drawing in a second
   // one and renders that in WebAssembly.
   const png = await sharp(Buffer.from(svg)).removeAlpha().png().toBuffer();
+  console.log(
+    `[days] took ${Date.now() - startedAt} ms, ${waited} of them waiting for data`,
+  );
   return new Response(new Uint8Array(png), {
     headers: { ...HEADERS, "Content-Type": "image/png" },
   });

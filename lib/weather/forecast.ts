@@ -16,6 +16,14 @@ export interface Reading {
   chance: number;
 }
 
+/** What the forecasts say, without what is seen right now. */
+export interface Outlook {
+  /** One an hour. */
+  hours: Reading[];
+  /** Metres above the sea. */
+  height: number;
+}
+
 export interface Forecast {
   /** What an airport close by sees now, if there is one. */
   current: Reading | null;
