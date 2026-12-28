@@ -3,7 +3,7 @@ import { hash } from "../land/canvas";
 import { mix, n } from "../svg";
 import { type Evening, glowOf, light } from "./lights";
 import { isFree } from "./room";
-import type { Festive } from "./scene";
+import type { Festive, When } from "./scene";
 import {
   above,
   drawTop,
@@ -11,6 +11,7 @@ import {
   oval,
   placeOn,
   plate,
+  pomelo,
   pool,
   put,
   round,
@@ -20,6 +21,7 @@ import {
   tableDefs,
   toneOf,
 } from "./tabletop";
+import { teacup, teapot } from "./tea";
 
 /** What the coals give to all around them. */
 const EMBER = "#ff8a3c";
@@ -34,58 +36,147 @@ const balcony = balconyFor([
   },
 ]);
 
+/** The coals: laid and not lit yet, hot, or burnt to ash. */
+type Fire = "laid" | "hot" | "ash";
+
+/** Families light it in the afternoon, and it is out by midnight. */
+const LIT_FROM = 15 * 60;
+function fireAt({ isDay, minute }: Pick<When, "isDay" | "minute">): Fire {
+  if (!isDay) return "ash";
+  return minute < LIT_FROM ? "laid" : "hot";
+}
+
 /**
  * Mid-Autumn in Taiwan: families grill outdoors under the full Moon. A stove of
- * clay with coals in it stands on our table, and there is a lot on its grate.
+ * clay stands on our table. Until the afternoon all is ready and the food is
+ * under a net, then there is a lot on its grate, and in the morning after only
+ * ash is left.
  */
 export const barbecue: Festive = {
   place: () => balcony,
   // Rain is what everybody fears that day: then nobody grills.
   isShown: ({ isFalling }) => !isFalling,
-  draw: (scene) => [
-    {
-      defs:
-        glowOf(scene.evening, EMBER) +
-        tableDefs(scene.nearby, "#ff9a4e") +
-        coalDefs(scene.evening),
-    },
-    above(scene.onNear(balcony, drawTable)),
-  ],
+  draw(scene) {
+    const fire = fireAt(scene);
+    const isHot = fire === "hot";
+    // Without coals nothing gives light there but the sky.
+    const inLight = (one: Evening): Evening =>
+      isHot ? one : { ...one, strength: 0 };
+    return [
+      {
+        defs:
+          (isHot ? glowOf(scene.evening, EMBER) : "") +
+          tableDefs(inLight(scene.nearby), "#ff9a4e") +
+          (isHot ? coalDefs(scene.evening) : ""),
+      },
+      above(
+        scene.onNear(balcony, (evening, place) =>
+          drawTable(inLight(evening), place, fire),
+        ),
+      ),
+    ];
+  },
 };
 
 /** The stove in centimetres: its rim, its foot, and how high the grate is. */
 const STOVE = { rim: 19, foot: 12, tall: 21, grate: 22.6 };
 
-function drawTable(evening: Evening, place: Balcony): string {
-  const { metre } = place;
+function drawTable(evening: Evening, place: Balcony, fire: Fire): string {
+  const cm = place.metre / 100;
   const tone = toneOf(evening, place);
   const stove = placeOn(place, -0.42, 0.16);
-  const fruit = placeOn(place, 0.72, -0.3);
-  const dish = placeOn(place, 0.44, 0.5);
   const [x, y] = stove;
-  const top = y - (STOVE.grate / 100) * metre;
-  const cm = metre / 100;
+  const top = y - STOVE.grate * cm;
+  const isHot = fire === "hot";
+  /** Something on the table, with the shadow of its foot. */
+  const stand = (
+    [across, front]: readonly [number, number],
+    half: number,
+    drawing: string,
+  ) => {
+    const at = placeOn(place, across, front);
+    return standing(evening, place, at, half) + put(place, ...at, drawing);
+  };
+  const { behind, before } = {
+    laid: laidOut,
+    hot: feast,
+    ash: leftOver,
+  }[fire](evening, tone, stand);
   return (
     edges(evening, place) +
     drawTop(evening, place) +
-    pool(evening, "bricks", [x, top], [82 * cm, 40 * cm]) +
-    pool(evening, "bricks", [x, top], [46 * cm, 26 * cm]) +
-    pool(evening, "top", [x, y], [90 * cm, 7 * cm], 1.1) +
-    pool(evening, "rim", [x, y], [62 * cm, 12 * cm], 0.9) +
-    smoke(evening, [x, top - 6 * cm], cm) +
-    standing(evening, place, fruit, 7) +
-    put(place, ...fruit, hatted(evening, tone)) +
+    (isHot
+      ? pool(evening, "bricks", [x, top], [82 * cm, 40 * cm]) +
+        pool(evening, "bricks", [x, top], [46 * cm, 26 * cm]) +
+        pool(evening, "top", [x, y], [90 * cm, 7 * cm], 1.1) +
+        pool(evening, "rim", [x, y], [62 * cm, 12 * cm], 0.9) +
+        smoke(evening, [x, top - 6 * cm], cm)
+      : "") +
+    behind +
     standing(evening, place, stove, 17) +
-    light(
-      evening,
-      { x, y: top },
-      { color: EMBER, wide: 0.1, glow: 40 * cm, dim: 0.95 },
+    (isHot
+      ? light(
+          evening,
+          { x, y: top },
+          { color: EMBER, wide: 0.1, glow: 40 * cm, dim: 0.95 },
+        )
+      : "") +
+    put(
+      place,
+      ...stove,
+      bricks(evening, tone) + drawStove(evening, tone, fire),
     ) +
-    put(place, ...stove, bricks(evening, tone) + drawStove(evening, tone)) +
-    standing(evening, place, dish, 9) +
-    put(place, ...dish, plate(evening, tone, 30) + raw(evening, tone))
+    before
   );
 }
+
+/** What is on the table behind the stove, and before it. */
+type Things = (
+  evening: Evening,
+  tone: Tone,
+  stand: (
+    at: readonly [across: number, front: number],
+    half: number,
+    drawing: string,
+  ) => string,
+) => { behind: string; before: string };
+
+/** In the evening: what waits for its turn on the grate, and the fruit. */
+const feast: Things = (evening, tone, stand) => ({
+  behind: stand([0.72, -0.3], 7, hatted(evening, tone)),
+  before: stand(
+    [0.44, 0.5],
+    9,
+    plate(evening, tone, 30) + raw(evening, tone) + tongs(tone),
+  ),
+});
+
+/** Before that: the food under a net against flies, a whole pomelo, and tea. */
+const laidOut: Things = (evening, tone, stand) => ({
+  behind:
+    stand([0.55, -0.5], 7, pomelo(evening, tone)) +
+    stand([0.77, 0.1], 5, teapot(evening, tone)),
+  before:
+    stand(
+      [0.27, 0.4],
+      11,
+      `<g transform="scale(.88)">${plate(evening, tone, 27)}${raw(evening, tone)}${net(tone)}</g>`,
+    ) + stand([0.68, 0.66], 2.4, teacup(evening, tone)),
+});
+
+/** After it: bare sticks on a plate, and the peel of the pomelo. */
+const leftOver: Things = (evening, tone, stand) => ({
+  behind: stand(
+    [0.74, -0.3],
+    8,
+    `<g transform="translate(0 6)">${peelOf(evening, tone)}</g>`,
+  ),
+  before: stand(
+    [0.42, 0.5],
+    9,
+    `${plate(evening, tone, 30)}<path d="M-7 -3L16.4 -4.6M-6 -1.4L17 -2.2M-3 -4L14 -1" stroke="${tone("#a9793c")}" stroke-width=".8" stroke-linecap="round"/>${tongs(tone)}`,
+  ),
+});
 
 /** Coals glow by day as well, only less. */
 function coalDefs({ uid, strength }: Evening): string {
@@ -112,18 +203,25 @@ function bricks(evening: Evening, tone: Tone): string {
 }
 
 /** The stove, the coals in it, and on its grate what is for dinner. */
-function drawStove(evening: Evening, tone: Tone): string {
+function drawStove(evening: Evening, tone: Tone, fire: Fire): string {
   const { uid, seed, strength } = evening;
   const { rim, foot, tall, grate } = STOVE;
   const clay = tone("#c4683e");
   const dark = tone("#7a3820");
   const bowl = `M${-rim} ${-tall}C${-rim} -11 ${-foot - 2} -9 ${-foot} -3H${foot}C${foot + 2} -9 ${rim} -11 ${rim} ${-tall}Z`;
   const door = "M-7.6 -5V-8.6Q-7.6 -10 -6.2 -10H6.2Q7.6 -10 7.6 -8.6V-5Z";
+  const isHot = fire === "hot";
+  // A few of them are dark: not hot yet, or not burnt.
+  const [bright, dull] = {
+    laid: [tone("#3a363c"), tone("#29262b")],
+    hot: [`url(#${uid}coal)`, mix("#3a2320", "#c2401a", 0.6 * strength)],
+    ash: [tone("#8f8883"), tone("#6a6461")],
+  }[fire];
   const coals = Array.from({ length: 13 }, (_, i) => {
     const [a, b] = [1, 2].map((j) => hash(i, j, seed + 910));
     const x = (((i + 0.5) / 13) * 2 - 1) * (rim - 3);
     const size = 1.6 + 0.8 * a;
-    return `<ellipse cx="${n(x)}" cy="${n(-tall - 0.1 - 0.9 * b)}" rx="${n(size)}" ry="${n(0.7 * size)}" fill="${b > 0.35 ? `url(#${uid}coal)` : mix("#3a2320", "#c2401a", 0.6 * strength)}"/>`;
+    return `<ellipse cx="${n(x)}" cy="${n(-tall - 0.1 - 0.9 * b)}" rx="${n(size)}" ry="${n(0.7 * size)}" fill="${b > 0.35 ? bright : dull}"/>`;
   });
   const wires = Array.from({ length: 17 }, (_, i) => {
     const x = ((i / 16) * 2 - 1) * (rim - 0.6);
@@ -134,20 +232,45 @@ function drawStove(evening: Evening, tone: Tone): string {
     round(evening, bowl, clay) +
     // Through the door in its side we see more coals, behind three bars.
     `<path d="${door}" fill="${tone("#2c1410")}" stroke="${dark}" stroke-width="1.1"/>` +
-    [-5.4, -2.6, 0.4, 3.2, 5.6]
-      .map(
-        (cx, i) =>
-          `<ellipse cx="${cx}" cy="${-6.5 - (i % 2) * 0.7}" rx="1.9" ry="1.5" fill="url(#${uid}coal)"/>`,
-      )
-      .join("") +
+    (fire === "ash"
+      ? `<path d="M-6.8 -5.4Q-4 -7.6 -1 -7Q2.6 -8 6.8 -5.4Z" fill="${bright}"/>`
+      : [-5.4, -2.6, 0.4, 3.2, 5.6]
+          .map(
+            (cx, i) =>
+              `<ellipse cx="${cx}" cy="${-6.5 - (i % 2) * 0.7}" rx="1.9" ry="1.5" fill="${bright}"/>`,
+          )
+          .join("")) +
     `<path d="M-3.8 -10V-5M0 -10V-5M3.8 -10V-5" stroke="${tone("#3a2a28")}" stroke-width=".8"/>` +
     `<path d="M${-rim + 1.4} -14.6Q0 -12.6 ${rim - 1.4} -14.6" fill="none" stroke="${tone("#4c4648")}" stroke-width=".9"/>` +
     `<ellipse cy="${-tall}" rx="${rim}" ry="2.2" fill="${tone("#2a1614")}" stroke="${dark}" stroke-width=".8"/>` +
     coals.join("") +
-    `<path d="${wires.join("")}M${-rim - 2.4} ${-grate}H${rim + 2.4}" fill="none" stroke="${iron}" stroke-width=".5"/>` +
-    dinner(evening, tone) +
-    `<path d="M${-rim - 2.4} ${-grate + 0.9}H${rim + 2.4}M${-rim - 0.4} ${-grate + 0.9}V${-tall}M${rim + 0.4} ${-grate + 0.9}V${-tall}" fill="none" stroke="${iron}" stroke-width=".9" stroke-linecap="round"/>`
+    (fire === "laid"
+      ? charcoal(tone)
+      : `<path d="${wires.join("")}M${-rim - 2.4} ${-grate}H${rim + 2.4}" fill="none" stroke="${iron}" stroke-width=".5"/>` +
+        (isHot ? dinner(evening, tone) : "") +
+        `<path d="M${-rim - 2.4} ${-grate + 0.9}H${rim + 2.4}M${-rim - 0.4} ${-grate + 0.9}V${-tall}M${rim + 0.4} ${-grate + 0.9}V${-tall}" fill="none" stroke="${iron}" stroke-width=".9" stroke-linecap="round"/>`)
   );
+}
+
+/** Sticks of fresh charcoal in a heap, as the grate is not on it yet. */
+function charcoal(tone: Tone): string {
+  const [side, end, edge] = [tone("#37333a"), tone("#5b565e"), tone("#77717a")];
+  return [
+    [-12, 0.2, 4],
+    [-4.4, 0.6, -7],
+    [4.2, 0.2, 5],
+    [12, 0.4, -5],
+    [-8.4, 3.2, -9],
+    [0.2, 3.6, 8],
+    [8.4, 3, -4],
+    [-3.6, 6.2, 5],
+    [4.6, 6, -10],
+  ]
+    .map(
+      ([x, up, turn]) =>
+        `<g transform="translate(${x} ${n(-STOVE.tall - 1 - up)})rotate(${turn})"><path d="M-4.4 -1.6H4V1.6H-4.4Z" fill="${side}"/><path d="M-4.2 -1.3H3.6" stroke="${edge}" stroke-width=".5"/><ellipse cx="-4.4" rx="1" ry="1.6" fill="${end}"/><path d="M-4.9 -.6L-4 .7" stroke="${side}" stroke-width=".4"/></g>`,
+    )
+    .join("");
 }
 
 /** Food is lit from below, where the coals are. */
@@ -226,32 +349,60 @@ function skewer(evening: Evening, tone: Tone, which: number): string {
   );
 }
 
-/** What waits for its turn: peppers, a skewer and slices of bread, and tongs. */
+/** What waits for its turn: peppers, a skewer and slices of bread. */
 function raw(evening: Evening, tone: Tone): string {
   const bread = (x: number, turn: number) =>
     `<g transform="translate(${x} -2.4)rotate(${turn})">${round(evening, "M-4.4 0V-6.4C-6 -9.6 6 -9.6 4.4 -6.4V0Z", tone("#b8742e"))}<path d="M-3.6 -.6V-6.2C-4.8 -8.6 4.8 -8.6 3.6 -6.2V-.6Z" fill="${tone("#f3d9a2")}"/></g>`;
-  const steel = tone("#c9ced4");
+  const _steel = tone("#c9ced4");
   return (
     bread(-5.6, -9) +
     bread(-2, 4) +
     `<g transform="translate(6 -4.6)rotate(-6)">${pepper(evening, tone)}</g>` +
-    `<g transform="translate(3 -2.8)scale(.8)">${skewer(evening, tone, 1)}</g>` +
-    `<path d="M-17 .2L6 -4.4M-16.6 1.6L7 -3" fill="none" stroke="${steel}" stroke-width="1" stroke-linecap="round"/><path d="M-17 .2Q-19 1 -16.6 1.6" fill="none" stroke="${steel}" stroke-width="1.1"/>`
+    `<g transform="translate(3 -2.8)scale(.8)">${skewer(evening, tone, 1)}</g>`
   );
 }
+
+/** They lie across the plate. */
+function tongs(tone: Tone): string {
+  const steel = tone("#c9ced4");
+  return `<path d="M-17 .2L6 -4.4M-16.6 1.6L7 -3" fill="none" stroke="${steel}" stroke-width="1" stroke-linecap="round"/><path d="M-17 .2Q-19 1 -16.6 1.6" fill="none" stroke="${steel}" stroke-width="1.1"/>`;
+}
+
+/** A net on a frame of wire that keeps the flies away, 32 cm across. */
+function net(tone: Tone): string {
+  const [half, tall] = [16, 14.5];
+  const arc = (share: number) =>
+    `M0 ${-tall}C${n(-0.62 * half * share)} ${-tall} ${n(-half * share)} ${n(-0.72 * tall)} ${n(-half * share)} 0M0 ${-tall}C${n(0.62 * half * share)} ${-tall} ${n(half * share)} ${n(-0.72 * tall)} ${n(half * share)} 0`;
+  const rings = [0.2, 0.4, 0.6, 0.8].map((up) => {
+    const wide = half * Math.sqrt(1 - up ** 2.3);
+    return `M${n(-wide)} ${n(-up * tall)}Q0 ${n(-up * tall + 1.4)} ${n(wide)} ${n(-up * tall)}`;
+  });
+  const white = tone("#fbf7ee");
+  return (
+    `<path d="M${-half} 0C${-half} ${n(-0.72 * tall)} ${n(-0.62 * half)} ${-tall} 0 ${-tall}S${half} ${n(-0.72 * tall)} ${half} 0Q0 2.4 ${-half} 0Z" fill="${white}" fill-opacity=".2"/>` +
+    `<path d="${[0.22, 0.45, 0.68, 0.87].map(arc).join("")}M0 ${-tall}V1${rings.join("")}" fill="none" stroke="${white}" stroke-width=".3" stroke-opacity=".6"/>` +
+    `<path d="${arc(1)}" fill="none" stroke="${white}" stroke-width=".6"/>` +
+    `<path d="M${-half} 0Q0 2.4 ${half} 0" fill="none" stroke="${tone("#dd7a90")}" stroke-width="1.3" stroke-linecap="round"/><circle cy="${-tall - 0.8}" r="1" fill="${tone("#dd7a90")}"/>`
+  );
+}
+
+const PEEL =
+  "M0 -19C5 -19 9.6 -15.6 10.4 -8.4Q7.4 -6.6 6.4 -10Q4.4 -5.4 2 -10Q0 -5 -2 -10Q-4.4 -5.4 -6.4 -10Q-7.4 -6.6 -10.4 -8.4C-9.6 -15.6 -5 -19 0 -19Z";
+
+/** The peel of a pomelo in one piece, white inside, with its leaf. */
+const peelOf = (evening: Evening, tone: Tone): string =>
+  `<path d="${PEEL}" transform="translate(0 .9)" fill="${tone("#fbf6de")}"/>` +
+  round(evening, PEEL, tone("#cdd23f")) +
+  `<path d="M.4 -18.6Q5 -23.6 10.6 -20.4Q6.6 -16.6 .4 -18.6Z" fill="${tone("#4c9040")}"/><path d="M0 -18.6V-20.6" stroke="${tone("#2f5c2a")}" stroke-width=".9" stroke-linecap="round"/>`;
 
 /** A peeled pomelo that wears its own peel, as children do that evening. */
 function hatted(evening: Evening, tone: Tone): string {
   const fruit = oval(0, -7.4, 8, 7.5);
   const parts = "M0 -14.8V0M-3 -14Q-6.4 -7 -3.2 -.6M3 -14Q6.4 -7 3.2 -.6";
-  const peel =
-    "M0 -19C5 -19 9.6 -15.6 10.4 -8.4Q7.4 -6.6 6.4 -10Q4.4 -5.4 2 -10Q0 -5 -2 -10Q-4.4 -5.4 -6.4 -10Q-7.4 -6.6 -10.4 -8.4C-9.6 -15.6 -5 -19 0 -19Z";
   return (
     round(evening, fruit, tone("#f8e3b8")) +
     `<path d="${parts}" fill="none" stroke="${tone("#dcb27c")}" stroke-width=".5"/>` +
-    `<path d="${peel}" transform="translate(0 .9)" fill="${tone("#fbf6de")}"/>` +
-    round(evening, peel, tone("#cdd23f")) +
-    `<path d="M.4 -18.6Q5 -23.6 10.6 -20.4Q6.6 -16.6 .4 -18.6Z" fill="${tone("#4c9040")}"/><path d="M0 -18.6V-20.6" stroke="${tone("#2f5c2a")}" stroke-width=".9" stroke-linecap="round"/>`
+    peelOf(evening, tone)
   );
 }
 
