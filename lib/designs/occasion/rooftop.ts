@@ -1,6 +1,7 @@
 import { hash } from "../land/canvas";
 import type { NearSpot } from "../land/near";
 import type { Roof } from "../land/roof";
+import type { House } from "../land/spots";
 import { mix, n } from "../svg";
 import { type Evening, isSeen, light } from "./lights";
 import { paint } from "./paint";
@@ -219,21 +220,30 @@ function isBehind({ near, isFlipped }: NearSpot, { x, y }: Point) {
   );
 }
 
+/** The colours of such rows on New Year. */
+const ROW_COLORS = [FAIRY, "#ff9a8a", "#9fd0ff", FAIRY, "#a6e6b0", "#ffc2ec"];
+
 /** Rows of small bulbs on a few of the other roofs, each in one colour. */
-export function drawRoofLines(evening: Evening): string {
+export function drawRoofLines(
+  evening: Evening,
+  { most = 7, colors = ROW_COLORS, takes = ({ isFlat }: House) => isFlat } = {},
+): string {
   const { spots, seed, k } = evening;
   const { houses, near, landmark, clear } = spots;
-  const colors = [FAIRY, "#ff9a8a", "#9fd0ff", FAIRY, "#a6e6b0", "#ffc2ec"];
   const rows = houses
     .map((house, i) => ({ house, i, pick: hash(i, 9, seed + 62) }))
     .filter(
-      ({ house: { left, right, isFlat, air } }) =>
-        isFlat && air < 0.62 && right - left > 9 && left > 4 && right < 996,
+      ({ house }) =>
+        takes(house) &&
+        house.air < 0.62 &&
+        house.right - house.left > 9 &&
+        house.left > 4 &&
+        house.right < 996,
     )
     .sort((a, b) => a.pick - b.pick);
   const lit: { x: number; row: string }[] = [];
   for (const { house, i } of rows) {
-    if (lit.length === 7) break;
+    if (lit.length === most) break;
     const { left, right, top, air } = house;
     const middle = (left + right) / 2;
     if (lit.some(({ x }) => Math.abs(x - middle) < 58)) continue;
