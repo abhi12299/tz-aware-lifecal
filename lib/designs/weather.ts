@@ -194,19 +194,20 @@ export function drawWeather({
   if (isStorm) {
     // One bolt, from the cloud down to the hills, with thinner forks off it.
     let forks: string[] = [];
-    let all: number[] = [];
+    let all: [x: number, y: number][] = [];
+    let chance = random;
     const bolt = (x: number, y: number, end: number, step: number): string => {
       let [atX, atY] = [x, y];
       let path = `M${n(x)} ${n(y)}`;
       let slant = 0;
       while (atY < end) {
-        slant = slant * 0.6 + (random() - 0.5) * 0.9;
-        atX += (slant + (random() - 0.5) * 0.9) * step;
-        atY += step * (0.4 + random() * 0.8);
+        slant = slant * 0.6 + (chance() - 0.5) * 0.9;
+        atX += (slant + (chance() - 0.5) * 0.9) * step;
+        atY += step * (0.4 + chance() * 0.8);
         path += `L${n(atX)} ${n(atY)}`;
-        all.push(atX);
-        if (step > 20 && random() < 0.17)
-          forks.push(bolt(atX, atY, atY + 70 + random() * 170, step * 0.6));
+        all.push([atX, atY]);
+        if (step > 20 && chance() < 0.17)
+          forks.push(bolt(atX, atY, atY + 70 + chance() * 170, step * 0.6));
       }
       return path;
     };
@@ -215,12 +216,20 @@ export function drawWeather({
     const top = height * 0.34;
     let path = bolt(x, top, height * 0.64, 27);
     // It never comes down on what people have put out. If that is on its side,
-    // it strikes in the open part of the picture, as far from the Sun as it can.
+    // it strikes in the open part of the picture, as far from the Sun as it can,
+    // and rather not behind a name or a planet.
+    const isNear = ([x]: [number, number]) =>
+      near !== null && x > near.from - 45 && x < near.to + 45;
+    const isBehind = ([x, y]: [number, number]) =>
+      keepClear.some(
+        ([left, up, right, down]) =>
+          x > left - 14 && x < right + 14 && y > up - 14 && y < down + 14,
+      );
     const strikes = () =>
-      near
-        ? all.filter((at) => at > near.from - 45 && at < near.to + 45).length
-        : 0;
-    if (near) {
+      100 * all.filter(isNear).length + all.filter(isBehind).length;
+    if (near && all.some(isNear)) {
+      // The rain and all else stay where they are without a holiday.
+      chance = seededRandom(Math.floor(now.getTime() / HOUR) + 1);
       const [low, high] =
         near.from > 1000 - near.to
           ? [100, near.from - 90]
@@ -228,7 +237,7 @@ export function drawWeather({
       let best = { x, path, forks, hits: strikes() };
       for (let i = 0; i < 24 && best.hits > 0; i++) {
         [forks, all] = [[], []];
-        const places = [random(), random()].map((t) => low + t * (high - low));
+        const places = [chance(), chance()].map((t) => low + t * (high - low));
         x = places.sort(
           (a, b) => Math.abs(b - source.x) - Math.abs(a - source.x),
         )[0];
