@@ -13,6 +13,7 @@ import { kitefest, kites } from "./kites";
 import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
 import { lunar } from "./lunar";
+import { fire, flowers } from "./midsummer";
 import { party } from "./party";
 import type { Taken } from "./room";
 import type { Festive, Scene, When } from "./scene";
@@ -28,6 +29,8 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   lamps: diwali,
   lanterns: lunar,
   colors: holi,
+  flowers,
+  fire,
   pumpkin: halloween,
 };
 
