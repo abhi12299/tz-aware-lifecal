@@ -132,6 +132,14 @@ const DRAWINGS: {
   { custom: "pot", names: /^(Janmashtami)$/, countries: ["IN"] },
   // Swedes raise a pole with flowers. Everybody else lights a fire.
   { custom: "flowers", names: /^(Midsummer) Day$/, countries: ["SE"] },
+  // The dance is on the day before, which is listed but is no day off.
+  {
+    custom: "flowers",
+    names: /^(Midsummer Eve)$/,
+    countries: ["SE"],
+    isForAll: true,
+    hasNoEve: true,
+  },
   // Finland and Latvia list the evening of the fire as a day of its own.
   { custom: "fire", names: /^(Midsummer Eve)$/, hasNoEve: true },
   { custom: "fire", names: /^(Midsummer)(?: Day)?$/ },
@@ -307,11 +315,14 @@ export function occasionsAt({
   };
   return found
     .sort((a, b) => first(a.order, b.order))
-    .map(({ now: one }) => ({
-      ...one,
-      // Some calendars list the eve too, and the same fire belongs to both.
-      isEve: found.some(
-        ({ now: other }) => other.isEve && other.custom === one.custom,
-      ),
-    }));
+    .map(({ now: one }) => {
+      // Some calendars list the eve too, and the same picture belongs to both.
+      const same = found.filter(({ now }) => now.custom === one.custom);
+      return {
+        ...one,
+        name: one.name ?? same.find(({ now }) => now.name)?.now.name ?? null,
+        isDay: same.some(({ now }) => now.isDay),
+        isEve: same.some(({ now }) => now.isEve),
+      };
+    });
 }
