@@ -14,6 +14,7 @@ import {
 } from "./pumpkin";
 import type { Point } from "./room";
 import type { Festive, When } from "./scene";
+import { drift, SNOW, snowOf } from "./snow";
 
 /** How far the Sun is below the horizon at dawn, in degrees. */
 const DAWN = -6;
@@ -27,11 +28,12 @@ export const halloween: Festive = {
   isShown: isOut,
   place: () => highLedge,
   draw(scene) {
-    const { evening, sky, altitude, isDark, isDry, fly, onNear } = scene;
+    const { evening, sky, altitude, isDark, isDry, isFalling } = scene;
+    const { fly, onNear } = scene;
     // The candles are lit as the Sun gets low, before other lights.
     const strength = Math.max(evening.strength, ease(4, -3, altitude));
     const { land } = onNear(highLedge, (own, wall) =>
-      drawWall({ ...own, strength }, wall),
+      drawWall({ ...own, strength }, wall, isFalling),
     );
     return [
       isDark && isDry && evening.spots.isHome
@@ -58,6 +60,8 @@ const SIZE = {
   thread: 0.06,
   bowl: 0.25,
   sweet: 0.05,
+  /** How high snow lies on the wall. */
+  snow: 0.035,
   /** How thick the slab on the wall is, as in `ledge.ts`. */
   slab: 0.07,
 } as const;
@@ -68,7 +72,6 @@ const BULBS = ["#ff9130", "#ffe2b0", "#ff9130", "#b48cff"];
 const SWEETS = ["#a45fe0", "#ff8a2e", "#3fb59c", "#f0588f", "#ffd04a"];
 const STONE = "#cec2b0";
 const PLASTER = "#debe98";
-const SNOW = "#eef3fa";
 
 /** The medium one is on the post, and the small one stands before the big one. */
 function pumpkinsOn({ metre, foot, deep, post }: Ledge): Pumpkin[] {
@@ -131,10 +134,11 @@ function fitted(
 }
 
 /** All that is on the wall, from behind to the front. */
-function drawWall(evening: Evening, wall: Ledge): string {
-  const { metre } = wall;
+function drawWall(evening: Evening, wall: Ledge, isFalling: boolean): string {
+  const { metre, white } = wall;
   const pumpkins = pumpkinsOn(wall).map((one) => fitted(evening, wall, one));
-  const isLit = !evening.isRaining;
+  // In rain and snow the candles are out, and paper and sweets are taken in.
+  const isLit = !isFalling;
   const bows = bowsOn(wall);
   return (
     shades(evening, wall) +
@@ -142,10 +146,27 @@ function drawWall(evening: Evening, wall: Ledge): string {
     (isLit ? shine(evening, wall, pumpkins) : "") +
     wash(evening, wall, bows) +
     shadows(evening, wall, pumpkins) +
-    drawString(evening, wall, bows) +
-    // Nobody leaves sweets out in the rain.
-    (evening.isRaining ? "" : drawBowl(evening, wall)) +
-    pumpkins.map((one) => drawPumpkin(evening, metre, one, isLit)).join("")
+    drawString(evening, wall, bows, isFalling) +
+    (isFalling ? "" : drawBowl(evening, wall)) +
+    pumpkins
+      .map((one) => drawPumpkin(evening, metre, one, { isLit, white }))
+      .join("") +
+    (white > 0 ? snowOnWall(evening, wall) : "")
+  );
+}
+
+/** Snow on the edges of the slabs, which hides the feet of the pumpkins. */
+function snowOnWall(evening: Evening, wall: Ledge): string {
+  const { post, foot, metre, deep } = wall;
+  const edge = (from: Point, to: Point, seed: number) =>
+    drift(evening, [from, to], SIZE.snow * metre, seed);
+  // The slab on the post begins farther left at the back.
+  const start = { x: post.from - 19, y: post.top - 0.6 * deep };
+  return (
+    snowOf(evening, { x: 850 }, evening.horizon) +
+    // It goes on beyond the side of the picture, like the wall.
+    edge({ x: post.to, y: foot }, { x: 1024, y: foot }, 5) +
+    edge(start, { x: post.to + 8, y: post.top }, 6)
   );
 }
 
@@ -219,7 +240,7 @@ function drawFaces(evening: Evening, wall: Ledge): string {
     snowy,
     0.2 + 0.7 * up,
     1.05,
-    mix("#5c4152", SNOW, 0.2 * white),
+    mix("#5c4152", SNOW, 0.4 * white),
   );
   const front = tone(STONE, 0.26 + 0.16 * up, 0.86, "#4a3448");
   const end = tone(STONE, 0.12 + 0.8 * Math.max(0, -right), 0.6, "#241a30");
@@ -357,8 +378,9 @@ function drawString(
   evening: Evening,
   { metre, words }: Ledge,
   bows: Bow[],
+  isFalling: boolean,
 ): string {
-  const { isRaining, seed, strength, horizon } = evening;
+  const { seed, strength, horizon } = evening;
   const dark = mix(
     paint(evening, "#2c2732", horizon),
     "#4a3a58",
@@ -386,12 +408,12 @@ function drawString(
       const p = at(t);
       const wide = isGhost ? SIZE.ghost : [0.2, 0.18, 0.24][(i + j) % 3];
       const sway = 14 * (hash(i, j + 3, seed) - 0.5);
-      // Paper would not last in the rain, and must not hang into the words.
+      // It must not hang into the words.
       const isBeside =
         words &&
         p.x - 0.5 * wide * metre < words.right + 14 &&
         p.y + 0.4 * metre > words.top - 8;
-      if (isRaining || isBeside) return "";
+      if (isFalling || isBeside) return "";
       return paper(evening, p, metre, wide, isGhost, sway);
     }),
   );

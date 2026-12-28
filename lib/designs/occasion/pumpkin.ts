@@ -1,6 +1,8 @@
 import { clamp, mix, n } from "../svg";
 import { type Evening, light } from "./lights";
 import { lightOn, paint } from "./paint";
+import { SNOW } from "./snow";
+import { tone } from "./warm";
 
 /** A pumpkin with a face carved into it. */
 export interface Pumpkin {
@@ -69,6 +71,12 @@ export const FACES = {
   wink: `${round(-15, -49, 7.5, 9)}M7 -46Q16 -60 25 -46L22 -44Q16 -52 10 -44Z${smile(27, [-33, 7, 23], [8], [])}`,
 };
 
+/** Snow on its top, which hangs down between the ribs, and where it is bright. */
+const CAP =
+  "M-41 -60Q-43 -72 -31 -78Q-17 -83 0 -82Q17 -83 31 -78Q43 -72 41 -60Q35 -57 30 -64Q22 -59 14 -66Q6 -61 0 -67Q-8 -60 -15 -66Q-23 -58 -30 -64Q-36 -56 -41 -60Z";
+const CAP_TOP =
+  "M-40 -66Q-40 -73 -31 -78Q-17 -83 0 -82Q17 -83 31 -78Q40 -73 40 -66Q33 -65 29 -70Q21 -67 14 -72Q6 -69 0 -73Q-8 -68 -15 -72Q-23 -66 -30 -70Q-35 -64 -40 -66Z";
+
 /** The colours that go over a pumpkin, and its outline to keep them inside. */
 export function pumpkinShades({
   uid,
@@ -112,21 +120,21 @@ export function drawPumpkin(
   evening: Evening,
   metre: number,
   { x, foot, wide, tall, color, face }: Pumpkin,
-  isLit: boolean,
+  { isLit, white }: { isLit: boolean; white: number },
 ): string {
   const { uid, strength } = evening;
   const size = (wide * metre) / 100;
   const y = foot - 40 * size;
   const { right } = evening.spots.lamp;
   // The string of bulbs above gives it some colour after dark.
-  const skin = (tone: string, lit: number, dusk: string) =>
-    mix(paint(evening, tone, y, { lit, open: 1.25 }), dusk, 0.72 * strength);
+  const skin = (hue: string, lit: number, dusk: string) =>
+    mix(paint(evening, hue, y, { lit, open: 1.25 }), dusk, 0.72 * strength);
   const body = ribs
     .map(({ cx, rx, ry }) => {
       const way = cx / 50;
       const lit = lightOn(evening, 0) + 0.45 * way * right;
-      const tone = skin(color, Math.max(0.05, lit), "#c4570f");
-      return `<ellipse cx="${cx}" cy="-39" rx="${rx}" ry="${ry}" fill="${tone}" stroke="#7a2408" stroke-opacity=".5" stroke-width="1.5"/>`;
+      const rib = skin(color, Math.max(0.05, lit), "#c4570f");
+      return `<ellipse cx="${cx}" cy="-39" rx="${rx}" ry="${ry}" fill="${rib}" stroke="#7a2408" stroke-opacity=".5" stroke-width="1.5"/>`;
     })
     .join("");
   const over = ["round", "sunny", "skin"].map((id) => {
@@ -162,12 +170,21 @@ export function drawPumpkin(
           },
         )
       : "";
+  // Only the bulbs of the string are near it, so it stays cool.
+  const snowy = (color: string, lit: number, warm: number) =>
+    tone(evening, color, y, { lit, warm });
+  const cap =
+    white > 0
+      ? `<path d="${CAP}" fill="${snowy("#b9c6d8", 0.3, 0.3)}"/><path d="${CAP_TOP}" fill="${snowy(SNOW, 0.6, 0.42)}"/>`
+      : "";
   return (
     halo +
     `<g transform="translate(${n(x)} ${n(foot)})scale(${size.toFixed(3)} ${(size * tall).toFixed(3)})">` +
-    stem +
+    (cap ? "" : stem) +
     body +
     `<g clip-path="url(#${uid}gourd)">${over.join("")}</g>` +
+    // The stem comes out of the snow.
+    (cap && cap + stem) +
     holes +
     "</g>"
   );
