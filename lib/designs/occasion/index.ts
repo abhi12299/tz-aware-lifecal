@@ -8,6 +8,7 @@ import { christmas } from "./christmas";
 import { diwali } from "./diwali";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
 import { halloween } from "./halloween";
+import { handi } from "./handi";
 import { holi } from "./holi";
 import { kitefest, kites } from "./kites";
 import type { Lantern } from "./lanterns";
@@ -29,6 +30,7 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   lanterns: lunar,
   colors: holi,
   pumpkin: halloween,
+  pot: handi,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
