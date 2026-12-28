@@ -1,6 +1,7 @@
 import type { OccasionNow } from "@/lib/occasions/occasions";
 import type { Near, NearPlace } from "../land/near";
 import type { Firework } from "./fireworks";
+import type { Lantern } from "./lanterns";
 import type { Evening } from "./lights";
 import type { Taken } from "./room";
 import type { Air, Day, Drawing } from "./sky";
@@ -11,6 +12,8 @@ export interface Layer {
   sky?: string;
   land?: string;
   fireworks?: Firework[];
+  /** Paper lanterns that fly. */
+  lanterns?: Lantern[];
 }
 
 /** All that a holiday can ask about the view, and what it can draw with. */
