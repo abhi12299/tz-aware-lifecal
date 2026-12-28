@@ -1,5 +1,5 @@
 import { hash } from "../land/canvas";
-import type { Words } from "../land/near";
+import type { NearPlace, Outline } from "../land/near";
 import { type Roof, roof } from "../land/roof";
 import { clamp, mix, n } from "../svg";
 import { type Evening, glowOf, light } from "./lights";
@@ -70,13 +70,47 @@ const SHAPE: [at: number, half: number][] = [
   [1, 0.118],
 ];
 
+/** How far above the horizon the pole ends, the best height first. */
+const HIGH = [196, 181, 166, 150, 128, 106];
+/** Where it can stand if the carps fly to the left, and to the right. */
+const PLACES = {
+  left: [892, 912, 872, 932, 852, 832, 812, 792, 772],
+  right: [742, 716, 770, 790, 810, 832],
+};
+/** The lowest pole whose carps stay above the door. */
+const ABOVE_DOOR = 166;
+
+/**
+ * The roof next door on the side where the carps have room. The pole is thin and
+ * finds its own place, so only the house and the carps count.
+ */
+const windyRoof: NearPlace<Roof> = {
+  ...roof,
+  heights: HIGH.map((high) => ({
+    outline({ horizon, k }): Outline {
+      const [house, carps, floor] = [30, high - 28, -40].map(
+        (up) => horizon - up * k,
+      );
+      return [
+        [664, house],
+        [748, house],
+        [748.1, carps],
+        [884, carps],
+        [884.1, floor],
+        [1000, floor],
+      ];
+    },
+    draw: roof.draw,
+  })),
+};
+
 export const streamers: Festive = {
-  place: () => roof,
+  place: () => windyRoof,
   draw({ evening, isDark, isFalling, onNear }) {
     return [
       {
         defs: isDark ? glowOf(evening, "#ffd9a0") + poolOf(evening) : "",
-        ...onNear(roof, (own, near) => drawRoof(own, near, isFalling)),
+        ...onNear(windyRoof, (own, near) => drawRoof(own, near, isFalling)),
       },
     ];
   },
@@ -175,11 +209,9 @@ function strip(
 
 function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
   const { strength } = evening;
-  const { foot, metre, words } = near;
-  // Without a line of weather the columns of words begin higher up.
-  const end = evening.horizon + (words ? 172 : 142) * evening.k;
+  const { foot, metre } = near;
   const wind = windAt(evening);
-  const { rig, isOut } = findRig(evening, near, wind);
+  const { rig, isOut } = findRig(evening, near, wind, isIn);
   const { x, top, way } = rig;
   // A lamp on the kerb shines up at them.
   const lamp = { x: x + way * 0.95 * metre, y: foot - 0.13 * metre };
@@ -195,10 +227,7 @@ function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
     isOut[0] ? drawRibbons(evening, at(RIBBONS_DOWN), blow(9)) : "",
   ];
   return (
-    (strength > 0
-      ? besideWords(evening, words, end, drawGlow(evening, near)) +
-        doorway(evening, near)
-      : "") +
+    (strength > 0 ? drawLight(evening, near) : "") +
     drawPole(evening, near, rig) +
     (isIn ? "" : cloths.join("")) +
     drawWheel(evening, at(0.1), metre) +
@@ -206,17 +235,18 @@ function drawRoof(evening: Evening, near: Roof, isIn: boolean): string {
   );
 }
 
-/** Light on a wall, which stops short of the words beside and below it. */
-export function besideWords(
-  { uid }: Evening,
-  words: Words | null,
-  end: number,
-  lit: string,
-): string {
-  const beside = words
-    ? `H${n(words.right + 22)}V${n(words.top - 12)}H0Z`
-    : "H0Z";
-  return `<clipPath id="${uid}lit"><path d="M0 0H1090V${n(end)}${beside}"/></clipPath><g clip-path="url(#${uid}lit)">${lit}</g>`;
+/** The light on the house, which fades out before the words beside and below. */
+function drawLight(evening: Evening, near: Roof): string {
+  const { horizon, k } = evening;
+  const { from, foot, metre, words } = near;
+  // Without a line of weather the columns of words begin higher up.
+  const end = horizon + (words ? 172 : 142) * k;
+  return (
+    drawGlow(evening, near, {
+      deep: (end - foot) / metre,
+      ...(words && words.right + 18 > from && { start: words.right + 18 }),
+    }) + doorway(evening, near)
+  );
 }
 
 type Reach = (Point & { half: number })[];
@@ -247,7 +277,7 @@ function clothReach(
 }
 
 /** The sky without the stars that no line goes to. Those may be hidden. */
-function figuresOf(taken: Taken): Taken {
+export function figuresOf(taken: Taken): Taken {
   const { stars, lines } = taken;
   const isDrawn = ({ x, y }: Point) =>
     lines.some((ends) =>
@@ -256,15 +286,12 @@ function figuresOf(taken: Taken): Taken {
   return { ...taken, stars: stars.filter(isDrawn) };
 }
 
-/** The lowest pole whose carps stay above the door. */
-const ABOVE_DOOR = 166;
-
 /**
  * The first place for the pole where nothing in the sky is behind the carps. If
  * there is none, it is the one with most of them, and the others stay in. If it
  * can be, they do not hang before the door while there is light in it.
  */
-function findRig(evening: Evening, near: Roof, wind: number) {
+function findRig(evening: Evening, near: Roof, wind: number, isIn: boolean) {
   const { taken, spots, horizon, k, strength } = evening;
   const { metre, room } = near;
   const { landmark } = spots;
@@ -289,17 +316,18 @@ function findRig(evening: Evening, near: Roof, wind: number) {
         p.x - p.half < room.door.to &&
         p.y + 0.8 * p.half > room.door.top,
     );
-  const things = [{ long: METRES.ribbons.long, down: RIBBONS_DOWN }, ...CARPS];
-  const rigs = [196, 181, ABOVE_DOOR, 150, 128, 106].flatMap((high) =>
+  // In the rain there is only the pole.
+  const things = isIn
+    ? []
+    : [{ long: METRES.ribbons.long, down: RIBBONS_DOWN }, ...CARPS];
+  const rigs = HIGH.flatMap((high) =>
     ([-1, 1] as const).flatMap((way) =>
-      (way < 0 ? [892, 912, 872, 932, 852, 832] : [742, 716, 770, 832]).map(
-        (x) => {
-          const rig: Rig = { x, top: horizon - high * k, way };
-          const pole = poleReach(rig, metre);
-          const cloths = things.map((one) => clothReach(rig, one, metre, wind));
-          return { rig, high, pole, cloths };
-        },
-      ),
+      PLACES[way < 0 ? "left" : "right"].map((x) => {
+        const rig: Rig = { x, top: horizon - high * k, way };
+        const pole = poleReach(rig, metre);
+        const cloths = things.map((one) => clothReach(rig, one, metre, wind));
+        return { rig, high, pole, cloths };
+      }),
     ),
   );
   const figures = figuresOf(taken);
