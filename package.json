@@ -11,6 +11,7 @@
     "refresh-sky": "node scripts/refresh-sky-snapshot.mts",
     "refresh-landmarks": "node scripts/refresh-landmarks.mts",
     "refresh-regions": "node scripts/refresh-regions.mts",
+    "refresh-zones": "node scripts/refresh-zones.mts",
     "build-shortcuts": "node scripts/build-shortcuts.mts",
     "build-sky-maps": "node scripts/build-sky-maps.mts"
   },
