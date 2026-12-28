@@ -1,5 +1,6 @@
 import { ease } from "../noise";
 import { clamp } from "../svg";
+import type { Box } from "../weather";
 import type { Canvas, Rgb, Veil } from "./canvas";
 import type { Source } from "./light";
 import type { Spots } from "./spots";
@@ -43,7 +44,21 @@ export interface NearPlace<T extends Near = Near> {
    */
   isLater?: boolean;
   draw: (view: View, words: Words | null) => T;
+  /**
+   * For a high one that keeps clear of planets and names: the heights that it
+   * can stand at, the best one first. It waits until everything in the sky has
+   * its place, and then takes the side and the height with room.
+   */
+  heights?: {
+    outline: (view: Level, words: Words | null) => Outline;
+    draw: (view: View, words: Words | null) => T;
+  }[];
 }
+
+type Level = Pick<View, "horizon" | "k">;
+
+/** Corners of a top edge from left to right, on the right side. */
+export type Outline = [x: number, y: number][];
 
 /** Such a place as it is in the picture. */
 export interface NearSpot {
@@ -99,6 +114,57 @@ export function isNearLeft(
   return cost(1000 - to, 1000 - from) < cost(from, to);
 }
 
+/** Room between such a place and a planet or a name. */
+export const GAP = 8;
+
+/** The highest that an edge is between two places across. */
+function topOf(outline: Outline, from: number, to: number): number {
+  let top = Number.POSITIVE_INFINITY;
+  outline.slice(1).forEach(([x1, y1], i) => {
+    const [x0, y0] = outline[i];
+    if (to < x0 || from > x1) return;
+    for (const x of [Math.max(from, x0), Math.min(to, x1)])
+      top = Math.min(top, y0 + ((y1 - y0) * (x - x0)) / (x1 - x0));
+  });
+  return top;
+}
+
+/**
+ * The best height, and the side, where it stands before nothing that is in the
+ * sky. It never goes before a landmark if the other side has none.
+ */
+export function findRoom(
+  outlines: Outline[],
+  taken: Box[],
+  landmark: Spots["landmark"],
+  isLeft: boolean,
+): { isFlipped: boolean; height: number } {
+  const start = outlines[0][0][0];
+  const isBefore = (isFlipped: boolean) =>
+    landmark !== null &&
+    (isFlipped ? landmark.from < 1000 - start : landmark.to > start);
+  const sides = [isLeft, !isLeft].sort(
+    (a, b) => Number(isBefore(a)) - Number(isBefore(b)),
+  );
+  const isOneFree = isBefore(sides[0]) !== isBefore(sides[1]);
+  const spots = outlines.flatMap((outline, height) =>
+    (isOneFree ? sides.slice(0, 1) : sides).map((isFlipped) => {
+      const hits = taken.filter(([left, , right, bottom]) => {
+        const [a, b] = isFlipped ? [1000 - right, 1000 - left] : [left, right];
+        return bottom + GAP > topOf(outline, a, b);
+      });
+      return { isFlipped, height, hits: hits.length };
+    }),
+  );
+  // Without any room it is the lowest of those that hide the least.
+  return spots.reduce((best, one) =>
+    one.hits < best.hits ||
+    (one.hits === best.hits && best.hits > 0 && one.height > best.height)
+      ? one
+      : best,
+  );
+}
+
 /** Fills a shape with straight sides. */
 export function fill(
   canvas: Canvas,
@@ -110,8 +176,9 @@ export function fill(
   const at = corners.map(([x, y]) => [x * scale, canvas.row(y)]);
   const ys = at.map(([, y]) => y);
   const last = Math.min(rows, Math.ceil(Math.max(...ys)));
+  const cover = new Float64Array(width);
   for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < last; y++) {
-    const cover = new Map<number, number>();
+    let [first, end] = [width, 0];
     // Four lines to a dot keep slanting edges smooth.
     for (let part = 0; part < 4; part++) {
       const line = y + (part + 0.5) / 4;
@@ -123,12 +190,16 @@ export function fill(
       });
       const [a, b] = cuts.sort((p, q) => p - q);
       if (b === undefined) continue;
-      for (let x = Math.max(0, Math.floor(a)); x < Math.min(width, b); x++) {
-        const share = (Math.min(x + 1, b) - Math.max(x, a)) / 4;
-        cover.set(x, (cover.get(x) ?? 0) + share);
-      }
+      const from = Math.max(0, Math.floor(a));
+      const to = Math.min(width, Math.ceil(b));
+      for (let x = from; x < to; x++)
+        cover[x] += (Math.min(x + 1, b) - Math.max(x, a)) / 4;
+      first = Math.min(first, from);
+      end = Math.max(end, to);
     }
-    for (const [x, share] of cover)
-      canvas.dot(x, y, r, g, b, clamp(share, 0, 1), veil[y]);
+    for (let x = first; x < end; x++) {
+      canvas.dot(x, y, r, g, b, clamp(cover[x], 0, 1), veil[y]);
+      cover[x] = 0;
+    }
   }
 }
