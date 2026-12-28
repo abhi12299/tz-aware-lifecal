@@ -120,7 +120,7 @@ export async function GET(request: Request) {
     isLive ? getSkyData(PATIENCE) : NO_SKY,
     isLive && isInForecast(now) ? getForecast(place) : null,
     isLive ? getTerrain(place) : null,
-    isLive ? getFestivals(timezone) : null,
+    isLive ? getFestivals(timezone, place) : null,
   ]);
   const waited = Date.now() - startedAt;
   const land = searchParams.get("land") ?? "";

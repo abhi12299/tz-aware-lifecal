@@ -1,6 +1,7 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 import { type CalendarDate, minutesInTimezone } from "@/lib/calendar/date";
 import { fitsClock } from "@/lib/calendar/location";
+import { truthAt } from "./where";
 
 /** What people put out, and so what can be seen of it from a roof. */
 export type Custom =
@@ -8,8 +9,26 @@ export type Custom =
   | "lamps"
   | "lanterns"
   | "tree"
+  /** The same tree, but Christmas is in January. */
+  | "tree7"
   | "colors"
   | "party"
+  /** New Year in Japan. */
+  | "mochi"
+  | "pot"
+  | "flowers"
+  | "fire"
+  | "streamers"
+  | "children"
+  | "moon"
+  | "grill"
+  | "harvest"
+  | "boat"
+  | "tents"
+  | "water"
+  | "thread"
+  | "kitefest"
+  | "pumpkin"
   /** Nothing, so only the name shows. */
   | "none";
 
@@ -30,75 +49,137 @@ export interface Festival {
   custom: Custom;
 }
 
+const DAY = 86_400_000;
+
+const CHRISTMAS =
+  /^(?:Orthodox |Coptic |Catholic )?(Christmas)(?: Day)?(?: \((?:Orthodox|Catholic\/Protestant|regional holiday)\))?$/;
+const NEW_YEAR =
+  /^(?:Western |International )?(New Year)(?:'s)?(?: Day)?(?: Holiday)?(?: \(regional holiday\))?$/;
+
 /**
- * What is drawn for which holiday. When and where each one is kept comes from
- * the calendars, so there are no dates or lists of countries here. The part of
- * a name in brackets is the one that is shown.
+ * What is drawn for which holiday. When each one is kept comes from the
+ * calendars, so there are no dates of festivals here. The part of a name in
+ * brackets is the one that is shown.
  */
 const DRAWINGS: {
   custom: Custom;
   names: RegExp;
   /** Its plain name, where that is not a part of the one in the calendar. */
   called?: string;
-  /** Only in this country, where others use the name for a day of their own. */
-  country?: string;
-  /** Only on this day, where other days have the same name. */
-  day?: string;
+  /** Only in these countries, where others use the name for another day. */
+  countries?: string[];
+  /** Only on these days, where other days have the same name. */
+  days?: string[];
+  /** How many days later than the festival the calendar has it. */
+  late?: number;
   /** Also where it is not a day off. */
   isForAll?: boolean;
-  /** Countries that list it, but where only its name shows. */
-  named?: string[];
 }[] = [
   { custom: "lamps", names: /^(Diwali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/ },
   { custom: "colors", names: /^(Holi)\b|\((Holi)\)$/ },
-  { custom: "kites", names: /^(Independence Day)$/, country: "IN" },
+  { custom: "kites", names: /^(Independence Day)$/, countries: ["IN"] },
   {
     custom: "lanterns",
     names:
       /^((?:Chinese|Lunar|Vietnamese) New Year)(?:'s Day)?(?: \(First Day\))?$/,
   },
+  // The new year of the Moon in Korea, which is kept without lanterns.
+  { custom: "none", names: /^(Seollal)$/ },
+  { custom: "tree7", names: CHRISTMAS, days: ["01-06", "01-07"] },
+  { custom: "tree", names: CHRISTMAS },
   {
-    custom: "tree",
-    names:
-      /^(?:Orthodox |Coptic |Catholic )?(Christmas)(?: Day)?(?: \((?:Orthodox|Catholic\/Protestant|regional holiday)\))?$/,
-  },
-  {
-    custom: "party",
-    names:
-      /^(?:Western |International )?(New Year)(?:'s)?(?: Day)?(?: Holiday)?(?: \(regional holiday\))?$/,
-    day: "01-01",
+    custom: "mochi",
+    names: NEW_YEAR,
+    countries: ["JP"],
+    days: ["01-01"],
     isForAll: true,
-    named: ["BN", "SO"],
   },
+  { custom: "party", names: NEW_YEAR, days: ["01-01"], isForAll: true },
   // Taiwan, Slovakia and Cuba list it as the day of their state.
   {
     custom: "party",
     names: /^(?:Republic|Liberation) Day$/,
     called: "New Year",
-    day: "01-01",
+    days: ["01-01"],
   },
+  { custom: "pot", names: /^(Janmashtami)$/, countries: ["IN"] },
+  // Swedes raise a pole with flowers. Everybody else lights a fire.
+  { custom: "flowers", names: /^(Midsummer) Day$/, countries: ["SE"] },
+  { custom: "fire", names: /^(Midsummer(?: Eve)?)(?: Day)?$/ },
+  { custom: "fire", names: /^(St John's Day)$/, countries: ["LT"] },
+  { custom: "streamers", names: /^(Children's Day)$/, countries: ["JP"] },
+  // In Uruguay the calendar has the name for the day of the Three Kings.
+  {
+    custom: "children",
+    names: /^(?:International )?(Children's Day)$/,
+    countries: ["CV", "KR", "MD", "MN", "RO", "ST", "TW", "VU"],
+  },
+  { custom: "harvest", names: /^(Chuseok)$/ },
+  // On that evening families in Taiwan have a barbecue on the roof.
+  { custom: "grill", names: /^(Mid-Autumn Festival)$/, countries: ["TW"] },
+  { custom: "moon", names: /^(Mid-Autumn Festival)$/, isForAll: true },
+  {
+    custom: "moon",
+    names: /^Day after the Mid-Autumn-Festival$/,
+    called: "Mid-Autumn Festival",
+    countries: ["MO"],
+    late: 1,
+  },
+  { custom: "boat", names: /^(Dragon Boat Festival)$/ },
+  {
+    custom: "tents",
+    names:
+      /^(Nauryz|Nooruz|Nowruz|Navruz)(?: Holiday| Bayram| Celebration| National Holiday)?$/,
+  },
+  { custom: "water", names: /^(Songkran)(?: Holiday)?$|^Maha (Thingyan)\b/ },
+  { custom: "thread", names: /^(Raksha Bandhan)$/, isForAll: true },
+  { custom: "kitefest", names: /^(Makar Sankranti)$/, isForAll: true },
+  { custom: "pumpkin", names: /^(Halloween)$/, isForAll: true },
 ];
 
-/** The holidays of a country that there is something to draw for. */
+/** The holidays that there is something to draw for in a part of a country. */
 export function festivalsFrom(
   country: string,
   holidays: Holiday[],
+  region: string | null = null,
 ): Festival[] {
   return holidays.flatMap(({ date, name, isPublic }) => {
     const plain = name.replace(/[’´]/g, "'");
     for (const row of DRAWINGS) {
-      const { custom, names, called, day, isForAll, named } = row;
-      const only = row.country;
-      if ((only && only !== country) || !(isPublic || isForAll)) continue;
-      if (day && !date.endsWith(day)) continue;
+      const { custom, names, called, countries, days, late = 0 } = row;
+      if (countries && !countries.includes(country)) continue;
+      if (!isPublic && !row.isForAll) continue;
+      if (days && !days.some((day) => date.endsWith(day))) continue;
       const found = plain.match(names);
       const shown = called ?? found?.slice(1).find(Boolean);
       if (!found || !shown) continue;
-      const isNamed = named?.includes(country);
-      return [{ date, name: shown, custom: isNamed ? "none" : custom }];
+      const truth = truthAt(custom, country, region);
+      if (truth === "none") return [];
+      const on = new Date(Date.parse(date) - late * DAY);
+      return [
+        {
+          date: on.toISOString().slice(0, 10),
+          name: shown,
+          custom: truth === "drawn" ? custom : "none",
+        },
+      ];
     }
     return [];
   });
+}
+
+/**
+ * The same with days that the calendar of the country leaves out. They give way
+ * to a festival of its own on that day or on the next, which has an eve.
+ */
+export function withBorrowed(own: Festival[], borrowed: Festival[]) {
+  const gap = (a: Festival, b: Festival) =>
+    (Date.parse(a.date) - Date.parse(b.date)) / DAY;
+  const isAlone = (day: Festival) =>
+    own.every(
+      (one) => one.custom === "none" || ![0, 1].includes(gap(one, day)),
+    );
+  return [...own, ...borrowed.filter(isAlone)];
 }
 
 /** Its evenings, counted from the date itself, and the main one first. */
@@ -106,7 +187,15 @@ const EVENINGS: Partial<Record<Custom, number[]>> = {
   lamps: [0, -1],
   lanterns: [0, -1, 1],
   tree: [0, -1],
+  tree7: [0, -1],
   colors: [-1],
+  pot: [0],
+  flowers: [-1],
+  fire: [-1],
+  moon: [0],
+  grill: [0],
+  harvest: [0, -1],
+  pumpkin: [0],
 };
 /** On the last evening of the year people come together from this hour. */
 const PARTY_FROM = 21 * 60;
@@ -122,8 +211,6 @@ export interface OccasionNow {
   /** Only the evening before or after the main one. */
   isEve: boolean;
 }
-
-const DAY = 86_400_000;
 
 /** What people keep at a place on this day or evening, if anything. */
 export function occasionAt({
@@ -152,7 +239,7 @@ export function occasionAt({
     const isDay = on === today;
     const night = (EVENINGS[custom] ?? []).indexOf(evening - on);
     const isEve =
-      custom === "party"
+      custom === "party" || custom === "mochi"
         ? on === today + 1 && minutes >= PARTY_FROM
         : custom === "colors"
           ? night === 0

@@ -93,7 +93,8 @@ export const useTerrain = (viewer: Viewer | null) =>
 export const useFestivals = (viewer: Viewer | null) =>
   useLookup<Festival[]>(
     viewer,
-    ({ timezone }) => `/api/festivals?tz=${encodeURIComponent(timezone)}`,
+    (from) =>
+      `/api/festivals?tz=${encodeURIComponent(from.timezone)}&${where(from)}`,
   );
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";

@@ -1,5 +1,12 @@
+import type { Place } from "@/lib/astronomy/ephemeris";
 import { storedCopy } from "@/lib/stored-copy";
-import { type Festival, festivalsFrom, type Holiday } from "./occasions";
+import { regionAt } from "@/lib/terrain/region";
+import {
+  type Festival,
+  festivalsFrom,
+  type Holiday,
+  withBorrowed,
+} from "./occasions";
 
 const TIMEOUT = 10_000;
 /** How long the first phone in a country waits for its calendar. */
@@ -59,6 +66,14 @@ const NAMED: Record<string, string> = {
   US: "usa",
   VN: "vietnamese",
   ZA: "sa",
+};
+
+/**
+ * Days that are shown in a country although its own calendar leaves them out,
+ * and the country whose calendar has their dates.
+ */
+const BORROWED: Record<string, { from: string; names: RegExp }> = {
+  IN: { from: "GB", names: /^Halloween$/ },
 };
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
@@ -147,22 +162,40 @@ async function loadCalendar(name: string): Promise<Holiday[]> {
   return readCalendar(await response.text());
 }
 
+/** The last copy of the calendar of a country. Null if there is none yet. */
+function calendarOf(country: string): Promise<Holiday[] | null> {
+  const name = NAMED[country] ?? country.toLowerCase();
+  // The calendar is kept as it came, so that better rules count at once.
+  return storedCopy(["holidays", name], () => loadCalendar(name), {
+    fresh: FRESH,
+    good: Number.POSITIVE_INFINITY,
+    patience: PATIENCE,
+  });
+}
+
 /**
- * The festivals of the country that a timezone belongs to. Only the name of the
- * country is passed on. Null if they cannot be looked up, and then the picture
- * is that of an ordinary day.
+ * The festivals of the country that a timezone belongs to, and how they are kept
+ * in the part of it that a place is in. Only the name of the country is passed
+ * on. Null if they cannot be looked up, and then the picture is that of an
+ * ordinary day.
  */
 export async function getFestivals(
   timezone: string,
+  place: Place,
 ): Promise<Festival[] | null> {
   const country = countryOf(timezone);
   if (!country) return null;
-  const name = NAMED[country] ?? country.toLowerCase();
-  const holidays = await storedCopy(
-    ["holidays", name],
-    () => loadCalendar(name),
-    { fresh: FRESH, good: Number.POSITIVE_INFINITY, patience: PATIENCE },
-  );
-  // The calendar is kept as it came, so that better rules count at once.
-  return holidays && festivalsFrom(country, holidays);
+  const extra = BORROWED[country];
+  // Both at once, so that the second one makes nobody wait longer.
+  const [holidays, others] = await Promise.all([
+    calendarOf(country),
+    extra ? calendarOf(extra.from) : null,
+  ]);
+  if (!holidays) return null;
+  // Abroad with the clock of home, or right by a border, there is no region.
+  const area = regionAt(place);
+  const region = area?.country === country ? area.region : null;
+  const own = festivalsFrom(country, holidays, region);
+  const borrowed = (others ?? []).filter(({ name }) => extra.names.test(name));
+  return withBorrowed(own, festivalsFrom(country, borrowed, region));
 }
