@@ -13,12 +13,21 @@ import {
   TOP,
 } from "./pumpkin";
 import type { Point } from "./room";
-import type { Festive } from "./scene";
+import type { Festive, When } from "./scene";
+
+/** How far the Sun is below the horizon at dawn, in degrees. */
+const DAWN = -6;
+const NOON = 12 * 60;
+
+/** All day, and in the night after it until dawn. In the morning it is gone. */
+const isOut = ({ isDay, altitude }: When) => isDay || altitude < DAWN;
 
 /** Halloween: carved pumpkins on the terrace wall, and bats over the roofs. */
 export const halloween: Festive = {
+  isShown: isOut,
   place: () => highLedge,
-  draw({ evening, sky, minute, altitude, isDark, isDry, fly, onNear }) {
+  draw(scene) {
+    const { evening, sky, altitude, isDark, isDry, fly, onNear } = scene;
     // The candles are lit as the Sun gets low, before other lights.
     const strength = Math.max(evening.strength, ease(4, -3, altitude));
     const { land } = onNear(highLedge, (own, wall) =>
@@ -26,7 +35,7 @@ export const halloween: Festive = {
     );
     return [
       isDark && isDry && evening.spots.isHome
-        ? fly(drawBats(sky, batsAt(minute), evening.strength))
+        ? fly(drawBats(sky, batsAt(scene), evening.strength))
         : {},
       // The shade behind the words would make all of it dull.
       { defs: glowOf(evening, EMBER), over: land },
@@ -34,8 +43,11 @@ export const halloween: Festive = {
   },
 };
 
-/** Most bats are out in the evening, and fewer late in the night. */
-const batsAt = (minute: number) => (minute >= 12 * 60 ? 14 : 9);
+/** Most bats are out in the evening, fewer after midnight, and none before it. */
+function batsAt({ isDay, minute }: When): number {
+  if (minute >= NOON) return 14;
+  return isDay ? 0 : 9;
+}
 
 /** How big things are, in metres. */
 const SIZE = {
