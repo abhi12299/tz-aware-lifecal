@@ -133,11 +133,17 @@ const pool = (
  * Warm light from what is on the roof. It falls on the wall of the room, on the
  * floor, on the kerb and on the house below, and shows the shape of them all.
  */
-export function drawGlow(evening: Evening, roof: Roof): string {
+export function drawGlow(
+  evening: Evening,
+  roof: Roof,
+  /** Where the light on the house below begins, and how far down it goes. */
+  { start, deep = 2.3 }: { start?: number; deep?: number } = {},
+): string {
   const { uid } = evening;
   const { from, to, foot, metre, room, floor } = roof;
   const middle = (room.from + room.to) / 2;
   const half = (room.to - room.from) / 2;
+  const [left, right] = [start ?? middle - 420, middle + 440];
   const outline = (id: string, corners: [number, number][]) =>
     `<clipPath id="${uid}${id}"><path d="M${corners.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z"/></clipPath>`;
   const wall = [
@@ -171,7 +177,13 @@ export function drawGlow(evening: Evening, roof: Roof): string {
       [from, foot + 3 * metre],
     ]) +
     pool(evening, [middle + 40, foot], [330, 1.7 * metre], 1.25, "floor") +
-    pool(evening, [middle + 10, foot], [430, 2.3 * metre], 1.25, "front") +
+    pool(
+      evening,
+      [(left + right) / 2, foot],
+      [(right - left) / 2, deep * metre],
+      1.25,
+      "front",
+    ) +
     kerbs(evening, roof) +
     wall.join("")
   );
