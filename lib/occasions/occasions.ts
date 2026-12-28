@@ -1,7 +1,7 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 import { type CalendarDate, minutesInTimezone } from "@/lib/calendar/date";
 import { fitsClock } from "@/lib/calendar/location";
-import { truthAt } from "./where";
+import { isAtHome, truthAt } from "./where";
 
 /** What people put out, and so what can be seen of it from a roof. */
 export type Custom =
@@ -47,6 +47,12 @@ export interface Festival {
   /** Its plain name, for the words. */
   name: string;
   custom: Custom;
+  /** Kept in many countries, so it gives way to a festival of the country. */
+  isWorldwide?: boolean;
+  /** Not a day off. */
+  isMinor?: boolean;
+  /** At home in this part of the country. */
+  isLocal?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -74,6 +80,8 @@ const DRAWINGS: {
   late?: number;
   /** Also where it is not a day off. */
   isForAll?: boolean;
+  /** Kept in many countries, so a festival of the country comes first. */
+  isWorldwide?: boolean;
 }[] = [
   { custom: "lamps", names: /^(Diwali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/ },
   { custom: "colors", names: /^(Holi)\b|\((Holi)\)$/ },
@@ -85,8 +93,13 @@ const DRAWINGS: {
   },
   // The new year of the Moon in Korea, which is kept without lanterns.
   { custom: "none", names: /^(Seollal)$/ },
-  { custom: "tree7", names: CHRISTMAS, days: ["01-06", "01-07"] },
-  { custom: "tree", names: CHRISTMAS },
+  {
+    custom: "tree7",
+    names: CHRISTMAS,
+    days: ["01-06", "01-07"],
+    isWorldwide: true,
+  },
+  { custom: "tree", names: CHRISTMAS, isWorldwide: true },
   {
     custom: "mochi",
     names: NEW_YEAR,
@@ -94,13 +107,20 @@ const DRAWINGS: {
     days: ["01-01"],
     isForAll: true,
   },
-  { custom: "party", names: NEW_YEAR, days: ["01-01"], isForAll: true },
+  {
+    custom: "party",
+    names: NEW_YEAR,
+    days: ["01-01"],
+    isForAll: true,
+    isWorldwide: true,
+  },
   // Taiwan, Slovakia and Cuba list it as the day of their state.
   {
     custom: "party",
     names: /^(?:Republic|Liberation) Day$/,
     called: "New Year",
     days: ["01-01"],
+    isWorldwide: true,
   },
   { custom: "pot", names: /^(Janmashtami)$/, countries: ["IN"] },
   // Swedes raise a pole with flowers. Everybody else lights a fire.
@@ -134,7 +154,12 @@ const DRAWINGS: {
   { custom: "water", names: /^(Songkran)(?: Holiday)?$|^Maha (Thingyan)\b/ },
   { custom: "thread", names: /^(Raksha Bandhan)$/, isForAll: true },
   { custom: "kitefest", names: /^(Makar Sankranti)$/, isForAll: true },
-  { custom: "pumpkin", names: /^(Halloween)$/, isForAll: true },
+  {
+    custom: "pumpkin",
+    names: /^(Halloween)$/,
+    isForAll: true,
+    isWorldwide: true,
+  },
 ];
 
 /** The holidays that there is something to draw for in a part of a country. */
@@ -161,6 +186,9 @@ export function festivalsFrom(
           date: on.toISOString().slice(0, 10),
           name: shown,
           custom: truth === "drawn" ? custom : "none",
+          ...(row.isWorldwide && { isWorldwide: true }),
+          ...(!isPublic && { isMinor: true }),
+          ...(isAtHome(custom, region) && { isLocal: true }),
         },
       ];
     }
@@ -168,21 +196,7 @@ export function festivalsFrom(
   });
 }
 
-/**
- * The same with days that the calendar of the country leaves out. They give way
- * to a festival of its own on that day or on the next, which has an eve.
- */
-export function withBorrowed(own: Festival[], borrowed: Festival[]) {
-  const gap = (a: Festival, b: Festival) =>
-    (Date.parse(a.date) - Date.parse(b.date)) / DAY;
-  const isAlone = (day: Festival) =>
-    own.every(
-      (one) => one.custom === "none" || ![0, 1].includes(gap(one, day)),
-    );
-  return [...own, ...borrowed.filter(isAlone)];
-}
-
-/** Its evenings, counted from the date itself, and the main one first. */
+/** The evenings it is kept on, counted from the date itself. */
 const EVENINGS: Partial<Record<Custom, number[]>> = {
   lamps: [0, -1],
   lanterns: [0, -1, 1],
@@ -212,8 +226,20 @@ export interface OccasionNow {
   isEve: boolean;
 }
 
-/** What people keep at a place on this day or evening, if anything. */
-export function occasionAt({
+/**
+ * What people keep at a place on this day or evening. Nearly always that is one
+ * festival or none. If two meet, the first one here has the picture:
+ *
+ * 1. a festival of the country before one that is kept worldwide, also on the
+ *    evening before it,
+ * 2. a day off before one that is only listed, and the day itself before the
+ *    evening before another,
+ * 3. one that is at home in this part of the country.
+ *
+ * What has no drawing comes last. If the first one has nothing to show at that
+ * hour or in that weather, the next one may.
+ */
+export function occasionsAt({
   festivals,
   date: { year, month, day },
   now,
@@ -225,30 +251,47 @@ export function occasionAt({
   now: Date;
   timezone: string;
   place: Place;
-}): OccasionNow | null {
+}): OccasionNow[] {
   const today = Date.UTC(year, month - 1, day) / DAY;
   const minutes = minutesInTimezone(timezone, now);
   const ahead = today * 1440 + minutes - now.getTime() / 60_000;
-  if (!fitsClock(place, timezone, ahead)) return null;
+  if (!fitsClock(place, timezone, ahead)) return [];
 
   const evening = minutes < NOON ? today - 1 : today;
-  let best: (OccasionNow & { rank: number }) | null = null;
-  for (const { date, name, custom } of festivals) {
+  const found = festivals.flatMap((festival) => {
+    const { date, name, custom, isWorldwide, isMinor, isLocal } = festival;
     const on = Date.parse(date) / DAY;
-    if (Math.abs(on - today) > 2) continue;
+    if (Math.abs(on - today) > 2) return [];
     const isDay = on === today;
-    const night = (EVENINGS[custom] ?? []).indexOf(evening - on);
+    const isKept = (EVENINGS[custom] ?? []).includes(evening - on);
     const isEve =
       custom === "party" || custom === "mochi"
         ? on === today + 1 && minutes >= PARTY_FROM
-        : custom === "colors"
-          ? night === 0
-          : night > 0;
-    if (!isDay && !isEve && night < 0) continue;
-    // The day itself comes before the evening before another.
-    const rank = isDay ? 0 : isEve ? 2 : 1;
-    if (best && best.rank <= rank) continue;
-    best = { name: isDay ? name : null, custom, isDay, isEve, rank };
-  }
-  return best;
+        : isKept && evening !== on;
+    if (!isDay && !isEve && !isKept) return [];
+    const order = [
+      custom === "none",
+      isWorldwide,
+      isMinor,
+      !isDay,
+      isEve,
+      !isLocal,
+    ].map((one) => (one ? 1 : 0));
+    return [
+      { now: { name: isDay ? name : null, custom, isDay, isEve }, order },
+    ];
+  });
+  const first = (a: number[], b: number[]) => {
+    const at = a.findIndex((value, i) => value !== b[i]);
+    return at < 0 ? 0 : a[at] - b[at];
+  };
+  return found
+    .sort((a, b) => first(a.order, b.order))
+    .map(({ now: one }) => ({
+      ...one,
+      // Some calendars list the eve too, and the same fire belongs to both.
+      isEve: found.some(
+        ({ now: other }) => other.isEve && other.custom === one.custom,
+      ),
+    }));
 }

@@ -135,6 +135,10 @@ const RULES: Partial<Record<Custom, Rule>> = {
   water: { other: "drawn", named: ["TH-94", "TH-95", "TH-96"] },
 };
 
+/** Whether a day belongs to that part of a country more than to others. */
+export const isAtHome = (custom: Custom, region: string | null) =>
+  RULES[custom]?.drawn?.some((one) => one === region) ?? false;
+
 /** The part of a country counts before the country itself. */
 export function truthAt(
   custom: Custom,

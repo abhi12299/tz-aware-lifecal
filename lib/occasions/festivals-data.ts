@@ -1,12 +1,7 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 import { storedCopy } from "@/lib/stored-copy";
 import { regionAt } from "@/lib/terrain/region";
-import {
-  type Festival,
-  festivalsFrom,
-  type Holiday,
-  withBorrowed,
-} from "./occasions";
+import { type Festival, festivalsFrom, type Holiday } from "./occasions";
 
 const TIMEOUT = 10_000;
 /** How long the first phone in a country waits for its calendar. */
@@ -195,7 +190,6 @@ export async function getFestivals(
   // Abroad with the clock of home, or right by a border, there is no region.
   const area = regionAt(place);
   const region = area?.country === country ? area.region : null;
-  const own = festivalsFrom(country, holidays, region);
   const borrowed = (others ?? []).filter(({ name }) => extra.names.test(name));
-  return withBorrowed(own, festivalsFrom(country, borrowed, region));
+  return festivalsFrom(country, [...holidays, ...borrowed], region);
 }

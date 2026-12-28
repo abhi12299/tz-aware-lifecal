@@ -46,8 +46,16 @@ export interface Scene {
   fireworks: (count: number) => Layer;
 }
 
+/** What decides whether a holiday has anything to show at a moment. */
+export type When = Pick<
+  Scene,
+  "altitude" | "minute" | "isDay" | "isEve" | "isDark" | "isDry" | "isFalling"
+>;
+
 /** How a holiday is drawn. Each one has a file of its own. */
 export interface Festive {
+  /** Whether there is anything to see. Always, if this is left out. */
+  isShown?: (when: When) => boolean;
   /** The place close to us that its main thing is on, if there is one. */
   place?: (now: OccasionNow) => NearPlace | null;
   /** Whether more windows than usual are lit. */

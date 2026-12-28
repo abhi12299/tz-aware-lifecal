@@ -38,14 +38,14 @@ import {
   momentInTimezone,
 } from "@/lib/calendar/date";
 import { hoursOfLight, moonlight } from "@/lib/calendar/sky";
-import { occasionAt } from "@/lib/occasions/occasions";
+import { occasionsAt } from "@/lib/occasions/occasions";
 import { formatTemperature, weatherAt } from "@/lib/weather/forecast";
 import { behindClock } from "./clock";
 import { drawLand } from "./land";
 import { lightAt, mixLight } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { ease } from "./noise";
-import { drawOccasion, isLate, placeOf } from "./occasion";
+import { drawOccasion, isLate, pickOccasion, placeOf } from "./occasion";
 import { drawPlanet, planetReach } from "./planets";
 import { sunPicture } from "./sun-disc";
 import {
@@ -464,14 +464,16 @@ export const live: Design = {
       away: Math.cos(altitude * RAD) * Math.cos((azimuth - facing) * RAD),
     });
     const mist = weather && mistIn(weather, light, darkness);
-    const occasion = occasionAt({
+    const minute = minutesInTimezone(timezone, now);
+    const kept = occasionsAt({
       festivals: festivals ?? [],
       date: { year, month, day },
       now,
       timezone,
       place,
     });
-    const minute = minutesInTimezone(timezone, now);
+    const moment = { altitude: sun.altitude, minute, weather };
+    const occasion = pickOccasion(kept, moment);
     const rows = height < 1950 ? ROWS.short : ROWS.tall;
     const lead = weather
       ? `${weather.name}, ${formatTemperature(weather.celsius, timezone)}`

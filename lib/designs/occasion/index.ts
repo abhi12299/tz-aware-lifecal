@@ -11,21 +11,16 @@ import { type Evening, glowOf, mirrored } from "./lights";
 import { party } from "./party";
 import { drawPowder } from "./powder";
 import type { Taken } from "./room";
-import type { Festive, Layer, Scene } from "./scene";
+import type { Festive, Layer, Scene, When } from "./scene";
 import { drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
 import { drawTree, shadowOf } from "./tree";
 
 const tree: Festive = {
-  draw: ({ evening, isDark, isDay }) =>
-    isDark || isDay
-      ? [
-          {
-            defs: glowOf(evening) + shadowOf(evening),
-            land: drawTree(evening),
-          },
-        ]
-      : [],
+  isShown: ({ isDark, isDay }) => isDark || isDay,
+  draw: ({ evening }) => [
+    { defs: glowOf(evening) + shadowOf(evening), land: drawTree(evening) },
+  ],
 };
 
 /** One drawing for each custom. Those without one only show their name. */
@@ -35,31 +30,30 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   tree,
   tree7: tree,
   kites: {
-    draw: ({ isFlying, fly, sky }) => (isFlying ? [fly(drawKites(sky))] : []),
+    isShown: ({ altitude, isDry }) => altitude >= 3 && isDry,
+    draw: ({ fly, sky }) => [fly(drawKites(sky))],
   },
   lamps: {
-    draw: ({ evening, isDark, isEve, minute, fireworks }) =>
-      isDark
-        ? [
-            { defs: glowOf(evening), land: drawLamps(evening) },
-            fireworks(
-              minute >= 720 ? (isEve ? 1 : 5) : minute < 60 && !isEve ? 2 : 0,
-            ),
-          ]
-        : [],
+    isShown: ({ isDark }) => isDark,
+    draw: ({ evening, isEve, minute, fireworks }) => [
+      { defs: glowOf(evening), land: drawLamps(evening) },
+      fireworks(
+        minute >= 720 ? (isEve ? 1 : 5) : minute < 60 && !isEve ? 2 : 0,
+      ),
+    ],
   },
   lanterns: {
-    draw: ({ evening, isDark }) =>
-      isDark
-        ? [
-            {
-              defs: glowOf(evening, "#ff7a4a") + paperOf(evening),
-              land: drawStrands(evening, "lanterns", { most: 1 }),
-            },
-          ]
-        : [],
+    isShown: ({ isDark }) => isDark,
+    draw: ({ evening }) => [
+      {
+        defs: glowOf(evening, "#ff7a4a") + paperOf(evening),
+        land: drawStrands(evening, "lanterns", { most: 1 }),
+      },
+    ],
   },
   colors: {
+    isShown: ({ altitude, isDark, isDay, isEve, isFalling }) =>
+      (isEve && isDark) || (isDay && altitude >= 3 && !isFalling),
     draw({ evening, taken, altitude, isDark, isDay, isEve, isFalling }) {
       const layers: Layer[] = [];
       if (isEve && isDark)
@@ -75,6 +69,45 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
     },
   },
 };
+
+/** Hours and weather, as far as they matter for what people put out. */
+function whenAt(
+  { isDay, isEve }: OccasionNow,
+  { altitude, minute, weather }: Moment,
+): When {
+  const falling = weather?.falling ?? null;
+  return {
+    altitude,
+    minute,
+    isDay,
+    isEve,
+    isDark: strengthAt(altitude) >= 0.03,
+    isDry: !weather?.isFoggy && !falling,
+    isFalling: falling !== null,
+  };
+}
+
+interface Moment {
+  /** Height of the Sun in degrees, and minutes since midnight. */
+  altitude: number;
+  minute: number;
+  weather: Weather | null;
+}
+
+/** How far lights are up, from 0 by day to 1. */
+const strengthAt = (altitude: number) => ease(-0.5, -7, altitude);
+
+/**
+ * The one that has the picture, and the words: the first of them with anything
+ * to show at that moment, or else the first.
+ */
+export const pickOccasion = (kept: OccasionNow[], moment: Moment) =>
+  kept.find((now) => {
+    const festive = FESTIVE[now.custom];
+    return festive && (festive.isShown?.(whenAt(now, moment)) ?? true);
+  }) ??
+  kept[0] ??
+  null;
 
 /** The place close to us that its main thing is on. */
 export const placeOf = (now: OccasionNow) =>
@@ -98,7 +131,7 @@ interface Drawn {
  * It comes last: everything else has its place already, and this keeps clear.
  */
 export function drawOccasion({
-  occasion: { custom, isDay, isEve },
+  occasion,
   spots,
   taken,
   height,
@@ -125,7 +158,6 @@ export function drawOccasion({
   uid: string;
 }): Drawn | null {
   const k = height / 2174;
-  const isFoggy = weather?.isFoggy ?? false;
   const falling = weather?.falling ?? null;
   const hour = minute / 60;
   const { seed, landmark } = spots;
@@ -138,8 +170,11 @@ export function drawOccasion({
   };
   const sky = { taken: low, landmark, height, k, air, seed, uid };
 
-  const isDry = !isFoggy && !falling;
-  const strength = ease(-0.5, -7, sun.altitude);
+  const { custom, isEve } = occasion;
+  const moment = { altitude: sun.altitude, minute, weather };
+  const when = whenAt(occasion, moment);
+  const { isDry } = when;
+  const strength = strengthAt(sun.altitude);
   const evening: Evening = {
     spots,
     taken: low,
@@ -160,13 +195,7 @@ export function drawOccasion({
     evening,
     taken,
     sky: { ...sky, sunX: sun.x, hour },
-    altitude: sun.altitude,
-    minute,
-    isDay,
-    isEve,
-    isDark: strength >= 0.03,
-    isDry,
-    isFalling: falling !== null,
+    ...when,
     isFlying: sun.altitude >= 3 && isDry && spots.isHome,
     onNear<T extends Near>(
       place: NearPlace<T>,
@@ -191,7 +220,9 @@ export function drawOccasion({
       return { ...scene.fly(drawFireworks(show, fireworks)), fireworks };
     },
   };
-  const layers = FESTIVE[custom]?.draw(scene) ?? [];
+  const festive = FESTIVE[custom];
+  const isShown = festive && (festive.isShown?.(when) ?? true);
+  const layers = isShown ? festive.draw(scene) : [];
   if (!layers.some(({ sky, land }) => sky || land)) return null;
   const all = (of: "defs" | "sky" | "land") =>
     layers.map((layer) => layer[of] ?? "").join("");

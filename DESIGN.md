@@ -160,7 +160,7 @@ On a few days a year the people in the view put something out, and it is seen fr
 | Independence Day of India | Three paper kites, 17, 12.5 and 10 across, that lean with one wind | By day, elsewhere each hour |
 
 - In the moving preview the Sun and Moon first glide to their places. What people put out appears once they stand still, so that neither passes behind it.
-- One festival at a time. The day itself comes before the evening before another.
+- One festival at a time. If two meet, the country's own one comes before one that is kept worldwide (marked in the table of drawings: New Year, Christmas, Halloween), also on the evening before it. Among its own a day off comes before a day that is only listed, then the day itself before the evening before another, then the one that is at home in that part of the country. If the first one has nothing to show at that hour or in that weather, the next one may. The name in the words belongs to the one that is drawn.
 - Everything stands on something real: the roof next door, a ledge, a pole, a tree. Only what flies needs nothing: balloons, kites and fireworks. Fireworks and balloons can be over any land, because we stand on a house ourselves and somebody lives there. Without a town in sight there are four fireworks at most. Ice and open sea stay as they are, and only the name is there.
 - Nothing stands in front of a landmark. The set-up tree and the fire move to its nearest side. Powder stays below its foot, and where there is no room for that it goes up on both sides. Strings hang below it over a street, or between roofs beside it. Only what is as wide as the view, like a bridge, has a tree before it. The string of a kite ends well clear of its top, or it would look tied to it. Fireworks go up well above it, or beside it if it is slimmer than they are. A mountain is land like the rest.
 - Fireworks go no higher than .53 of the height, and .475 while there are ten. They may cover small stars without a name, never a line, a name or a disc. Behind trees and roofs their lowest trails may sink, but over water and fields they stay whole above the horizon.
@@ -197,7 +197,7 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does. In Brunei and Somalia public parties for it have been forbidden, so only the name is there. A row in the list of drawings can say so for a country.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
 - `lib/occasions/where.ts` says in which countries and in which parts of them a day is kept in the way that is drawn. Elsewhere there is only its name, or nothing. It can take a drawing away, but never adds a day. The part of a country comes from the position, looked up on the server in `lib/terrain/region.ts`, and only counts if it lies in the country of the timezone.
-- Halloween in India is the one day that a country has without its own calendar. Its date comes from the British calendar. It gives way to a festival of India on that day or on the next.
+- Halloween in India is the one day that a country has without its own calendar. Its date comes from the British calendar.
 
 ## Four calendars
 
@@ -229,6 +229,7 @@ These are settled. Do not reopen them in a review.
 - The seven balloons of New Year’s Day float loose in the sky. They only have to stay clear of the Sun, the Moon, names and landmarks.
 - Holidays are fun. Fireworks are there at New Year and Diwali wherever those are kept, also in Delhi, and paper flags on New Year’s Day. Bans on fireworks and missing proof for a detail are no reason to leave out joy. Which festival belongs to which place still needs a source.
 - Halloween is shown in all of India too, playful and not scary.
+- If two festivals fall on one day, the country’s own one has priority.
 - The things of a holiday are easy to see: near us, with light and contrast, at their real size.
 - The five designs stay. Dots is the original and must stay recognisable to people who already use it.
 
