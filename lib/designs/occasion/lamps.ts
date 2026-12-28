@@ -13,8 +13,17 @@ const burning = (hour: number) =>
  * have some each. By a lone tree or on a beach there is one row on the ground.
  */
 export function drawLamps(evening: Evening): string {
-  const { hour, isEve, isRaining, seed, k } = evening;
+  const { hour, isEve, isRaining, seed, k, horizon, spots } = evening;
+  const { near, landmark } = spots;
   const left = burning(hour);
+  /** Whether it would stand before the landmark, which has light of its own. */
+  const isBefore = ({ x }: Point) =>
+    landmark !== null && x > landmark.from - 6 && x < landmark.to + 6;
+  /** Whether the wall close to us stands before a place below the horizon. */
+  const isHidden = ({ x, y }: Point) =>
+    near !== null &&
+    (near.isFlipped ? 1000 - x : x) > near.near.from - 10 &&
+    y > horizon + 8 * k;
   // In rain only those under a roof stay lit, and there are few on the eve.
   const rows = placeRows(evening).filter(
     ({ isSheltered }) => isSheltered || !isRaining,
@@ -22,7 +31,8 @@ export function drawLamps(evening: Evening): string {
   return (isEve ? rows.slice(0, Math.ceil(rows.length / 3)) : rows)
     .flatMap(({ points, size, air, isWet }, row) =>
       points.map((p, i) => {
-        if (hash(i, row, seed + 700) > left) return "";
+        if (isBefore(p) || isHidden(p) || hash(i, row, seed + 700) > left)
+          return "";
         const dim = 0.74 + 0.26 * hash(i, row, seed + 701);
         const wide = 1.12 * size;
         const glow = 7.5 * size;
@@ -31,16 +41,18 @@ export function drawLamps(evening: Evening): string {
         if (!isWet) return lamp;
         // The water gives each one back, broken by its waves.
         const shine = [6, 10, 15].map((down, j) =>
-          light(
-            evening,
-            { x: p.x + 2 * hash(i, j, seed) - 1, y: p.y + down * k },
-            {
-              wide: 1.6 - 0.2 * j,
-              tall: 0.55,
-              glow: 0,
-              dim: dim * (0.5 - 0.13 * j),
-            },
-          ),
+          isHidden({ x: p.x, y: p.y + down * k })
+            ? ""
+            : light(
+                evening,
+                { x: p.x + 2 * hash(i, j, seed) - 1, y: p.y + down * k },
+                {
+                  wide: 1.6 - 0.2 * j,
+                  tall: 0.55,
+                  glow: 0,
+                  dim: dim * (0.5 - 0.13 * j),
+                },
+              ),
         );
         return lamp + shine.join("");
       }),

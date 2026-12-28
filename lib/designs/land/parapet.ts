@@ -1,4 +1,5 @@
-import type { Rgb } from "./canvas";
+import { clamp } from "../svg";
+import type { Canvas, Rgb, Veil } from "./canvas";
 import { blend, under } from "./light";
 import {
   fill,
@@ -18,6 +19,8 @@ import { type View, veilFor } from "./view";
 export interface Parapet extends Near {
   horizon: number;
   k: number;
+  /** The columns of words begin below this, so nothing goes down farther. */
+  low: number;
   /** The nearest and the farthest place on it, in metres from us. */
   near: number;
   far: number;
@@ -43,8 +46,8 @@ const POST = { out: 0.05, long: 0.34, tall: 0.06 };
 const CAP = 0.035;
 
 const SNOW: Rgb = [238, 243, 250];
-const PLASTER: Rgb = [240, 222, 192];
-const STONE: Rgb = [214, 200, 180];
+const PLASTER: Rgb = [252, 218, 160];
+const STONE: Rgb = [226, 208, 182];
 
 export const parapet: NearPlace<Parapet> = {
   busy: [650, 1000],
@@ -102,9 +105,10 @@ export function facesOf(
       project(wall, a, DOWN + SLAB.tall, near),
       project(wall, a, DOWN + SLAB.tall, far),
     ],
+    // It begins where the slab stops hiding it.
     side: [
-      project(wall, RIGHT, DOWN + SLAB.tall, far),
-      project(wall, RIGHT, DOWN + SLAB.tall, near),
+      project(wall, a, DOWN + SLAB.tall, far),
+      project(wall, a, DOWN + SLAB.tall, near),
       project(wall, RIGHT, DOWN + 0.5, near),
       project(wall, RIGHT, DOWN + 0.5, far),
     ],
@@ -126,6 +130,32 @@ export function facesOf(
   };
 }
 
+/**
+ * Fills a side whose ends are upright, from its top edge down to the heights at
+ * its two ends. That is much quicker than `fill` for a large one.
+ */
+function upright(
+  canvas: Canvas,
+  [[x0, y0], [x1, y1]]: [Corner, Corner],
+  [low0, low1]: [number, number],
+  [r, g, b]: Rgb,
+  veil: Veil,
+) {
+  const { scale, width, rows } = canvas;
+  const [from, to] = [x0 * scale, x1 * scale];
+  const last = Math.min(width, Math.ceil(to));
+  for (let x = Math.max(0, Math.floor(from)); x < last; x++) {
+    const wide = Math.min(x + 1, to) - Math.max(x, from);
+    const share = clamp((x + 0.5 - from) / (to - from), 0, 1);
+    const top = canvas.row(y0 + (y1 - y0) * share);
+    const low = Math.min(rows, canvas.row(low0 + (low1 - low0) * share));
+    for (let y = Math.max(0, Math.floor(top)); y < low; y++) {
+      const tall = Math.min(y + 1, low) - Math.max(y, top);
+      canvas.dot(x, y, r, g, b, wide * tall, veil[y]);
+    }
+  }
+}
+
 function drawParapet(view: View, words: Words | null): Parapet {
   const { canvas, lamp, look, horizon, k } = view;
   const veil = veilFor(view, NEAR_AIR, 150);
@@ -138,6 +168,8 @@ function drawParapet(view: View, words: Words | null): Parapet {
     ...base,
     near: NEAR,
     far: FAR,
+    // Without a forecast there is no line of weather, and they begin higher up.
+    low: horizon + (words ? 172 : 142) * k,
     from,
     to: 1010,
     foot,
@@ -164,9 +196,9 @@ function drawParapet(view: View, words: Words | null): Parapet {
       project(base, right, down, a),
       project(base, right, down, b),
     ];
-    fill(canvas, [p, q, [q[0], bottom], [p[0], bottom]], color, veil);
+    upright(canvas, [p, q], [bottom, bottom], color, veil);
   };
-  const plaster = under(PLASTER, lamp, 0.1 + 0.8 * left, 0.68);
+  const plaster = under(PLASTER, lamp, 0.24 + 0.7 * left, 0.86);
   const bright = under(snowy(STONE), lamp, 0.2 + 0.7 * lamp.up, 1.05);
   const { top, slab } = facesOf(wall);
 
@@ -175,8 +207,8 @@ function drawParapet(view: View, words: Words | null): Parapet {
   const [a, b] = [RIGHT - POST.out, RIGHT + THICK + POST.out];
   side(a, [end, FAR], above, plaster);
   const [p, q] = [project(base, a, above, FAR), project(base, b, above, FAR)];
-  const face = under(PLASTER, lamp, 0.2 + 0.16 * lamp.up, 0.76);
-  fill(canvas, [p, q, [q[0], bottom], [p[0], bottom]], face, veil);
+  const face = under(PLASTER, lamp, 0.3 + 0.16 * lamp.up, 0.9);
+  upright(canvas, [p, q], [bottom, bottom], face, veil);
   const [c, d] = [a - 0.03, b + 0.03];
   fill(
     canvas,
@@ -194,20 +226,23 @@ function drawParapet(view: View, words: Words | null): Parapet {
 
   side(RIGHT, [FAR, NEAR], DOWN, plaster);
   // What the slab throws on the side below it.
-  const dark = under(PLASTER, lamp, 0, 0.42);
-  const low = DOWN + SLAB.tall;
-  fill(
+  const dark = under(PLASTER, lamp, 0, 0.6);
+  const edge = DOWN + SLAB.tall;
+  const shade = edge + 0.02 + 0.02 * lamp.up;
+  upright(
     canvas,
-    [
-      project(base, RIGHT, low, FAR),
-      project(base, RIGHT, low, NEAR),
-      project(base, RIGHT, low + 0.03 + 0.03 * lamp.up, NEAR),
-      project(base, RIGHT, low + 0.03 + 0.03 * lamp.up, FAR),
-    ],
+    [project(base, RIGHT, edge, FAR), project(base, RIGHT, edge, NEAR)],
+    [project(base, RIGHT, shade, FAR)[1], project(base, RIGHT, shade, NEAR)[1]],
     dark,
     veil,
   );
-  fill(canvas, slab, under(STONE, lamp, 0.12 + 0.8 * left, 0.8), veil);
+  upright(
+    canvas,
+    [slab[0], slab[1]],
+    [slab[3][1], slab[2][1]],
+    under(STONE, lamp, 0.22 + 0.7 * left, 0.94),
+    veil,
+  );
   fill(canvas, top, bright, veil);
   return wall;
 }
