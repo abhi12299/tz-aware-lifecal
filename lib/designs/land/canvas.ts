@@ -156,9 +156,15 @@ export class Canvas {
     const { data, width, rows } = this;
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < width >> 1; x++) {
-        const [a, b] = [(y * width + x) * 4, (y * width + width - 1 - x) * 4];
-        for (let i = 0; i < 4; i++)
-          [data[a + i], data[b + i]] = [data[b + i], data[a + i]];
+        const a = (y * width + x) * 4;
+        const b = (y * width + width - 1 - x) * 4;
+        // Most of a layer is empty, on both sides.
+        if (data[a + 3] === 0 && data[b + 3] === 0) continue;
+        for (let i = 0; i < 4; i++) {
+          const kept = data[a + i];
+          data[a + i] = data[b + i];
+          data[b + i] = kept;
+        }
       }
   }
 
