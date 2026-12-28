@@ -52,7 +52,8 @@ const HIGH = {
   frontPier: 0.59,
   side: 0.25,
   sidePier: 0.42,
-  hook: 0.335,
+  /** So low that the rope passes before the edge of the wall behind it. */
+  hook: 0.265,
   /** The slab over a window that keeps the rain off, and the window below. */
   slab: -0.55,
   window: -0.66,

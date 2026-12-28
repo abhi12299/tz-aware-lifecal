@@ -69,7 +69,7 @@ const tone = (
   );
 
 const stop = (at: number, color: string, share: number) =>
-  `<stop offset="${at}" stop-color="${color}" stop-opacity="${n(share)}"/>`;
+  `<stop offset="${n(at)}" stop-color="${color}" stop-opacity="${n(share)}"/>`;
 
 /** A round light or shadow at a place, in the colours of its stops. */
 const roundAt = (id: string, { x, y }: Point, r: number, stops: string) =>
@@ -103,6 +103,10 @@ function drawWarmth(evening: Evening, near: Lane): string {
   const wall = boxPath({ ...front, to: side[0][0] }) + boxPath(first);
   const house = `M${side.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z${boxPath(second)}`;
   const end = LOWEST * horizon;
+  // Brightest around the pot. At its edges the wall is nearly as dark as the
+  // night, or it would be a bright block below a quiet sky. It reaches a little
+  // farther to where the shadow of the pot is.
+  const heart = { x: hook.x - 18, y: hook.y + 0.42 * metre };
   // The house close to us hides a part of the second window.
   const glass = panes
     .map((pane) => ({
@@ -117,20 +121,28 @@ function drawWarmth(evening: Evening, near: Lane): string {
     `<defs>` +
     roundAt(
       `${uid}cream`,
-      { x: hook.x - 20, y: hook.y + 0.3 * metre },
-      1.32 * metre,
-      stop(0, "#ffd79c", 1) +
-        stop(0.35, "#f3b06c", 0.88) +
-        stop(0.7, "#b9703f", 0.5) +
-        stop(1, "#7a4030", 0),
+      heart,
+      1.12 * metre,
+      stop(0, "#cf935a", 0.95) +
+        stop(0.36, "#aa6c40", 0.8) +
+        stop(0.66, "#6d4232", 0.42) +
+        stop(1, "#3a2428", 0),
+    ) +
+    roundAt(
+      `${uid}lip`,
+      heart,
+      1.1 * metre,
+      stop(0.35, "#ffcf9a", 0.62) + stop(1, "#ffcf9a", 0),
     ) +
     roundAt(
       `${uid}teal`,
-      { x: second.from + 20, y: second.foot },
-      1.15 * metre,
-      stop(0, "#4fb9ac", 1) + stop(0.4, "#2c8a88", 0.8) + stop(1, "#14454f", 0),
+      { x: second.from + 6, y: second.foot + 0.08 * metre },
+      0.8 * metre,
+      stop(0, "#2f938c", 0.9) +
+        stop(0.45, "#1f6a6d", 0.55) +
+        stop(1, "#123c46", 0),
     ) +
-    `<linearGradient id="${uid}pane" gradientUnits="userSpaceOnUse" x1="0" y1="${n(end - 0.36 * metre)}" x2="0" y2="${n(end)}">${stop(0, "#ffc766", 1)}${stop(0.4, "#ffab48", 0.85)}${stop(1, "#f0a04c", 0)}</linearGradient></defs>` +
+    `<linearGradient id="${uid}pane" gradientUnits="userSpaceOnUse" x1="0" y1="${n(end - 0.36 * metre)}" x2="0" y2="${n(end)}">${stop(0, "#ffc766", 0.72)}${stop(0.4, "#ffab48", 0.6)}${stop(1, "#f0a04c", 0)}</linearGradient></defs>` +
     fill("cream", wall) +
     fill("teal", house) +
     fill("pane", glass.map(boxPath).join("")) +
@@ -139,32 +151,68 @@ function drawWarmth(evening: Evening, near: Lane): string {
 }
 
 /** The slabs on both walls catch the light, which shows their shape. */
-function edges({ strength }: Evening, { front, side }: Lane): string {
+function edges(
+  { uid, strength }: Evening,
+  { front, side, piers }: Lane,
+): string {
   const [a, b] = side;
   const half = 0.028 * front.metre;
-  return `<path d="M${n(front.from - 5)} ${n(front.top + half)}H${n(a[0] - 3)}M${n(a[0] - 3)} ${n(a[1] + 1.4 * half)}L${n(b[0])} ${n(b[1] + 1.6 * half)}" stroke="#ffcf9a" stroke-width="${n(2 * half)}" stroke-opacity="${n(0.55 * strength)}"/>`;
+  const y = n(front.top + half);
+  // The pier stands on it, so its end is before that.
+  return `<path d="M${n(piers[0].from - 5)} ${y}H${n(a[0] - 3)}M${n(a[0] - 3)} ${n(a[1] + 1.4 * half)}L${n(b[0])} ${n(b[1] + 1.6 * half)}" stroke="url(#${uid}lip)" stroke-width="${n(2 * half)}" stroke-opacity="${n(strength)}"/>`;
 }
 
-/** In the Sun the pot throws a soft shadow on the front across the lane. */
+/** From here on the bulbs are stronger than the last light of the Sun. */
+const BULBS_WIN = 0.75;
+
+/**
+ * Which side the light on the pot comes from: -1 left, 1 right. After dark that
+ * is the house close to us, where the string of bulbs is nearest.
+ */
+const sideOf = ({ strength, spots: { lamp } }: Evening) =>
+  strength > BULBS_WIN || lamp.right > 0 ? 1 : -1;
+
+/** The pot with all that is above it, as one shape, 100 across like the pot. */
+const DROP =
+  "M0 -96C-10 -66 -50 -42 -50 0C-50 27 -28 43 0 43C28 43 50 27 50 0C50 -42 10 -66 0 -96Z";
+/** Its shadow is several of them, one in the other, so its edge is soft. */
+const SOFT = [1.14, 1.07, 1, 0.93, 0.86, 0.79, 0.72];
+
+/**
+ * The pot hangs more than a metre before the wall, so its shadow is well apart
+ * from it, lower and to the side. No coconut can be told in it, or it would look
+ * like somebody's head and shoulders.
+ */
 function drawShadow(evening: Evening, { front, side, hook }: Lane): string {
   const { strength, spots, uid } = evening;
   const { direct, up } = spots.lamp;
-  const share = (1 - strength) * ease(0.15, 0.6, direct[0]);
-  if (share === 0) return "";
   const { metre } = front;
-  // Farther to the side it would not look like the shadow of this pot.
-  const at = {
-    x: hook.x + 0.36 * castOf(evening) * metre,
-    y: hook.y + (0.5 + 0.12 * up) * metre,
-  };
-  const r = 0.66 * SIZE.pot * metre;
-  const wall = {
-    from: Math.max(front.from, at.x - r),
-    to: Math.min(side[0][0], at.x + r),
-    top: Math.max(front.top, at.y - r),
-    foot: at.y + r,
-  };
-  return `<defs>${roundAt(`${uid}cast`, at, r, stop(0.5, "#3a3340", 0.24) + stop(1, "#3a3340", 0))}</defs><path d="${boxPath(wall)}" fill="url(#${uid}cast)" fill-opacity="${n(share)}"/>`;
+  const isLit = strength > BULBS_WIN;
+  const share = isLit
+    ? 0.2 * ease(BULBS_WIN, 1, strength)
+    : 0.28 * (1 - strength) * ease(0.15, 0.6, direct[0]);
+  if (share < 0.02) return "";
+  const aside = -sideOf(evening) * (0.5 + 0.06 * Math.abs(castOf(evening)));
+  const down = (0.09 + 0.06 * up) * metre;
+  // The wall is farther off than the pot, so all of it is a little smaller.
+  const size = (SIZE.pot * metre) / 100;
+  const x = hook.x + aside * metre;
+  const y = hook.y + down + (POT * SIZE.pot * hook.metre) / 100;
+  const each = 1 - (1 - share) ** (1 / SOFT.length);
+  const drops = SOFT.map(
+    (by) =>
+      `<path transform="translate(${n(x)} ${n(y)})scale(${(size * by).toFixed(3)})" d="${DROP}"/>`,
+  ).join("");
+  // The shadow of the rope goes up to both sides as far as the wall does.
+  const top = y - 96 * size;
+  const wall = { ...front, to: side[0][0], top: front.top + 0.1 * metre };
+  const long = 4 * (top - wall.top);
+  const rope = `M${n(x - long)} ${n(wall.top)}L${n(x)} ${n(top)}L${n(x + long)} ${n(wall.top)}`;
+  const color = isLit ? "#1f131c" : "#3a3340";
+  return (
+    `<clipPath id="${uid}front"><path d="${boxPath(wall)}"/></clipPath>` +
+    `<g clip-path="url(#${uid}front)"><g fill="${color}" fill-opacity="${each.toFixed(3)}">${drops}</g><path d="${rope}" fill="none" stroke="${color}" stroke-width="2.6" stroke-opacity="${n(0.4 * share)}"/></g>`
+  );
 }
 
 const BULBS = [BULB, "#ffc65a", RED, "#6fd0a0"];
@@ -200,7 +248,7 @@ function drawBulbs(evening: Evening, { front, side }: Lane): string {
       if (x > 1000 + r) return "";
       const glass = mix(paint(evening, color, at), color, strength);
       return (
-        light(evening, { x, y: at }, { color, wide: r, glow: 9 * r }) +
+        light(evening, { x, y: at }, { color, wide: r, glow: 8 * r }) +
         `<circle cx="${n(x)}" cy="${n(at)}" r="${n(r)}" fill="${glass}"/>`
       );
     }),
@@ -331,6 +379,9 @@ function strip(evening: Evening, { x, y, metre }: Place, color: string) {
   return `<path d="${d}" fill="none" stroke="${tone(evening, color, y)}" stroke-width="${n(wide)}"/>`;
 }
 
+/** How far below the rope its middle is, in the measure of the pot. */
+const POT = 98;
+
 /** The pot is drawn as if it was 100 across, around the middle of its belly. */
 const BODY =
   "M-21 -43C-24 -34 -50 -28 -50 0C-50 27 -28 43 0 43C28 43 50 27 50 0C50 -28 24 -34 21 -43Z";
@@ -339,11 +390,12 @@ const BODY =
 function drawPot(evening: Evening, hook: Place): string {
   const { uid, strength, spots } = evening;
   const size = (SIZE.pot * hook.metre) / 100;
-  const y = hook.y + 108 * size;
+  const y = hook.y + POT * size;
   const day = 1 - strength;
+  const lit = sideOf(evening);
   const bright = {
-    x: 26 * clamp(1.8 * spots.lamp.right, -1, 1) * day,
-    y: -16,
+    x: 26 * (day > 0.5 ? clamp(1.8 * spots.lamp.right, -1, 1) : 0.7 * lit),
+    y: -18,
   };
   const clay = roundAt(
     `${uid}clay`,
@@ -356,6 +408,7 @@ function drawPot(evening: Evening, hook: Place): string {
   );
   const color = (hex: string, by = 1, dim = 0.05) =>
     tone(evening, hex, y - 20, { by, dim });
+  const rimlight = `<linearGradient id="${uid}rim" gradientUnits="userSpaceOnUse" x1="${50 * lit}" y1="-22" x2="${10 * lit}" y2="8">${stop(0, "#fff0c8", 0.5 + 0.3 * strength)}${stop(0.6, "#ffd890", 0.25)}${stop(1, "#ffd890", 0)}</linearGradient>`;
   /** A band around it. We look at it from a little above. */
   const band = (at: number, wide: number, hex: string) =>
     `<path d="M-54 ${at - 4}Q0 ${at + 8} 54 ${at - 4}" fill="none" stroke="${color(hex)}" stroke-width="${wide}"/>`;
@@ -380,7 +433,7 @@ function drawPot(evening: Evening, hook: Place): string {
       )
       .join("")}" fill="${color(hex)}"/>`;
   const body =
-    `<defs>${clay}<clipPath id="${uid}pot"><path d="${BODY}"/></clipPath></defs>` +
+    `<defs>${clay}${rimlight}<clipPath id="${uid}pot"><path d="${BODY}"/></clipPath></defs>` +
     `<g clip-path="url(#${uid}pot)"><path d="${BODY}" fill="${color("#d8402a")}"/>` +
     band(0, 17, "#1687a0") +
     band(-10, 3, "#ffd23c") +
@@ -388,13 +441,15 @@ function drawPot(evening: Evening, hook: Place): string {
     dots +
     teeth(-13, -10, "#fff4dc") +
     teeth(13, 11, "#fff4dc") +
-    `<path d="${BODY}" fill="url(#${uid}clay)"/></g>`;
+    `<path d="${BODY}" fill="url(#${uid}clay)"/>` +
+    // Light from the side runs along one edge of it, and only there.
+    `<path d="${BODY}" fill="none" stroke="url(#${uid}rim)" stroke-width="9"/></g>`;
   const rim =
     `<path d="M-27 -48Q0 -40 27 -48L25 -41Q0 -33 -25 -41Z" fill="${color("#b8331f")}"/>` +
     `<ellipse cy="-48" rx="27" ry="5" fill="${color("#fffaf0", 1.2)}" stroke="${color("#b8331f")}" stroke-width="2.4"/>`;
   const cord = (d: string) =>
     `<path d="${d}" fill="none" stroke="${color("#6f4c25")}" stroke-width="4"/><path d="${d}" fill="none" stroke="${color("#c79a58")}" stroke-width="2.4"/>`;
-  const net = cord("M0 -108L-28 -46M0 -108L28 -46");
+  const net = cord(`M0 ${-POT}L-28 -46M0 ${-POT}L28 -46`);
   // Leaves lie around the mouth, and the coconut stands clear of them.
   const top = [-52, 52, -122, 122, -88, 88]
     .map(
@@ -403,7 +458,7 @@ function drawPot(evening: Evening, hook: Place): string {
     )
     .join("");
   const nut =
-    `<path d="M-6 -80Q-7 -90 -2 -97L0 -90L3 -97Q7 -90 6 -80Z" fill="${color("#d9b070")}"/>` +
+    `<path d="M-4 -80Q-5 -86 -2 -90L0 -86L2 -90Q5 -86 4 -80Z" fill="${color("#d9b070")}"/>` +
     `<circle cy="-65" r="18.5" fill="${color("#8a5229")}"/><circle cx="-3" cy="-68" r="13" fill="${color("#a86d3c")}"/>` +
     `<path d="M-8 -80Q-16 -65 -8 -50M1 -83Q-3 -65 1 -47M9 -80Q16 -65 9 -50" fill="none" stroke="${color("#6b3f1e")}" stroke-width="1.7"/>`;
   // A garland lies around the neck and hangs down in front.
@@ -423,7 +478,7 @@ function drawPot(evening: Evening, hook: Place): string {
     rim +
     top +
     nut +
-    `<circle cy="-108" r="5.5" fill="${color("#c79a58")}" stroke="${color("#6f4c25")}" stroke-width="1.4"/></g>` +
+    `<circle cy="${-POT}" r="5.5" fill="${color("#c79a58")}" stroke="${color("#6f4c25")}" stroke-width="1.4"/></g>` +
     garland
   );
 }
