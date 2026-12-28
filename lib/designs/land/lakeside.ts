@@ -1,4 +1,4 @@
-import { type Meadow, meadowFor } from "./meadow";
+import { type Knoll, knollFor } from "./knoll";
 import type { Near, NearPlace } from "./near";
 
 /**
@@ -23,9 +23,9 @@ const PIER = { x: 893, to: 952, down: 133 };
 const CABIN = { x: 946, down: 127 };
 
 /** Open ground on a hill, with birches and without the house. */
-const clearing = meadowFor({ hasHouse: false });
+const clearing = knollFor({ hasHouse: false });
 
-export const fireside: NearPlace<Lakeside | Meadow> = {
+export const fireside: NearPlace<Lakeside | Knoll> = {
   busy: [720, 1000],
   // Only one side has the water, and the other one has the beach.
   minds({ spots: { sea }, at }) {

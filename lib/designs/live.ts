@@ -708,6 +708,7 @@ export const live: Design = {
     // Whiter while there is still light in the sky.
     const starName = mix("#ffffff", "#b9c7ec", ease(0.5, 1, darkness));
     let named = 0;
+    const namedStars: Point[] = [];
     // A name with no stars to go with it yet would only puzzle.
     const figures = starlight > 0.3 ? (stars?.figures ?? []) : [];
     for (const { name, lines } of figures) {
@@ -722,8 +723,22 @@ export const live: Design = {
         (right - left) / 2 + 14,
         (bottom - top) / 2 + 8,
       ];
-      if (labels.add(name, middle, around, STAR_NAME, starName, 2.5)) named++;
+      if (!labels.add(name, middle, around, STAR_NAME, starName, 2.5)) continue;
+      named++;
+      namedStars.push(...own);
     }
+    const boxAround = ({ x, y }: Point, radius: number): Box => [
+      x - radius,
+      y - radius,
+      x + radius,
+      y + radius,
+    ];
+    /** Names, and all that is drawn as a disc. */
+    const taken = [
+      ...labels.boxes,
+      ...discs.map((disc) => boxAround(disc, disc.radius)),
+    ];
+    land.putNear([...taken, ...namedStars.map((star) => boxAround(star, 4))]);
     const isCovered = (p: Point) =>
       isBehindMoon(p) ||
       isByLandmark(p) ||
@@ -1116,17 +1131,7 @@ export const live: Design = {
           isMoonDrawn && !isSunDrawn
             ? { ...moonAt, color: mix("#dfe4f5", light.middle, 1 - moonWash) }
             : { ...sunAt, color: sun.altitude > -4 ? light.sun : light.middle },
-        keepClear: [
-          ...labels.boxes,
-          ...discs.map(
-            ({ x, y, radius }): Box => [
-              x - radius,
-              y - radius,
-              x + radius,
-              y + radius,
-            ],
-          ),
-        ],
+        keepClear: taken,
         now,
         motion,
         uid,
@@ -1144,6 +1149,8 @@ export const live: Design = {
         light,
         weather,
         minute,
+        timezone,
+        latitude,
         uid,
         taken: {
           discs,

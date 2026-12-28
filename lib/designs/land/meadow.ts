@@ -1,358 +1,325 @@
 import { ease } from "../noise";
-import { clamp } from "../svg";
-import { drawBirch } from "./birch";
+import { pngLink } from "../png";
+import { clamp, n } from "../svg";
 import { hash, noise2, type Rgb, type Veil } from "./canvas";
-import { blend, under } from "./light";
-import { fill, NEAR_AIR, type Near, type NearPlace, type Words } from "./near";
-import { bush } from "./trees";
+import { growthOf, isWooded } from "./growth";
+import { blend, type Lamp } from "./light";
+import { LENS, NEAR_AIR, type Near, type NearPlace, type Words } from "./near";
+import { drawWood } from "./trees";
 import { type View, veilFor } from "./view";
 
 /**
- * A meadow on a hill next to us, with a red wooden house and birches. Its top is
- * only a little lower than our eyes, so what stands there is seen before the sky.
+ * A green rise in the land about seventy metres off. It is only nine metres
+ * below our eyes, so what is as large as a house stands on it above the shade
+ * that the words are in. To the left it falls away into that shade.
  */
 export interface Meadow extends Near {
-  /** How far below the horizon the ground begins at a place across. */
-  crest: (x: number) => number;
-  /** The corner of the house on our side: across, its foot, and its metre. */
-  house: { from: number; foot: number; metre: number; eaves: number };
-  /** Its windows: where each begins, and in metres how wide and how high up. */
-  panes: Pane[];
+  /** Dots per unit, for pictures of what stands there. */
+  scale: number;
+  /** A place on it that is so many units below the horizon. */
+  spot: (x: number, down: number) => Spot;
+  /**
+   * The grass around what stands there once more, as a picture that goes over
+   * the shade behind the words. It is lit by those lamps as well.
+   */
+  lift: (glows: Glow[]) => string;
 }
 
-interface Pane {
+export interface Spot {
   x: number;
-  wide: number;
-  from: number;
-  to: number;
+  foot: number;
+  /** Units for one metre there. */
+  metre: number;
 }
 
-/** How far the top of the hill is below our eyes, and the units of a metre. */
-const DOWN = 4.6;
-const METRE = 10.4;
-const TOP = DOWN * METRE;
+/** Light that falls on the grass. */
+export interface Glow {
+  x: number;
+  down: number;
+  /** Red, green and blue as shares. */
+  color: Rgb;
+  /** At this many metres from it there is half of its light. */
+  reach: number;
+  /** Out of a door that faces us, or is turned to the right by so much. */
+  door?: number;
+}
 
-const HOUSE = { from: 934, down: TOP + 3, back: 914, metre: 9.8, eaves: 2.9 };
-const PANES = [
-  { at: 0.95, wide: 1.05, from: 1, to: 2.1 },
-  { at: 5.2, wide: 1.05, from: 1, to: 2.1 },
-];
+/** We stand so many metres above it. */
+const HIGH = 9;
+/** Where its grass ends below, in units under the horizon. */
+const END = 196;
+/** A way that feet have made, from the door of the large tent toward us. */
+const WAY = { x: 856, down: 116, lean: -0.32, wide: 0.9 };
 
 const SNOW: Rgb = [238, 243, 250];
-const GRASS: Rgb = [150, 176, 78];
-/** What grows on the side that lies in the shade. */
-const SHADE: Rgb = [84, 104, 52];
-const HAY: Rgb = [200, 194, 104];
-const FALU: Rgb = [158, 52, 38];
-const WHITE: Rgb = [244, 240, 230];
-const ROOF: Rgb = [92, 86, 88];
-const FLOWERS: Rgb[] = [
-  [255, 255, 250],
-  [255, 218, 70],
-  [255, 255, 250],
-  [236, 132, 182],
-  [132, 142, 226],
+const FRESH: Rgb = [122, 158, 66];
+const EARTH: Rgb = [178, 156, 112];
+const TULIPS: Rgb[] = [
+  [206, 40, 34],
+  [214, 48, 36],
+  [222, 74, 40],
+  [198, 34, 40],
+  [236, 186, 66],
 ];
 
-/** The pole that stands on it: where, and how high it is before the horizon. */
-const POLE = { x: 826, half: 48, top: 78 };
+export const meadow: NearPlace<Meadow> = {
+  busy: [700, 1000],
+  isBehindWords: true,
+  draw: drawMeadow,
+};
 
-/** The meadow with its house, or only open ground with birches. */
-export const meadowFor = (own: { hasHouse: boolean }): NearPlace<Meadow> => ({
-  busy: [720, 1000],
-  // What is as thin as a pole gets lost before dark woods, and it is in the way
-  // of the Sun more than of a pale Moon.
-  minds({ spots, sun, view: { horizon, k }, at }) {
-    if (!own.hasHouse) return 0;
-    const { x, half, top } = POLE;
-    const behind = [0.95, 0.75, 0.6, 0.45, 0.3].flatMap((up) =>
-      [-0.6, 0, 0.6].map((side) =>
-        spots.isSolid(at(x + side * half), horizon - up * top * k, 0) ? 1 : 0,
-      ),
-    );
-    const solid = behind.reduce<number>((a, b) => a + b, 0) / behind.length;
-    const isLow = sun.up > -0.05 && sun.up < 0.3;
-    return 0.8 * solid + (isLow && Math.abs(sun.x - at(x)) < 140 ? 1 : 0);
-  },
-  draw: (view, words) => drawMeadow(view, words, own.hasHouse),
+/** How far below the horizon its upper edge is. */
+const crestAt = (x: number) =>
+  81 +
+  2.4 * Math.sin(x / 31) +
+  1.2 * Math.sin(x / 11) +
+  34 * (Math.max(0, 775 - x) / 100) ** 2;
+
+function drawMeadow(view: View, words: Words | null): Meadow {
+  const { canvas, horizon, k } = view;
+  const { scale } = canvas;
+  const veil = veilFor(view, NEAR_AIR, 260);
+  plantBehind(view, veil);
+  const lawn = growLawn(view);
+  if (view.look.white < 0.5) plantTulips(view, lawn);
+  layLawn(view, veil, lawn);
+  const spot = (x: number, down: number): Spot => ({
+    x,
+    foot: horizon + down * k,
+    metre: (down / HIGH) * k,
+  });
+  return {
+    from: 690,
+    to: 1010,
+    foot: spot(0, 130).foot,
+    metre: spot(0, 130).metre,
+    down: HIGH,
+    high: { from: 800, to: 1010, top: horizon + 40 * k },
+    words,
+    scale,
+    spot,
+    lift: (glows) => lightUp(view, veil, lawn, words, glows),
+  };
+}
+
+/** A few trees behind the rise, where any grow, so that it is not a bare edge. */
+function plantBehind(view: View, veil: Veil) {
+  const { look } = view;
+  const isWood = isWooded(look.cover);
+  const kind = look.trees;
+  const size = isWood ? (kind === "fir" ? 36 : 25) : 11;
+  drawWood(view, veil, {
+    foot: (x) => crestAt(x) + 3,
+    size,
+    count: isWood ? 9 : 5,
+    seed: look.seed + 61,
+    from: 884,
+    to: 1016,
+    kind: isWood ? kind : "broad",
+  });
+}
+
+/** Where a point of the ground is, in metres across and away from us. */
+const onGround = (x: number, down: number) => ({
+  across: ((x - 500) * HIGH) / down,
+  away: (HIGH * LENS) / down,
 });
 
-export const meadow = meadowFor({ hasHouse: true });
-
-/** Units below the horizon: steep beside the words, and nearly flat on top. */
-const crest = (x: number) =>
-  TOP +
-  104 * (1 - ease(706, 838, x)) ** 1.4 +
-  1.2 * Math.sin(x / 23) -
-  3 * ease(860, 1000, x);
-
-function drawMeadow(
-  view: View,
-  words: Words | null,
-  hasHouse: boolean,
-): Meadow {
-  const { horizon, k, look } = view;
-  const { seed } = look;
-  const veil = veilFor(view, NEAR_AIR, 260);
-  const metre = METRE * k;
-  const tree = (x: number, down: number, tall: number, i: number) =>
-    drawBirch(view, veil, {
-      x,
-      foot: horizon + (crest(x) + down) * k,
-      tall: tall * metre,
-      seed: seed + i * 17,
-    });
-  if (hasHouse) {
-    tree(986, -2, 11, 1);
-    tree(903, 0, 9.6, 2);
-  } else {
-    tree(921, -3, 8.4, 4);
-    tree(953, -1, 10.2, 5);
-    tree(980, -2, 9.4, 6);
-  }
-  paintGrass(view, veil);
-  if (hasHouse) paintHouse(view, veil);
-  tree(776, 2, 7.4, 3);
-  paintBushes(view, veil);
-  return {
-    from: 700,
-    to: 1010,
-    foot: horizon + TOP * k,
-    metre,
-    down: DOWN,
-    high: { from: HOUSE.back, to: 1010, top: horizon - 10 * k },
-    words,
-    crest,
-    house: {
-      from: HOUSE.from,
-      foot: horizon + HOUSE.down * k,
-      metre: HOUSE.metre * k,
-      eaves: HOUSE.eaves,
-    },
-    panes: PANES.map(({ at, ...pane }) => ({
-      x: HOUSE.from + at * HOUSE.metre * k,
-      ...pane,
-    })),
-  };
+/**
+ * The ground before any light falls on it, dot by dot. It is needed twice, in
+ * the light of the hour and in that of the lamps, and takes long to work out.
+ */
+interface Lawn {
+  /** Its first column and row on the canvas, and its size in dots. */
+  from: number;
+  top: number;
+  wide: number;
+  rows: number;
+  /** For each dot: red, green, blue, light from above, from the sky, cover. */
+  dots: Float32Array;
 }
+const PARTS = 6;
 
-/** The meadow goes down into the shade on the left, darker with each step. */
-const sideAt = (x: number, down: number) =>
-  ease(726, 776, x - 0.8 * Math.max(0, down - 96));
-const shadeAt = (x: number) => ease(824, 738, x);
-
-/** Dots that share one colour. Fine grain would only make the picture heavy. */
-const TUFT = 6;
-
-/** Grass that nobody has cut yet, full of flowers. They get larger toward us. */
-function paintGrass(view: View, veil: Veil) {
-  const { canvas, horizon, k, look, lamp } = view;
+/** New grass between last year's straw, or snow. */
+function growLawn({ canvas, horizon, k, look }: View): Lawn {
   const { scale } = canvas;
-  const { seed, white } = look;
-  const first = Math.max(0, Math.floor(canvas.row(horizon + (TOP - 8) * k)));
-  const lit = 0.1 + 0.75 * lamp.up;
-  const start = Math.floor(700 * scale);
-  const dark = under(SHADE, lamp, 0.04, 0.4);
-  const tops: number[] = [];
-  for (let x = start; x < canvas.width; x++)
-    tops.push(canvas.row(horizon + crest(x / scale) * k));
-  for (let y = first; y < canvas.rows; y++) {
-    const down = (canvas.y(y) - horizon) / k;
-    // Darker and paler grass in a few plain steps.
-    const tones = [-0.4, -0.2, 0, 0.2, 0.4].map((wave) =>
-      under(
-        blend(blend(GRASS, HAY, 0.3 + 0.8 * wave), SNOW, white * 0.92),
-        lamp,
-        lit * (1 + 0.3 * wave),
-        0.62 + 0.2 * wave,
-      ),
-    );
-    for (let x = start; x < canvas.width; x += TUFT) {
-      const at = x / scale;
-      if (tops[x - start] > y + 1 && (tops[x - start + TUFT] ?? 0) > y + 1)
-        continue;
-      const wave = noise2((at * TOP) / (15 * down), down / 6, 23) - 0.5;
-      const tone = tones[clamp(Math.round(wave * 5) + 2, 0, 4)];
-      const [r, g, b] = blend(tone, dark, 0.92 * shadeAt(at));
-      const side = sideAt(at, down);
-      for (let i = x; i < Math.min(x + TUFT, canvas.width); i++) {
-        const cover = clamp(y + 1 - tops[i - start], 0, 1) * side;
-        canvas.dot(i, y, r, g, b, cover, veil[y]);
+  const from = Math.floor(655 * scale);
+  const top = Math.max(0, Math.floor(canvas.row(horizon + 74 * k)));
+  const end = Math.min(canvas.rows, Math.ceil(canvas.row(horizon + END * k)));
+  const [wide, rows] = [canvas.width - from, end - top];
+  const dots = new Float32Array(wide * rows * PARTS);
+  const growth = growthOf(look);
+  const fresh = blend(growth.grass, FRESH, 0.72);
+  const straw = blend(growth.dry, FRESH, 0.2);
+  for (let px = 0; px < wide; px++) {
+    const x = (from + px) / scale;
+    const crest = canvas.row(horizon + crestAt(x) * k) - top;
+    for (let py = Math.max(0, Math.floor(crest)); py < rows; py++) {
+      const down = (canvas.y(top + py) - horizon) / k;
+      const across = ((x - 500) * HIGH) / down;
+      const patch = noise2(across * 0.33 + 40, (HIGH * LENS * 0.16) / down, 23);
+      const cover =
+        clamp(py + 1 - crest, 0, 1) * ease(672, 772, x + 40 * (patch - 0.5));
+      if (cover === 0) continue;
+      const tuft = noise2(x * 0.21, down * 0.62, 24) - 0.5;
+      const blade = 0.6 * noise2(x * 0.9, down * 1.05, 25) - 0.3 + 0.7 * tuft;
+      const way =
+        Math.abs(x - WAY.x - WAY.lean * (down - WAY.down)) / (down / HIGH);
+      const trod =
+        0.55 *
+        ease(WAY.wide + 0.5, WAY.wide - 0.3, way + blade) *
+        ease(WAY.down - 6, WAY.down, down);
+      const green = ease(0.2, 0.62, patch + 0.3 * blade);
+      const white = look.white * (0.94 - 0.3 * trod);
+      const at = (py * wide + px) * PARTS;
+      for (let c = 0; c < 3; c++) {
+        const grass = straw[c] + (fresh[c] - straw[c]) * green;
+        const bare = grass + (EARTH[c] - grass) * trod;
+        dots[at + c] = bare + (SNOW[c] - bare) * white;
       }
+      dots[at + 3] = 1 + 0.5 * blade;
+      dots[at + 4] = 0.62 + 0.26 * blade;
+      dots[at + 5] = cover;
     }
   }
-  if (white > 0.5) return;
-  for (let i = 0; i < 240; i++) {
-    const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, seed + 641));
-    const x = 784 + 216 * a;
-    const deep = 1.5 + 74 * b ** 1.3;
-    // They grow in patches, and hardly where people walk.
-    if (noise2(x / 26, deep / 9, 31) < 0.36 + 0.3 * ease(22, 4, deep)) continue;
-    const y = horizon + (crest(x) + deep) * k;
-    const size = 0.5 + 0.013 * deep;
-    const kind = Math.floor(noise2(x / 40, deep / 14, 33) * 2.4 + c * 3.2);
-    const color = under(
-      FLOWERS[kind % FLOWERS.length],
-      lamp,
-      0.25 + 0.5 * lamp.up,
-      1,
-    );
-    canvas.box(x - size, y - size * k, x + size, y + size * k, color, veil);
-  }
+  return { from, top, wide, rows, dots };
 }
 
-/** Young trees on the slope, so that it runs out into the woods below. */
-function paintBushes(view: View, veil: Veil) {
-  const { k, horizon, look } = view;
-  for (const [x, deep, r, i] of [
-    [747, 6, 13, 1],
-    [758, 8, 15, 2],
-    [770, 9, 13, 3],
-    [784, 13, 11, 4],
-    [797, 9, 8, 5],
-  ]) {
-    const down = crest(x) + deep;
-    // The lower they stand, the more of them is in the shade already.
-    const tint =
-      (0.8 + 0.3 * hash(i, 1, look.seed + 655)) * ease(150, 88, down);
-    const leaf = SHADE.map((v) => v * (0.45 + 0.55 * tint)) as Rgb;
-    bush(view, veil, x, horizon + down * k, r * k, leaf, look.seed + i * 5);
-  }
-}
-
-/** A red wooden house with white corners. We see its long side and one end. */
-function paintHouse(view: View, veil: Veil) {
-  const { canvas, horizon, k, darkness, lamp, look } = view;
-  const { from, back, down } = HOUSE;
-  const m = HOUSE.metre * k;
-  const foot = horizon + down * k;
-  const far = 0.95;
-  const footBack = horizon + down * far * k;
-  const left = Math.max(0, -lamp.right);
-  const [eaves, ridge] = [HOUSE.eaves, 5.4];
-  const front = 0.25 + 0.35 * lamp.up + 0.2 * left;
-  const wall = under(FALU, lamp, front, 0.85);
-  const end = under(FALU, lamp, 0.1 + 0.7 * left, 0.62);
-  const trim = under(WHITE, lamp, front, 0.95);
-  const mid = (from + back) / 2;
-  const top = (up: number, share: number) =>
-    horizon + down * share * k - up * m * share;
-  // The end wall, up to the ridge.
-  fill(
-    canvas,
-    [
-      [back, footBack],
-      [back, top(eaves, far)],
-      [mid, top(ridge, (1 + far) / 2)],
-      [from, top(eaves, 1)],
-      [from, foot],
-    ],
-    end,
-    veil,
-  );
-  canvas.box(from, top(eaves, 1), 1010, foot, wall, veil);
-  // Boards, and the stone that it stands on.
-  const board = under(FALU, lamp, 0.4 * front, 0.6);
-  for (let x = from + 0.5 * m; x < 1000; x += 0.42 * m)
-    canvas.box(x, top(eaves, 1), x + 0.07 * m, foot, board, veil, 0.55);
-  const stone = under([150, 146, 140], lamp, front, 0.8);
-  canvas.box(from, foot - 0.35 * m, 1010, foot + 0.1 * m, stone, veil);
-  // Its roof reaches out over the wall.
-  const slate = under(
-    blend(ROOF, SNOW, look.white * 0.95),
-    lamp,
-    0.15 + 0.6 * lamp.up,
-    0.95,
-  );
-  const over = 0.35 * m;
-  fill(
-    canvas,
-    [
-      [mid - 0.3 * over, top(ridge + 0.15, (1 + far) / 2)],
-      [1010, top(ridge + 0.15, (1 + far) / 2)],
-      [1010, top(eaves - 0.15, 1)],
-      [from - over, top(eaves - 0.15, 1)],
-    ],
-    slate,
-    veil,
-  );
-  canvas.box(
-    from - over,
-    top(eaves - 0.15, 1),
-    1010,
-    top(eaves - 0.38, 1),
-    trim,
-    veil,
-  );
-  canvas.box(
-    from - 0.05 * m,
-    top(eaves - 0.35, 1),
-    from + 0.24 * m,
-    foot,
-    trim,
-    veil,
-  );
-  const shade = under(FALU, lamp, 0.05, 0.4);
-  canvas.box(
-    from + 0.24 * m,
-    top(eaves - 0.38, 1),
-    1010,
-    top(eaves - 0.62, 1),
-    shade,
-    veil,
-    0.7,
-  );
-  const glass = blend(
-    under([74, 84, 96], lamp, 0.3, 0.8),
-    [255, 200, 118],
-    0.9 * darkness,
-  );
-  const pane = (x: number, w: number, y0: number, y1: number) => {
-    const edge = 0.14 * m;
-    canvas.box(
-      x - edge,
-      foot - y1 * m - edge,
-      x + w * m + edge,
-      foot - y0 * m + edge,
-      trim,
-      veil,
-    );
-    canvas.box(x, foot - y1 * m, x + w * m, foot - y0 * m, glass, veil);
-    canvas.box(
-      x + (w / 2 - 0.05) * m,
-      foot - y1 * m,
-      x + (w / 2 + 0.05) * m,
-      foot - y0 * m,
-      trim,
-      veil,
-    );
-    canvas.box(
-      x,
-      foot - (0.45 * y0 + 0.55 * y1) * m,
-      x + w * m,
-      foot - (0.45 * y0 + 0.55 * y1 - 0.09) * m,
-      trim,
-      veil,
-    );
+/** The first tulips, a few heads to a dot. They stand together in the grass. */
+function plantTulips({ canvas, horizon, k, look }: View, lawn: Lawn) {
+  const { scale } = canvas;
+  const { from, top, wide, rows, dots } = lawn;
+  /** A box in units, laid over the grass that is there. */
+  const box = (
+    [left, high, right, low]: [number, number, number, number],
+    color: Rgb,
+    lit: number,
+    open: number,
+  ) => {
+    const [x0, x1] = [left * scale - from, right * scale - from];
+    const [y0, y1] = [canvas.row(high) - top, canvas.row(low) - top];
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(rows, y1); y++)
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(wide, x1); x++) {
+        const share =
+          (Math.min(x + 1, x1) - Math.max(x, x0)) *
+          (Math.min(y + 1, y1) - Math.max(y, y0));
+        const at = (y * wide + x) * PARTS;
+        const parts = [...color, lit, open];
+        for (let i = 0; i < 5; i++)
+          dots[at + i] += (parts[i] - dots[at + i]) * share;
+      }
   };
-  for (const { at, wide, from: low, to } of PANES)
-    pane(from + at * m, wide, low, to);
-  // The door is as white as the corners.
-  const door = from + 3.1 * m;
-  canvas.box(
-    door - 0.12 * m,
-    foot - 2.25 * m,
-    door + 1.12 * m,
-    foot,
-    trim,
-    veil,
-  );
-  canvas.box(
-    door,
-    foot - 2.1 * m,
-    door + m,
-    foot,
-    under([92, 120, 104], lamp, front, 0.8),
-    veil,
-  );
+  for (let i = 0; i < 760; i++) {
+    const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, look.seed + 71));
+    const x = 712 + 290 * a;
+    const down = 92 + 76 * b ** 0.8;
+    if (down < crestAt(x) + 4) continue;
+    const { across, away } = onGround(x, down);
+    if (noise2(across * 0.42 + 9, away * 0.2, look.seed + 5) < 0.6) continue;
+    const metre = (down / HIGH) * k;
+    const y = horizon + down * k;
+    const half = (0.045 + 0.02 * a) * metre;
+    box([x - 0.2, y - 0.2 * metre, x + 0.2, y], [92, 128, 58], 0.6, 0.5);
+    const color = TULIPS[Math.floor(5 * c)];
+    box(
+      [x - half, y - 0.34 * metre, x + half, y - 0.15 * metre],
+      color,
+      1,
+      0.95,
+    );
+  }
+}
+
+/** How much of the light of the hour falls on flat ground. */
+const flatIn = (lamp: Lamp) => 0.1 + 0.72 * lamp.up;
+
+/** The ground in the light of the hour, as a part of the land. */
+function layLawn(view: View, veil: Veil, lawn: Lawn) {
+  const { canvas, lamp } = view;
+  const { sky, direct } = lamp;
+  const { from, top, wide, rows, dots } = lawn;
+  const flat = flatIn(lamp);
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < wide; x++) {
+      const at = (y * wide + x) * PARTS;
+      const cover = dots[at + 5];
+      if (cover === 0) continue;
+      const [lit, open] = [dots[at + 3] * flat, dots[at + 4]];
+      canvas.dot(
+        from + x,
+        top + y,
+        dots[at] * (sky[0] * open + direct[0] * lit),
+        dots[at + 1] * (sky[1] * open + direct[1] * lit),
+        dots[at + 2] * (sky[2] * open + direct[2] * lit),
+        cover,
+        veil[top + y],
+      );
+    }
+}
+
+/**
+ * The ground once more with the light of lamps on it. Most of it comes out of
+ * the shade at the tents, and elsewhere as much as that light reaches.
+ */
+function lightUp(
+  { canvas, horizon, k, lamp }: View,
+  veil: Veil,
+  { from, top, wide, rows, dots }: Lawn,
+  words: Words | null,
+  glows: Glow[],
+): string {
+  const { scale, air } = canvas;
+  const flat = flatIn(lamp);
+  const right = words ? words.right : 0;
+  const pixels = new Uint8ClampedArray(wide * rows * 4);
+  const at = glows.map((glow) => ({
+    ...glow,
+    ...onGround(glow.x, glow.down),
+    turn: Math.tan(glow.door ?? 0),
+  }));
+  for (let y = 0; y < rows; y++) {
+    const down = (canvas.y(top + y) - horizon) / k;
+    const away = (HIGH * LENS) / down;
+    const low = 1 - ease(146, END - 4, down);
+    const lifted = 0.86 * (1 - ease(112, 176, down));
+    const mist = veil[top + y];
+    for (let px = 0; px < wide; px++) {
+      const i = (y * wide + px) * PARTS;
+      const x = (from + px) / scale;
+      const cover = dots[i + 5] * ease(right + 14, right + 80, x);
+      if (cover === 0) continue;
+      const across = ((x - 500) * HIGH) / down;
+      let [sum, r, g, b] = [0, 0, 0, 0];
+      for (const glow of at) {
+        const [aside, near] = [across - glow.across, glow.away - away];
+        let share =
+          1 / (1 + (aside * aside + near * near) / (glow.reach * glow.reach));
+        if (glow.door !== undefined) {
+          if (near < -0.3) continue;
+          // It opens out from the door like a fan.
+          const wide = 0.75 + 0.4 * Math.max(0, near);
+          const middle = near * (glow.turn - glow.across / glow.away);
+          share *= ease(1.3, 0.5, Math.abs(aside - middle) / wide);
+        }
+        sum += share;
+        r += glow.color[0] * share;
+        g += glow.color[1] * share;
+        b += glow.color[2] * share;
+      }
+      const seen = Math.max(
+        clamp(2.4 * sum, 0, 1) * low,
+        lifted * ease(690, 800, x),
+      );
+      const light = [r, g, b];
+      const o = (y * wide + px) * 4;
+      for (let c = 0; c < 3; c++) {
+        const lit = (lamp.direct[c] * flat + 0.82 * light[c]) * dots[i + 3];
+        const own = dots[i + c] * (lamp.sky[c] * dots[i + 4] + lit);
+        pixels[o + c] = own + (air[(from + px) * 3 + c] - own) * mist;
+      }
+      pixels[o + 3] = 255 * cover * seen;
+    }
+  }
+  const link = pngLink(wide, rows, pixels);
+  return `<image x="${n(from / scale)}" y="${n((top + canvas.top) / scale)}" width="${n(wide / scale)}" height="${n(rows / scale)}" preserveAspectRatio="none" href="${link}"/>`;
 }

@@ -11,12 +11,15 @@ import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { pngLink } from "../png";
 import { clamp, mix, n, WIDTH } from "../svg";
+import type { Box } from "../weather";
 import { Canvas, hash, type Rgb } from "./canvas";
 import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
 import {
+  findRoom,
+  GAP,
   isNearLeft,
   NEAR_SHADE,
   type NearPlace,
@@ -25,7 +28,7 @@ import {
 } from "./near";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
-import type { Spots } from "./spots";
+import { type Spots, sitesOf } from "./spots";
 import {
   drawBlocks,
   drawFarCity,
@@ -149,6 +152,11 @@ export function drawLand(options: LandOptions): {
   spots: Spots | null;
   /** Where a landmark stands, from side to side, if one does. */
   landmark: [from: number, to: number] | null;
+  /**
+   * To be called once everything in the sky has its place, before `land` is
+   * read. A near place that keeps clear of all that only stands up then.
+   */
+  putNear: (taken: Box[]) => void;
 } {
   const { height, scale, light, latitude, longitude, darkness, haze } = options;
   const { sun, moon, hour, day, motion, uid } = options;
@@ -180,6 +188,7 @@ export function drawLand(options: LandOptions): {
   // Old towns have theirs under the ground.
   const hasRailway = scene === "plains" && reach >= HUGE && style !== "old";
   const look: Look = {
+    scene,
     seed,
     haze,
     white: isFrozen ? 1 : options.isSnowing ? 0.9 : 0,
@@ -198,6 +207,10 @@ export function drawLand(options: LandOptions): {
         lamps: [],
         square: null,
         sea: null,
+        sites: sitesOf(scene, style !== null).map(([x, down]) => [
+          isMirrored ? 1000 - x : x,
+          down,
+        ]),
         isHome: !terrain.isAtSea && !terrain.isFrozen,
         near: null,
         lamp: lampFor(light, sun, moon),
@@ -523,20 +536,33 @@ export function drawLand(options: LandOptions): {
   sink(canvas);
 
   const { width, rows } = canvas;
+  let tops = canvas.skyline();
   let wall = "";
+  const skyline = (from: number, to = from) => {
+    const [a, b] = [from, to].map((x) =>
+      clamp(Math.round(x * scale), 0, width - 1),
+    );
+    let best = rows;
+    for (let x = a; x <= b; x++) best = Math.min(best, tops[x]);
+    return (top + best) / scale;
+  };
   // We stand on a house ourselves, so there can be one more anywhere on land.
-  if (spots?.isHome && options.near) {
-    const place = options.near;
-    const isFlipped = isNearLeft(spots, sun, moon, place, view);
+  const close = spots?.isHome ? options.near : null;
+  /** Draws that place on one side, at one of the heights it has. */
+  const stand = (isFlipped: boolean, which = 0) => {
+    if (!spots || !close) return;
     const long = Math.round(NEAR_SHADE[1] * height * scale) - top;
-    const layer = canvas.longLayer(long);
+    const layer = close.isLater ? canvas : canvas.longLayer(long);
     // On the left it is the same as in a mirror, but for the light.
     const lamp = { ...view.lamp };
     if (isFlipped) lamp.right *= -1;
     const hasSea = spots.sea !== null;
     const own = { ...view, canvas: layer, lamp, spots: undefined, hasSea };
-    spots.near = { place, near: place.draw(own, options.words), isFlipped };
-    if (options.words && !place.isBehindWords)
+    const { draw } = close.heights?.[which] ?? close;
+    const drawn = draw(own, options.words);
+    spots.near = { place: close, near: drawn, isFlipped };
+    if (close.isLater) return;
+    if (options.words && !close.isBehindWords)
       sinkBeside(layer, options.words, near);
     if (isFlipped) layer.flip();
     sink(layer, NEAR_SHADE);
@@ -544,28 +570,48 @@ export function drawLand(options: LandOptions): {
     // Its wall goes on below the land, from one row above the end of that.
     const link = pngLink(width, long - rows + 1, layer.pixels(rows - 1));
     wall = `<image y="${(top + rows - 1) / scale}" width="${width / scale}" height="${(long - rows + 1) / scale}" preserveAspectRatio="none" href="${link}"/>`;
-  }
+    tops = canvas.skyline();
+  };
+  const isLeft =
+    spots && close ? isNearLeft(spots, sun, moon, close, view) : false;
+  // Planets and names go above most of them, so those are there first.
+  if (!close?.heights) stand(isLeft);
 
-  const tops = canvas.skyline();
-  // Nothing but sky is above this row.
-  const first = Math.max(0, tops.reduce((a, b) => Math.min(a, b)) - 1);
-  const y = (top + first) / scale;
+  let picture = "";
+  const readPicture = () => {
+    // Nothing but sky is above this row.
+    const first = Math.max(0, tops.reduce((a, b) => Math.min(a, b)) - 1);
+    const y = (top + first) / scale;
+    const link = pngLink(width, rows - first, canvas.pixels(first));
+    return `<image y="${y}" width="${width / scale}" height="${(rows - first) / scale}" preserveAspectRatio="none" href="${link}"/>`;
+  };
   const end = (top + rows) / scale;
-  const link = pngLink(width, rows - first, canvas.pixels(first));
-  const picture = `<image y="${y}" width="${width / scale}" height="${(rows - first) / scale}" preserveAspectRatio="none" href="${link}"/>`;
   return {
     defs: `<linearGradient id="${uid}sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="${light.high}"/><stop offset=".42" stop-color="${light.middle}"/><stop offset=".66" stop-color="${light.low}"/></linearGradient>`,
-    land: `<g${motion ? ` class="${uid}land"` : ""}><rect y="${n(end - 1)}" width="${WIDTH}" height="${n(height * 1.1 - end)}" fill="${light.near}"/>${wall}${picture}</g>`,
+    putNear(taken) {
+      if (!spots || !close?.heights) return;
+      const outlines = close.heights.map(({ outline }) =>
+        outline(view, options.words),
+      );
+      const seen = taken.flatMap(([a, up, b, down]): Box[] => {
+        // The land may hide the lower part of a low Sun already, but there can
+        // be sky below the leaves of a palm.
+        const lowest = tops
+          .slice(Math.max(0, Math.round(a * scale)), Math.round(b * scale))
+          .reduce((x, y) => Math.max(x, y), 0);
+        const land = (top + lowest) / scale;
+        return up < land ? [[a, up, b, Math.min(down, land - GAP)]] : [];
+      });
+      const room = findRoom(outlines, seen, spots.landmark, isLeft);
+      stand(room.isFlipped, room.height);
+    },
+    get land() {
+      picture ||= readPicture();
+      return `<g${motion ? ` class="${uid}land"` : ""}><rect y="${n(end - 1)}" width="${WIDTH}" height="${n(height * 1.1 - end)}" fill="${light.near}"/>${wall}${picture}</g>`;
+    },
     style: `.${uid}land{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes ${uid}rise{from{transform:translateY(${n(height * 0.05)}px);opacity:0}}`,
-    skyline: (from, to = from) => {
-      const [a, b] = [from, to].map((x) =>
-        clamp(Math.round(x * scale), 0, width - 1),
-      );
-      let best = rows;
-      for (let x = a; x <= b; x++) best = Math.min(best, tops[x]);
-      return (top + best) / scale;
-    },
+    skyline,
     spots,
     landmark: isNear ? stands : null,
   };

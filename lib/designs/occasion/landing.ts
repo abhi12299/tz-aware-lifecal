@@ -58,8 +58,10 @@ function shore({ horizon, k, uid, seed }: Evening, tone: Tone): string {
   const at = (down: number) => horizon + down * k;
   const line = SHORE.map(([x, down]) => `${x} ${n(at(down))}`);
   const id = `${uid}shore`;
+  // On a short screen the words begin closer to the horizon.
+  const end = 176 - 165 * (1 - k);
   const fade = (color: string, name: string) =>
-    `<linearGradient id="${id}${name}" gradientUnits="userSpaceOnUse" x1="0" y1="${n(at(122))}" x2="0" y2="${n(at(176))}"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient>`;
+    `<linearGradient id="${id}${name}" gradientUnits="userSpaceOnUse" x1="0" y1="${n(at(end - 54))}" x2="0" y2="${n(at(end))}"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient>`;
   const reeds = Array.from({ length: 34 }, (_, i) => {
     const [a, b, c] = [1, 2, 3].map((j) => hash(i, j, seed + 760));
     const x = 846 + 70 * a;

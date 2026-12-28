@@ -1,5 +1,5 @@
 import { hash } from "../land/canvas";
-import type { Meadow } from "../land/meadow";
+import type { Knoll } from "../land/knoll";
 import { clamp, mix } from "../svg";
 import type { Evening } from "./lights";
 import { paint } from "./paint";
@@ -10,14 +10,17 @@ const n = (value: number) => String(Math.round(value * 10) / 10);
 
 /** Sizes in metres. */
 const POLE = {
-  tall: 12.8,
   /** With the leaves that are bound around it. */
   thick: 0.64,
-  bar: { up: 9.9, half: 3.1 },
+  /** How far its crossbar is below its top. */
+  bar: { down: 2.9, half: 3.1 },
   wreath: { radius: 1.26, thick: 0.66, below: 0.4 },
   garland: 0.36,
   flower: 0.3,
 };
+
+/** How tall a pole is, and one where a high one would be in the way. */
+export const TALL = [12.8, 11.2];
 
 /** Birch leaves in the shade, in the light, and in the Sun. */
 const LEAVES = ["#41682a", "#6f9c3a", "#a3c558"];
@@ -26,14 +29,19 @@ const PETALS = ["#ffffff", "#ffd63f", "#f2719f", "#6f86ee"];
 const WARM = "#ffb45e";
 
 /** Points all over the pole, to see what it stands before. */
-export function outlineOf(metre: number, { x, y }: Point): Point[] {
-  const { tall, bar, wreath } = POLE;
+export function outlineOf(
+  metre: number,
+  { x, y }: Point,
+  tall: number,
+): Point[] {
+  const { bar, wreath } = POLE;
+  const cross = tall - bar.down;
   const { radius, below } = wreath;
-  const middle = bar.up - below - radius;
+  const middle = cross - below - radius;
   const side = [
-    [0.5 * bar.half, (tall + bar.up) / 2],
-    [0.5 * bar.half, bar.up],
-    [bar.half, bar.up],
+    [0.5 * bar.half, (tall + cross) / 2],
+    [0.5 * bar.half, cross],
+    [bar.half, cross],
     ...Array.from({ length: 8 }, (_, i) => {
       const turn = (i * Math.PI) / 4;
       return [
@@ -43,7 +51,7 @@ export function outlineOf(metre: number, { x, y }: Point): Point[] {
     }),
   ];
   return [
-    ...[1, 0.85, 0.7, 0.5, 0.3].map((up) => [0, up * tall]),
+    ...[1.05, 1, 0.85, 0.7, 0.5, 0.3].map((up) => [0, up * tall]),
     ...side,
     ...side.map(([across, up]) => [-across, up]),
   ].map(([across, up]) => ({ x: x + across * metre, y: y - up * metre }));
@@ -61,11 +69,12 @@ const dots = (all: Point[], color: string, size: number) =>
  */
 export function drawMaypole(
   evening: Evening,
-  { metre: m }: Meadow,
+  { metre: m }: Knoll,
   { x, y }: Point,
+  tall: number,
 ): string {
   const { seed, spots, strength } = evening;
-  const { tall, thick, bar, wreath, garland, flower } = POLE;
+  const { thick, bar, wreath, garland, flower } = POLE;
   const at = (across: number, up: number): Point => ({
     x: x + across * m,
     y: y - up * m,
@@ -97,7 +106,7 @@ export function drawMaypole(
     return place;
   };
 
-  const ends = [-1, 1].map((side) => at(side * bar.half, bar.up));
+  const ends = [-1, 1].map((side) => at(side * bar.half, tall - bar.down));
   const peak = at(0, tall - 0.4);
   const sag = 0.5;
   ends.forEach((end, side) => {
@@ -107,7 +116,7 @@ export function drawMaypole(
   // A band of flowers winds around the pole.
   along(at(0, 0.6), at(0, tall), thick);
   for (let i = 0; i < 26; i++)
-    bloom(at(0.2 * Math.sin(i * 1.05), 1.1 + i * 0.44), i >> 1);
+    bloom(at(0.2 * Math.sin(i * 1.05), 1.1 + (i * (tall - 1.5)) / 26), i >> 1);
   const across = along(ends[0], ends[1], 0.9 * thick);
   for (let i = 0; i < 10; i++) bloom(across((i + 0.5) / 10), i + 1);
   for (let i = 0; i < 7; i++) {

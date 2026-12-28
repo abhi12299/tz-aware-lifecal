@@ -84,6 +84,8 @@ const DRAWINGS: {
   isForAll?: boolean;
   /** Kept in many countries, so a festival of the country comes first. */
   isWorldwide?: boolean;
+  /** Nothing is put out on the evening before. */
+  hasNoEve?: boolean;
 }[] = [
   {
     custom: "lamps",
@@ -130,7 +132,9 @@ const DRAWINGS: {
   { custom: "pot", names: /^(Janmashtami)$/, countries: ["IN"] },
   // Swedes raise a pole with flowers. Everybody else lights a fire.
   { custom: "flowers", names: /^(Midsummer) Day$/, countries: ["SE"] },
-  { custom: "fire", names: /^(Midsummer(?: Eve)?)(?: Day)?$/ },
+  // Finland and Latvia list the evening of the fire as a day of its own.
+  { custom: "fire", names: /^(Midsummer Eve)$/, hasNoEve: true },
+  { custom: "fire", names: /^(Midsummer)(?: Day)?$/ },
   { custom: "fire", names: /^(St John's Day)$/, countries: ["LT"] },
   { custom: "streamers", names: /^(Children's Day)$/, countries: ["JP"] },
   // In Uruguay the calendar has the name for the day of the Three Kings.
@@ -194,7 +198,9 @@ export function festivalsFrom(
           ...(row.isWorldwide && { isWorldwide: true }),
           ...(!isPublic && { isMinor: true }),
           ...(isAtHome(custom, region) && { isLocal: true }),
-          ...(!hasEve(custom, country, region) && { hasNoEve: true }),
+          ...((row.hasNoEve || !hasEve(custom, country, region)) && {
+            hasNoEve: true,
+          }),
         },
       ];
     }
@@ -230,6 +236,8 @@ export interface OccasionNow {
   isDay: boolean;
   /** Only the evening before or after the main one. */
   isEve: boolean;
+  /** Which of the two: whether it is the one after. */
+  isAfter: boolean;
 }
 
 /**
@@ -277,6 +285,7 @@ export function occasionsAt({
         ? on === today + 1 && minutes >= PARTY_FROM
         : isKept && evening !== on;
     if (!isDay && !isEve && !isKept) return [];
+    const isAfter = isEve && evening > on;
     const order = [
       custom === "none",
       isWorldwide,
@@ -286,7 +295,10 @@ export function occasionsAt({
       !isLocal,
     ].map((one) => (one ? 1 : 0));
     return [
-      { now: { name: isDay ? name : null, custom, isDay, isEve }, order },
+      {
+        now: { name: isDay ? name : null, custom, isDay, isEve, isAfter },
+        order,
+      },
     ];
   });
   const first = (a: number[], b: number[]) => {

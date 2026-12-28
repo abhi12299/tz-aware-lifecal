@@ -1,15 +1,15 @@
 import { hash } from "../land/canvas";
+import { type Knoll, knoll } from "../land/knoll";
 import { fireside } from "../land/lakeside";
-import { type Meadow, meadow } from "../land/meadow";
 import { ease } from "../noise";
 import { mix, n } from "../svg";
 import { person, ring } from "./dancers";
-import { burningAt, drawGreatFire, fireOf } from "./greatfire";
+import { type Burning, burningAt, drawGreatFire, fireOf } from "./greatfire";
 import { drawLanding } from "./landing";
 import { BULB, type Evening, FLAME, glowOf, light } from "./lights";
-import { drawMaypole, outlineOf } from "./maypole";
+import { drawMaypole, outlineOf, TALL } from "./maypole";
 import { castOf, paint } from "./paint";
-import type { Point } from "./room";
+import { isFree, type Point } from "./room";
 import type { Festive } from "./scene";
 
 /** Where the pole can stand, the best place first. */
@@ -19,7 +19,7 @@ const TABLE = { from: 886, down: 27, metre: 11.6, long: 7.6, tall: 0.78 };
 
 /** Midsummer in Sweden: a pole with leaves and flowers, and a dance around it. */
 export const flowers: Festive = {
-  place: () => meadow,
+  place: () => knoll,
   draw(scene) {
     const { isDry, altitude } = scene;
     // The night hardly gets dark, so the lamps are lit while the Sun is low.
@@ -34,7 +34,7 @@ export const flowers: Festive = {
     return [
       { defs: glowOf(evening, "#ffb765") + warmOf(evening) },
       {
-        over: scene.onNear(meadow, (own, near) =>
+        over: scene.onNear(knoll, (own, near) =>
           fest({ ...own, strength }, near, isOut),
         ).land,
       },
@@ -42,31 +42,35 @@ export const flowers: Festive = {
   },
 };
 
-/** Where the pole stands before as little as can be of the Sun or the Moon. */
-function placePole({ spots, taken, horizon, k }: Evening, near: Meadow) {
-  const covered = (x: number) => {
-    const foot = horizon + (near.crest(x) + 11) * k;
-    return outlineOf(near.metre, { x, y: foot }).filter(
-      (p) =>
-        // What is behind a house already may stay there.
-        !spots.isSolid(p.x, p.y, 0) &&
-        taken.discs.some(
-          (d) => Math.hypot(d.x - p.x, d.y - p.y) < d.radius + 6,
-        ),
-    ).length;
-  };
-  return POLES.reduce((best, x) => (covered(x) < covered(best) ? x : best));
+/**
+ * Where the pole stands, and how tall it is, so that it is in front of as little
+ * as can be of the Sun, the Moon, the planets and their names.
+ */
+function placePole({ spots, taken, horizon, k }: Evening, near: Knoll) {
+  // The dotted way of the Sun may pass behind something as thin as this.
+  const sky = { ...taken, lines: [] };
+  const all = TALL.flatMap((tall) =>
+    POLES.map((x) => {
+      const foot = { x, y: horizon + (near.crest(x) + 11) * k };
+      const hits = outlineOf(near.metre, foot, tall).filter(
+        (p) =>
+          // What is behind a house already may stay there.
+          !spots.isSolid(p.x, p.y, 0) && !isFree(sky, p, 0, -6),
+      );
+      return { foot, tall, hits: hits.length };
+    }),
+  );
+  return all.reduce((best, one) => (one.hits < best.hits ? one : best));
 }
 
 /** What the lamps on the grass do to the ground around them. */
 const warmOf = ({ uid }: Evening) =>
   `<radialGradient id="${uid}warm"><stop offset="0" stop-color="#ffb563" stop-opacity=".5"/><stop offset=".5" stop-color="#ff9d4c" stop-opacity=".2"/><stop offset="1" stop-color="#ff9d4c" stop-opacity="0"/></radialGradient>`;
 
-function fest(evening: Evening, near: Meadow, isOut: boolean): string {
-  const { horizon, k, strength, uid } = evening;
-  const { metre, crest } = near;
-  const pole = placePole(evening, near);
-  const foot = { x: pole, y: horizon + (crest(pole) + 11) * k };
+function fest(evening: Evening, near: Knoll, isOut: boolean): string {
+  const { k, strength, uid } = evening;
+  const { metre } = near;
+  const { foot, tall } = placePole(evening, near);
   const dance = isOut
     ? ring(evening, foot, {
         metre,
@@ -87,7 +91,7 @@ function fest(evening: Evening, near: Meadow, isOut: boolean): string {
     windows(evening, near) +
     shadow(evening, foot, metre) +
     dance.behind +
-    drawMaypole(evening, near, foot) +
+    drawMaypole(evening, near, foot, tall) +
     torches(evening, near, foot) +
     dance.front +
     table(evening, near, isOut)
@@ -95,7 +99,7 @@ function fest(evening: Evening, near: Meadow, isOut: boolean): string {
 }
 
 /** The top of the meadow once more, for the shade of the words dims it. */
-function sunlit(evening: Evening, { crest }: Meadow): string {
+function sunlit(evening: Evening, { crest }: Knoll): string {
   const { horizon, k, strength, uid } = evening;
   const line = Array.from({ length: 12 }, (_, i) => 780 + 20 * i).map(
     (x) => `${x} ${n(horizon + (crest(x) + 4) * k)}`,
@@ -111,7 +115,7 @@ function shadow(evening: Evening, { x, y }: Point, metre: number) {
 }
 
 /** The windows of the house, once somebody has put on the light. */
-function windows({ strength }: Evening, { house, panes }: Meadow): string {
+function windows({ strength }: Evening, { house, panes }: Knoll): string {
   if (strength < 0.03) return "";
   const { foot, metre: m } = house;
   const d = panes.flatMap(({ x, wide, from, to }) => {
@@ -126,7 +130,7 @@ function windows({ strength }: Evening, { house, panes }: Meadow): string {
 }
 
 /** Candles in tins, as they stand in the grass on a summer night. */
-function torches(evening: Evening, { metre }: Meadow, { x, y }: Point) {
+function torches(evening: Evening, { metre }: Knoll, { x, y }: Point) {
   return [-5, 6.2]
     .map((across, i) => {
       const at = { x: x + across * metre, y: y + (9 - 5 * i) * evening.k };
@@ -142,7 +146,7 @@ function torches(evening: Evening, { metre }: Meadow, { x, y }: Point) {
 }
 
 /** A long table with a white cloth and flowers, under a string of bulbs. */
-function table(evening: Evening, near: Meadow, isOut: boolean): string {
+function table(evening: Evening, near: Knoll, isOut: boolean): string {
   const { horizon, k, strength } = evening;
   const { house, crest } = near;
   const { from, long, down, tall } = TABLE;
@@ -226,16 +230,15 @@ export const fire: Festive = {
     const { evening, isEve, isDry } = scene;
     const { hour } = evening;
     const isOut = isDry && isEve && (hour >= 15 || hour < 2);
-    const state = { isBurnt: !isEve, isDry };
-    const flames = isDry && isEve ? burningAt(hour).flames : 0;
+    const state = burningAt(hour, { isEve, isDry });
     return [
       { defs: glowOf(evening, "#ff9a4a") + fireOf(evening) },
       {
         over: scene.onNear(fireside, (own, near) =>
           "rock" in near
             ? drawGreatFire(own, { ...near.rock, isAfloat: true }, state) +
-              drawLanding(own, near, { fire: flames, isOut })
-            : onMeadow(own, near, { ...state, flames, isOut }),
+              drawLanding(own, near, { fire: state.flames, isOut })
+            : onMeadow(own, near, state, isOut),
         ).land,
       },
     ];
@@ -243,7 +246,7 @@ export const fire: Festive = {
 };
 
 /** Where the fire is on the meadow. It is a smaller one, as in a village. */
-const HEARTH = { x: 838, down: 12, size: 0.6 };
+const HEARTH = { x: 852, down: 12, size: 0.6 };
 /** People around it: across and down from it in metres, and how tall. */
 const AROUND = [
   [-7.4, -0.3, 1.72, 1],
@@ -259,8 +262,9 @@ const AROUND = [
 
 function onMeadow(
   evening: Evening,
-  near: Meadow,
-  state: { isBurnt: boolean; isDry: boolean; flames: number; isOut: boolean },
+  near: Knoll,
+  state: Burning,
+  isOut: boolean,
 ): string {
   const { horizon, k } = evening;
   const { metre, crest } = near;
@@ -271,14 +275,21 @@ function onMeadow(
   const guests = AROUND.map(([across, deep, tall, seed]) =>
     person(
       lit,
-      { x: x + across * metre, y: foot + deep * metre },
+      {
+        x: x + across * metre,
+        // Nobody stands beyond the edge of the hill.
+        y: Math.max(
+          foot + deep * metre,
+          horizon + (crest(x + across * metre) + 4) * k,
+        ),
+      },
       { metre, tall, seed, step: 0.12 },
     ),
   );
   return (
     sunlit(evening, near) +
     drawGreatFire(evening, hearth, state) +
-    (state.isOut
+    (isOut
       ? `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${guests.join("")}</g>`
       : "")
   );

@@ -46,13 +46,32 @@ const TONES = Array.from({ length: STEPS + 1 }, (_, i) =>
   channels(colorAt(HEAT, i / STEPS)),
 );
 
-/** How far it has burnt. It is lit while the Sun may still be up. */
-export function burningAt(hour: number): { flames: number; embers: number } {
+/** How far the fire has got. */
+export interface Burning {
+  /** From 0 to 1, and what still glows when they are gone. */
+  flames: number;
+  embers: number;
+  /** Whether only ash is left. Otherwise the wood stands there ready. */
+  isBurnt: boolean;
+}
+
+/**
+ * The fire at an hour. It is lit while the Sun may still be up, and burns until
+ * after midnight. `isEve` is from that noon to the next one: a morning without
+ * it comes before the fire, and an afternoon without it the day after.
+ */
+export function burningAt(
+  hour: number,
+  { isEve, isDry }: { isEve: boolean; isDry: boolean },
+): Burning {
+  // Rain keeps them from lighting it at all.
+  if (!isDry) return { flames: 0, embers: 0, isBurnt: false };
+  if (!isEve) return { flames: 0, embers: 0, isBurnt: hour >= 12 };
   const late = hour < 12 ? hour + 24 : hour;
-  return {
-    flames: ease(20.9, 21.4, late) * (1 - ease(25.5, 27.5, late)),
-    embers: ease(20.9, 21.4, late) * (1 - ease(27.5, 30, late)),
-  };
+  const lit = ease(20.9, 21.4, late);
+  const flames = lit * (1 - ease(25.5, 27.5, late));
+  const embers = lit * (1 - ease(27.5, 30, late));
+  return { flames, embers, isBurnt: late > 24 && flames < 0.05 };
 }
 
 /** The heat across one row of the fire: 0 where there is none, up to 1. */
@@ -125,15 +144,12 @@ function picture({ x, y, wide, tall, row }: Picture, k: number): string {
 export function drawGreatFire(
   evening: Evening,
   hearth: Hearth,
-  { isBurnt, isDry }: { isBurnt: boolean; isDry: boolean },
+  { flames, embers, isBurnt }: Burning,
 ): string {
-  const { seed, k, uid, hour } = evening;
+  const { seed, k, uid } = evening;
   const { x, foot, metre: m, isAfloat } = hearth;
-  const { flames, embers } =
-    isDry && !isBurnt ? burningAt(hour) : { flames: 0, embers: 0 };
-  const isOver = isBurnt || (hour < 12 && flames < 0.05);
   const ground = isAfloat ? rock(evening, hearth) : trodden(hearth);
-  if (isOver && isDry) return ground + ashes(evening, hearth, embers);
+  if (isBurnt) return ground + ashes(evening, hearth, embers);
   if (flames < 0.05) return ground + pile(evening, hearth, 0);
 
   const share = 0.3 + 0.7 * flames;

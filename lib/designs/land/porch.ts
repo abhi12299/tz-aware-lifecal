@@ -1,3 +1,4 @@
+import { clamp } from "../svg";
 import type { Rgb, Veil } from "./canvas";
 import { blend, under } from "./light";
 import {
@@ -6,6 +7,7 @@ import {
   NEAR_AIR,
   type Near,
   type NearPlace,
+  type Outline,
   type Words,
 } from "./near";
 import { stroke } from "./trees";
@@ -20,9 +22,12 @@ export interface Part {
 }
 
 /**
- * The covered porch of the house next to ours, eight metres off and as high up
- * as we are. Things hang from its beam before a plain wall with a window. It is
- * in the lower right of the picture, or as in a mirror in the lower left.
+ * The covered porch of the house next to ours, eight metres off. Things hang
+ * from its beam before a plain wall with a window. It is in the lower right of
+ * the picture, or as in a mirror in the lower left.
+ *
+ * Its roof reaches above the horizon, so it stands where no planet and no name
+ * is. If both sides have one, the whole house stands lower down.
  */
 export interface Porch extends Near {
   beam: Part;
@@ -42,20 +47,38 @@ export interface Porch extends Near {
 
 /** Units of a metre at the beam, which is eight metres off. */
 const METRE = 108;
-/** Heights in metres next to our eyes. */
-const HIGH = {
-  ridge: 1.6,
-  eave: 1.12,
-  beam: 1.09,
-  /** The wall and the boards behind the beam go on above it. */
-  top: 1.24,
-  hang: 0.95,
-  rail: -0.52,
-  floor: -1.4,
-};
+/** How far its floor is below our eyes in metres, the best one first. */
+const FLOORS = [1.4, 1.7, 2, 2.3, 2.6, 3];
+/** Heights in metres above that floor. */
+const HIGH = { eave: 2.52, beam: 2.49, hang: 2.35, rail: 0.88 };
+/** How much higher the ridge is. A house that is lower has a flatter roof. */
+const RISE = 0.48;
+
+/** The same, in metres above our eyes. */
+function levelsAt(down: number) {
+  const eave = HIGH.eave - down;
+  return {
+    ridge: eave + RISE - 0.15 * (down - FLOORS[0]),
+    eave,
+    beam: HIGH.beam - down,
+    /** The wall and the boards behind the beam go on above it. */
+    top: eave + 0.12,
+    hang: HIGH.hang - down,
+    rail: HIGH.rail - down,
+    floor: -down,
+  };
+}
+type Levels = ReturnType<typeof levelsAt>;
+
 /** How far the eave comes out, and how far the wall is behind the beam. */
 const OUT = 0.4;
 const DEEP = 1.5;
+/** How far back the house goes, and its roof. */
+const END = 3;
+const ROOF_END = 3.2;
+/** Where the roof begins on the left, where its ridge is, and where that begins. */
+const LEFT = -0.3;
+const RIDGE = { back: 1.6, from: LEFT + 1.5 };
 
 const SNOW: Rgb = [238, 243, 250];
 const PLASTER: Rgb = [246, 224, 198];
@@ -66,28 +89,60 @@ const GLASS: Rgb = [84, 92, 98];
 /** Units of a metre so many metres behind the beam. */
 const metreAt = (back: number) => LENS / (LENS / METRE + back);
 
+/** A place on the screen: metres from its left end, up, and behind the beam. */
+type At = (across: number, up: number, back?: number) => [number, number];
+
+/** Where it begins, which is after the words below, and its places from there. */
+function placesFrom(
+  { horizon, k }: Pick<View, "horizon" | "k">,
+  words: Words | null,
+): { from: number; at: At } {
+  const from = clamp((words?.right ?? 0) + 24, 668, 772);
+  return {
+    from,
+    at(across, up, back = 0) {
+      const near = metreAt(back);
+      return [
+        500 + ((from - 500) / METRE + across) * near,
+        horizon - up * near * k,
+      ];
+    },
+  };
+}
+
 /**
  * It begins with its eave, which reaches out from the wall. A palm at the very
  * edge of the picture may be behind the house, but never a landmark.
  */
-export const porch: NearPlace<Porch> = { busy: [590, 880], draw: drawPorch };
+export const porch: NearPlace<Porch> = {
+  busy: [590, 880],
+  draw: (view, words) => drawPorch(view, words, FLOORS[0]),
+  heights: FLOORS.map((down) => ({
+    outline(view, words) {
+      const { at } = placesFrom(view, words);
+      const { eave, ridge } = levelsAt(down);
+      // Half of a tile, and the snow on it.
+      const thick = 0.11 * METRE * view.k;
+      const top: Outline = [
+        at(LEFT, eave, ROOF_END),
+        at(LEFT, eave, -OUT),
+        at(RIDGE.from, ridge, RIDGE.back),
+      ];
+      const end = top[2][1];
+      return [...top, [1000, end]].map(([x, y]) => [x, y - thick]);
+    },
+    draw: (view, words) => drawPorch(view, words, down),
+  })),
+};
 
 /** Draws it on the right side. */
-function drawPorch(view: View, words: Words | null): Porch {
-  const { canvas, lamp, look, horizon, k } = view;
+function drawPorch(view: View, words: Words | null, down: number): Porch {
+  const { canvas, lamp, look, k } = view;
   const veil = veilFor(view, NEAR_AIR, 150);
   const metre = METRE * k;
-  // It begins where the words below end.
-  const from = Math.min(724, Math.max(668, (words?.right ?? 0) + 14));
+  const { from, at } = placesFrom(view, words);
+  const high = levelsAt(down);
   const to = 1010;
-  /** A place on the screen: metres from its left end, up, and behind the beam. */
-  const at = (across: number, up: number, back = 0): [number, number] => {
-    const near = metreAt(back);
-    return [
-      500 + ((from - 500) / METRE + across) * near,
-      horizon - up * near * k,
-    ];
-  };
   const wide = (to - from) / METRE;
   const snowy = (color: Rgb) => blend(color, SNOW, look.white * 0.92);
   const box = ({ from, to, top, foot }: Part, color: Rgb, cover = 1) =>
@@ -96,8 +151,8 @@ function drawPorch(view: View, words: Words | null): Porch {
   const front = 0.3 + 0.3 * lamp.up;
 
   // The wall at the back, and the side of the house, which goes on from there.
-  const [wallFrom, wallTop] = at(0, HIGH.top, DEEP);
-  const wallFoot = at(0, HIGH.floor, DEEP)[1];
+  const [wallFrom, wallTop] = at(0, high.top, DEEP);
+  const wallFoot = at(0, high.floor, DEEP)[1];
   const wall = {
     from: wallFrom,
     to,
@@ -105,15 +160,14 @@ function drawPorch(view: View, words: Words | null): Porch {
     foot: wallFoot,
     metre: metreAt(DEEP) * k,
   };
-  const end = DEEP + 1.5;
-  const bottom = at(0, HIGH.floor - 1.4)[1];
+  const bottom = at(0, high.floor - 1.4)[1];
   fill(
     canvas,
     [
-      at(0, HIGH.top, end),
-      at(0, HIGH.top, DEEP),
+      at(0, high.eave, END),
+      at(0, high.top, DEEP),
       [wallFrom, bottom],
-      [at(0, 0, end)[0], bottom],
+      [at(0, 0, END)[0], bottom],
     ],
     under(PLASTER, lamp, 0.05 + 0.7 * left, 0.6),
     veil,
@@ -121,22 +175,22 @@ function drawPorch(view: View, words: Words | null): Porch {
   box(wall, under(PLASTER, lamp, front, 0.94));
   // The eave keeps the light from the top of the wall.
   const shade = under(PLASTER, lamp, 0.05, 0.62);
-  const dark = at(0, HIGH.hang)[1] + (0.12 + 0.2 * lamp.up) * wall.metre;
+  const dark = at(0, high.hang)[1] + (0.12 + 0.2 * lamp.up) * wall.metre;
   box({ ...wall, foot: dark }, shade, 0.75);
   const panes = drawWindow(view, veil, wall);
 
   // The floor, its edge, and the wall below it.
-  const floor = at(0, HIGH.floor)[1];
+  const floor = at(0, high.floor)[1];
   fill(
     canvas,
-    [at(0, HIGH.floor, DEEP), [to, wallFoot], [to, floor], [from, floor]],
+    [at(0, high.floor, DEEP), [to, wallFoot], [to, floor], [from, floor]],
     under(blend(PLASTER, WOOD, 0.4), lamp, 0.2, 0.62),
     veil,
   );
   fill(
     canvas,
     [
-      at(0, HIGH.floor, DEEP),
+      at(0, high.floor, DEEP),
       [from, floor],
       [from, bottom],
       [wallFrom, bottom],
@@ -150,18 +204,18 @@ function drawPorch(view: View, words: Words | null): Porch {
     under(PLASTER, lamp, 0.2, 0.7),
   );
 
-  drawRoof(view, veil, at, wide);
+  drawRoof(view, veil, at, high, wide);
 
   // Beam, posts and rail are of the same wood.
   const toUs = under(WOOD, lamp, front, 0.86);
   const beam = {
     from: from - 0.12 * METRE,
     to,
-    top: at(0, HIGH.beam)[1],
-    foot: at(0, HIGH.hang)[1],
+    top: at(0, high.beam)[1],
+    foot: at(0, high.hang)[1],
   };
   const post = 0.13 * METRE;
-  const rail = at(0, HIGH.rail)[1];
+  const rail = at(0, high.rail)[1];
   const bar = 0.034 * metre;
   const low = floor - 0.1 * metre;
   const sides = [from, 976 - post];
@@ -189,7 +243,7 @@ function drawPorch(view: View, words: Words | null): Porch {
     { from, to, top: low, foot: low + 0.05 * metre },
   ];
   // At its left end the rail goes back to the wall.
-  for (const up of [HIGH.rail - 0.03, HIGH.floor + 0.08])
+  for (const up of [high.rail - 0.03, high.floor + 0.08])
     stroke(
       canvas,
       [...at(0, up), ...at(0, up, DEEP)],
@@ -198,8 +252,8 @@ function drawPorch(view: View, words: Words | null): Porch {
       veil,
     );
   for (const back of [0.3, 0.6, 0.9, 1.2]) {
-    const [x, top] = at(0, HIGH.rail, back);
-    const foot = at(0, HIGH.floor + 0.08, back)[1];
+    const [x, top] = at(0, high.rail, back);
+    const foot = at(0, high.floor + 0.08, back)[1];
     const half = 0.4 * bar;
     box(
       { from: x - half, to: x + half, top, foot },
@@ -228,8 +282,8 @@ function drawPorch(view: View, words: Words | null): Porch {
     to,
     foot: rail,
     metre,
-    down: -HIGH.rail,
-    high: { from: from - 0.3 * METRE, to, top: at(0, HIGH.ridge)[1] },
+    down: -high.rail,
+    high: { from: from - 0.3 * METRE, to, top: at(0, high.ridge)[1] },
     words,
     beam,
     posts,
@@ -240,8 +294,12 @@ function drawPorch(view: View, words: Words | null): Porch {
       {
         from: wallFrom,
         to: from,
-        top: at(0, HIGH.eave, end)[1],
-        foot: rail,
+        top: Math.max(at(0, high.eave, END)[1], beam.foot),
+        // Light on this part would fall behind the end of very long words.
+        foot:
+          words && words.right > wallFrom - 6
+            ? Math.min(rail, words.top - 12)
+            : rail,
       },
       { from: posts[0].to, to: posts[1].from, top: beam.foot, foot: rail },
       { from: posts[1].to, to, top: beam.foot, foot: rail },
@@ -258,15 +316,16 @@ function drawPorch(view: View, words: Words | null): Porch {
 
 /** A window with a wooden lattice, wide and low. Returns its glass. */
 function drawWindow(
-  { canvas, lamp, horizon }: View,
+  { canvas, lamp }: View,
   veil: Veil,
   wall: Porch["wall"],
 ): Part[] {
   const { metre } = wall;
   const box = ({ from, to, top, foot }: Part, color: Rgb) =>
     canvas.box(from, top, to, foot, color, veil);
-  const [from, to] = [792, 922];
-  const [top, foot] = [horizon - 0.5 * metre, horizon + 0.58 * metre];
+  // Its middle is behind the second and the third lantern.
+  const [from, to] = [wall.to - 218, wall.to - 88];
+  const [top, foot] = [wall.foot - 1.9 * metre, wall.foot - 0.82 * metre];
   const frame = 0.055 * metre;
   box(
     {
@@ -295,64 +354,68 @@ function drawWindow(
   return panes;
 }
 
-/** Its roof of round tiles. We see the slope toward us, and below its left end. */
+/**
+ * Its roof of round tiles. We see the slope toward us, and below its left end
+ * the boards of the eave, or from above the slope on that side.
+ */
 function drawRoof(
   { canvas, lamp, look, k }: View,
   veil: Veil,
-  at: (across: number, up: number, back?: number) => [number, number],
+  at: At,
+  { eave, ridge, beam }: Levels,
   wide: number,
 ) {
   const metre = METRE * k;
-  const start = -0.3;
-  const back = DEEP + 0.1;
-  const snow = 0.9 * look.white;
+  const { white } = look;
   const lit = 0.18 + 0.7 * lamp.up;
-  // From below we see the boards under the end of the eave.
-  fill(
-    canvas,
-    [
-      at(start, HIGH.eave, -OUT),
-      at(0.4, HIGH.eave, -OUT),
-      at(0.4, HIGH.eave, DEEP + 1.5),
-      at(start, HIGH.eave, DEEP + 1.7),
-    ],
-    under(WOOD, lamp, 0.02, 0.42),
-    veil,
-  );
-  const [left, eave] = at(start, HIGH.eave, -OUT);
+  const run = RIDGE.back + OUT;
+  const hip = RIDGE.from - LEFT;
+  const boards = under(WOOD, lamp, 0.02, 0.42);
+  const corner = at(LEFT, eave, -OUT);
+  const behind = at(LEFT, eave, ROOF_END);
+  const top = at(RIDGE.from, ridge, RIDGE.back);
+  if (eave > 0)
+    fill(
+      canvas,
+      [corner, at(0.4, eave, -OUT), at(0.4, eave, END), behind],
+      boards,
+      veil,
+    );
+  else fill(canvas, [corner, top, behind], tileAt(0.3, 0.5), veil);
   canvas.box(
-    left + 0.1 * metre,
-    eave,
+    corner[0] + 0.1 * metre,
+    corner[1],
     1010,
-    at(0, HIGH.beam)[1] + 1,
-    under(WOOD, lamp, 0.02, 0.42),
+    at(0, beam)[1] + 1,
+    boards,
     veil,
   );
-  const ridge = (across: number) => at(across, HIGH.ridge, back);
-  const run = back + OUT;
-  const hip = 0.75 * run;
-  const face = blend(TILE, SNOW, snow);
+
+  /** Tiles in some light, or the snow on them. */
+  function tileAt(lit: number, open: number, snow = white): Rgb {
+    const bare = under(TILE, lamp, lit, open);
+    // Snow is bright even in the shade, or it would look like stone.
+    return blend(bare, under(SNOW, lamp, 0.3 + 0.5 * lit, 1.34), snow);
+  }
   fill(
     canvas,
-    [
-      at(start, HIGH.eave, -OUT),
-      at(wide, HIGH.eave, -OUT),
-      ridge(wide + 1.4),
-      ridge(start + hip),
-    ],
-    under(face, lamp, lit * 0.4, 0.42 + 0.5 * snow),
+    [corner, at(wide, eave, -OUT), at(wide + 1.4, ridge, RIDGE.back), top],
+    tileAt(lit * 0.4, 0.42, 0.86 * white),
     veil,
   );
   // Rows of round tiles run down to the eave, and each ends in a round cap.
-  const round = under(face, lamp, lit, 0.96);
+  const round = tileAt(lit, 0.96);
   const cap = under(blend(TILE, SNOW, 0.3), lamp, 0.4, 0.96);
-  const rows = Math.ceil((wide - start) / 0.2) + 5;
-  const starts = Array.from({ length: rows }, (_, i) => start + 0.06 + i * 0.2);
+  const rows = Math.ceil((wide - LEFT) / 0.2) + 5;
+  const starts = Array.from({ length: rows }, (_, i) => LEFT + 0.06 + i * 0.2);
   for (const across of starts) {
-    const share = Math.min(1, (across - start) / hip);
-    const up = HIGH.eave + (HIGH.ridge - HIGH.eave) * share;
-    const [x0, y0] = at(across, HIGH.eave, -OUT);
-    const [x1, y1] = at(across, up, -OUT + run * share);
+    const share = Math.min(1, (across - LEFT) / hip);
+    const [x0, y0] = at(across, eave, -OUT);
+    const [x1, y1] = at(
+      across,
+      eave + (ridge - eave) * share,
+      -OUT + run * share,
+    );
     const half = 0.055 * metre;
     const far = half * (1 - 0.18 * share);
     fill(
@@ -368,7 +431,7 @@ function drawRoof(
     );
   }
   for (const across of starts) {
-    const [x, y] = at(across, HIGH.eave, -OUT);
+    const [x, y] = at(across, eave, -OUT);
     const half = 0.056 * metre;
     fill(
       canvas,
@@ -381,9 +444,13 @@ function drawRoof(
     );
   }
   // One row of tiles covers the top, and one runs down to the corner.
-  const [x, y] = ridge(start + hip);
-  const thick = 0.1 * metre;
-  const top = under(face, lamp, lit * 1.1, 1.02);
-  stroke(canvas, [left, eave, x, y], [thick, thick], top, veil);
-  stroke(canvas, [x, y, 1020, y], [thick, thick], top, veil);
+  const thick = (0.1 + 0.05 * white) * metre;
+  const rim = tileAt(lit * 1.1, 1.02);
+  stroke(canvas, [...corner, ...top], [thick, thick], rim, veil);
+  stroke(canvas, [...top, 1020, top[1]], [thick, thick], rim, veil);
+  // Snow lies thick on the edge, above the caps.
+  if (white > 0) {
+    const [y, half] = [corner[1] - 0.045 * metre, 0.09 * metre * white];
+    stroke(canvas, [corner[0], y, 1020, y], [half, half], rim, veil);
+  }
 }

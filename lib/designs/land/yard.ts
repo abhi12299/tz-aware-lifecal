@@ -2,28 +2,34 @@ import { ease } from "../noise";
 import { pngLink } from "../png";
 import { clamp, n } from "../svg";
 import { Canvas, hash, noise2, type Rgb, type Veil } from "./canvas";
+import type { Look } from "./country";
+import { growthOf } from "./growth";
 import { blend, type Lamp, under } from "./light";
 import {
   fill,
   LENS,
-  NEAR_AIR,
   type Near,
   type NearPlace,
+  shadeAt,
   type Words,
 } from "./near";
-import { bush, LEAF, stroke } from "./trees";
-import { type View, veilFor } from "./view";
+import { bush, drawPalm, fir, LEAF, NEEDLE, stroke } from "./trees";
+import type { View } from "./view";
 
 /**
- * Open ground below us, with the next house on one side, trees on the other and
- * a wall behind. It is a hundred metres off, so there is room on it for what is
+ * Open ground below us, with a house on one side, trees on the other and a wall
+ * behind. It is about a hundred metres off, so there is room on it for what is
  * as large as a house, such as a bonfire.
  */
 export interface Yard extends Near {
   /** The middle of the open ground, and the units of a metre there. */
   middle: { x: number; foot: number; metre: number };
-  /** The same place in the light of a fire in its middle, as a picture. */
-  litBy: (fire: Fire) => string;
+  /**
+   * The place as a picture, in the light of the hour and of a fire in its
+   * middle, if there is one. It lies over the shade that the words stand on, or
+   * nobody could see the ground.
+   */
+  picture: (fire: Fire | null) => string;
 }
 
 export interface Fire {
@@ -36,278 +42,504 @@ export interface Fire {
 
 /** We stand so many metres above the ground. */
 const HIGH = 17;
-/** How far below the horizon the fire stands, in units. That is 92 metres off. */
-const MIDDLE = { x: 838, down: 160 };
-/** The house: its corner next to us, where its side ends, and its height. */
-const HOUSE = { from: 930, down: 140, back: 128, tall: 7 };
-const WALL = { from: 730, down: 113, tall: 1.9 };
+/** The left edge of the picture, and the row of its first dots. */
+const LEFT = 664;
+const TOP = 34;
+/** Where the middle is, in units below the horizon. That is 92 metres off. */
+const MIDDLE = 838;
+const DOWN = 160;
+/** On a short screen the next line of words is higher up. */
+const SHORT = { below: 0.9, down: 146, end: 0.744, lift: 0.014 };
+const TALL = { down: DOWN, end: 0.758, lift: 0.018 };
+/** The corner of the house next to us, and its sizes in metres. */
+const HOUSE = { x: 930, down: 140, deep: 9.5 };
+const WALL = { from: 726, down: 113, tall: 1.8 };
 
 const SNOW: Rgb = [238, 243, 250];
-const EARTH: Rgb = [176, 146, 112];
+const EARTH: Rgb = [168, 134, 98];
+const SAND: Rgb = [222, 200, 160];
 const PLASTER: Rgb = [226, 198, 164];
-const BRICK: Rgb = [186, 140, 110];
+const BRICK: Rgb = [178, 126, 98];
+const STONE: Rgb = [150, 146, 138];
+const ROOF: Rgb = [142, 78, 62];
+const GLASS: Rgb = [70, 78, 88];
+const BARK: Rgb = [116, 92, 70];
 
-export const yard: NearPlace<Yard> = { busy: [720, 950], draw: drawYard };
-
-/** What the light is at a place on the ground. */
-type LampAt = (x: number, down: number) => Lamp;
-
-function drawYard(view: View, words: Words | null): Yard {
-  const { canvas, horizon, k, lamp } = view;
-  const metre = (MIDDLE.down / HIGH) * k;
-  const foot = horizon + MIDDLE.down * k;
-  paintYard(view, veilFor(view, NEAR_AIR, 260), () => lamp);
-  return {
-    from: 700,
-    to: 1010,
-    foot,
-    metre,
-    down: HIGH,
-    high: {
-      from: HOUSE.from - 40,
-      to: 1010,
-      top: horizon + (HOUSE.down - (HOUSE.tall * HOUSE.down) / HIGH) * k,
-    },
-    words,
-    middle: { x: MIDDLE.x, foot, metre },
-    litBy: (fire) => lightUp(view, words, fire, canvas),
-  };
-}
-
-/** Where a point of the ground is, in metres across and away from us. */
-const onGround = (x: number, down: number, k: number) => ({
-  across: ((x - 500) * HIGH) / (down * k),
-  away: (HIGH * LENS) / down,
-});
-
-/**
- * Draws the place once more as the fire lights it, and keeps of that as much as
- * its light reaches. So leaves, walls and ground each take it in their own way.
- */
-function lightUp(
-  view: View,
-  words: Words | null,
-  { color, strength, reach }: Fire,
-  { scale, air }: Canvas,
-): string {
-  const { horizon, k, lamp } = view;
-  const height = horizon / 0.665;
-  const left = 660;
-  const top = Math.round((horizon + 40 * k) * scale);
-  // The words of the next line begin just below it.
-  const end = 0.758 * height;
-  const rows = Math.round(end * scale) - top;
-  const canvas = new Canvas(scale, top, rows, air, 1);
-  const fire = onGround(MIDDLE.x, MIDDLE.down, k);
-  const share = (x: number, down: number) => {
-    const at = onGround(x, down, k);
-    const off = Math.hypot(at.across - fire.across, at.away - fire.away);
-    return 1 / (1 + (off / reach) ** 2);
-  };
-  const own = { ...view, canvas };
-  paintYard(own, veilFor(own, NEAR_AIR, 260), (x, down) => {
-    const at = onGround(x, down, k);
-    const [dx, dz] = [fire.across - at.across, at.away - fire.away];
-    const off = Math.hypot(dx, dz, 4);
-    const near = 2 * share(x, down);
-    return {
-      right: dx / off,
-      // It stands high over the ground near it, and shines flat over the rest.
-      up: 5 / Math.hypot(dx, dz, 5),
-      away: -dz / off,
-      direct: color.map((v) => v * near) as Rgb,
-      sky: lamp.sky,
-    };
-  });
-  const { data, width } = canvas;
-  const from = Math.round(left * scale);
-  const wide = width - from;
-  const pixels = new Uint8ClampedArray(wide * rows * 4);
-  const start = Math.max(left + 20, words ? words.right + 4 : 0);
-  for (let y = 0; y < rows; y++) {
-    const at = canvas.y(y);
-    const low = 1 - ease(end - 40 * k, end - 2, at);
-    for (let x = 0; x < wide; x++) {
-      const i = (y * width + x + from) * 4;
-      const cover = data[i + 3];
-      if (cover < 0.01) continue;
-      const across = (x + from) / scale;
-      // On the ground it ends in a round edge, and never under the words.
-      const under = ease(horizon + 116 * k, horizon + 136 * k, at);
-      const begin = left + under * (start - left);
-      const side = ease(begin, begin + 40 + 60 * under, across);
-      const down = Math.max(HOUSE.back, (at - horizon) / k);
-      const lit = clamp(3.2 * share(across, down), 0, 1);
-      const o = (y * wide + x) * 4;
-      for (let c = 0; c < 3; c++) pixels[o + c] = data[i + c] / cover;
-      pixels[o + 3] = 255 * cover * lit * low * side * strength;
-    }
-  }
-  const link = pngLink(wide, rows, pixels);
-  return `<image x="${n(from / scale)}" y="${n(top / scale)}" width="${n(wide / scale)}" height="${n(rows / scale)}" preserveAspectRatio="none" href="${link}"/>`;
-}
-
-/** From behind to the front: trees, wall, ground, house and trees. */
-function paintYard(view: View, veil: Veil, lampAt: LampAt) {
-  const { look, horizon, k } = view;
-  const { seed } = look;
-  const tree = (x: number, down: number, r: number, i: number) => {
+export const yard: NearPlace<Yard> = {
+  busy: [720, 950],
+  isLater: true,
+  draw(bare, words) {
+    const { k } = bare;
+    const height = bare.horizon / 0.665;
+    const { down, end, lift } = k < SHORT.below ? SHORT : TALL;
+    // Without a line about the weather all other words are higher up by this.
+    const up = words ? 0 : lift * height;
+    const horizon = bare.horizon - up;
+    const view = { ...bare, horizon };
     const metre = (down / HIGH) * k;
     const foot = horizon + down * k;
-    const lamp = lampAt(x, down);
-    const own = { ...view, lamp };
-    const bark = under([112, 88, 66], lamp, 0.4, 0.6);
-    const stem = foot - 1.5 * r * metre;
-    stroke(
-      view.canvas,
-      [x, foot, x, stem],
-      [0.5 * metre, 0.3 * metre],
-      bark,
-      veil,
-    );
-    const tint = 0.85 + 0.3 * hash(i, 5, seed + 31);
-    const leaf = LEAF.map((v) => v * tint) as Rgb;
-    bush(own, veil, x, foot - 0.9 * r * metre, r * metre, leaf, seed + i * 7);
-  };
-  tree(765, 109, 3.3, 1);
-  tree(812, 107, 2.8, 2);
-  tree(866, 108, 3.4, 3);
-  paintGround(view, veil, lampAt);
-  paintWall(view, veil, lampAt, {
-    a: [WALL.from, WALL.down],
-    b: [HOUSE.from - 30, WALL.down + 1],
-    tall: WALL.tall,
-    color: BRICK,
-    facing: 0.8,
-  });
-  paintHouse(view, veil, lampAt);
-  tree(742, 124, 3.1, 4);
-  tree(716, 142, 3.3, 5);
+    const middle = { x: MIDDLE, foot, metre };
+    return {
+      from: 700,
+      to: 1010,
+      foot,
+      metre,
+      down: HIGH,
+      high: { from: HOUSE.x - 40, to: 1010, top: horizon + 60 * k },
+      words,
+      middle,
+      picture: (fire) =>
+        paintYard(view, { down, end: end * height - up, words, fire }),
+    };
+  },
+};
+
+/** A point on the ground, in metres: to the right of us, and away from us. */
+interface Spot {
+  across: number;
+  away: number;
 }
 
-/** Trodden earth, or snow. It has a few darker and paler patches. */
-function paintGround(view: View, veil: Veil, lampAt: LampAt) {
-  const { canvas, horizon, k, look } = view;
+/** Where something is on the ground that is seen at that place. */
+const spotAt = (x: number, down: number): Spot => {
+  const away = (HIGH * LENS) / down;
+  return { across: ((x - 500) * away) / LENS, away };
+};
+
+interface Tree extends Spot {
+  kind: "broad" | "fir" | "palm";
+  x: number;
+  down: number;
+  /** In metres. */
+  tall: number;
+}
+
+/** Trees that grow in such a land, first the ones behind the wall. */
+function treesOf({ scene, trees, isWarm, cover, seed }: Look): Tree[] {
+  const kind =
+    scene === "coast" && isWarm ? "palm" : trees === "fir" ? "fir" : "broad";
+  const sizes = { broad: 7, fir: 11, palm: 9 };
+  const places = [
+    [762, 108],
+    [806, 106],
+    [874, 107],
+    [748, 122],
+    [724, 137],
+  ];
+  return (
+    places
+      .map(([x, down], i) => ({
+        ...spotAt(x, down),
+        kind: kind as Tree["kind"],
+        x,
+        down,
+        tall: sizes[kind] * (0.8 + 0.35 * hash(i, 5, seed + 31)),
+      }))
+      // In the desert only two of them have found water.
+      .filter((_, i) => cover !== "bare" || kind === "palm" || i > 2)
+  );
+}
+
+/** All that the parts of the place need to know. */
+interface Site {
+  view: View;
+  veil: Veil;
+  trees: Tree[];
+  fire: (Fire & Spot) | null;
+  /** The light that a thing stands in there. */
+  lampAt: (spot: Spot) => Lamp;
+}
+
+function paintYard(
+  view: View,
+  {
+    down,
+    end,
+    words,
+    fire,
+  }: { down: number; end: number; words: Words | null; fire: Fire | null },
+): string {
+  const { horizon, k, lamp } = view;
+  const { scale, air } = view.canvas;
+  const top = Math.round((horizon + TOP * k) * scale);
+  const rows = Math.round(end * scale) - top;
+  const canvas = new Canvas(scale, top, rows, air, 1);
+  const burning = fire && { ...fire, ...spotAt(MIDDLE, down) };
+  const site: Site = {
+    view: { ...view, canvas, spots: undefined },
+    veil: new Float32Array(rows).fill(0.03 + 0.5 * view.look.haze),
+    trees: treesOf(view.look),
+    fire: burning,
+    lampAt: (spot) => (burning ? firelight(lamp, burning, spot) : lamp),
+  };
+  paintGround(site);
+  paintWall(site);
+  for (const [i, tree] of site.trees.entries()) paintTree(site, tree, i);
+  paintHouse(site);
+  return cutOut(site, end, words, fire ? 0.12 : 0.34);
+}
+
+/** How much light of a fire there is so many metres from it. */
+const shareOf = ({ strength, reach }: Fire, off: number) =>
+  (2.1 * strength) / (1 + (off / reach) ** 2);
+
+/** The light of the hour, and that of the fire on top of it. */
+function firelight(lamp: Lamp, fire: Fire & Spot, spot: Spot): Lamp {
+  const [dx, dz] = [fire.across - spot.across, spot.away - fire.away];
+  const off = Math.hypot(dx, dz);
+  const much = shareOf(fire, off);
+  return {
+    right: dx / Math.hypot(dx, dz, 4),
+    // It stands high over the ground near it, and shines flat over the rest.
+    up: 5 / Math.hypot(off, 5),
+    away: -dz / Math.hypot(dx, dz, 4),
+    direct: lamp.direct.map((v, i) => 0.6 * v + fire.color[i] * much) as Rgb,
+    sky: lamp.sky,
+  };
+}
+
+/** Trodden earth in the middle with grass around it, or sand, or snow. */
+function paintGround({ view, veil, trees, fire }: Site) {
+  const { canvas, horizon, k, look, lamp } = view;
   const { scale } = canvas;
-  const color = blend(EARTH, SNOW, look.white * 0.9);
+  const { sky, direct } = lamp;
+  const isSand = look.scene === "coast" || look.scene === "desert";
+  const growth = growthOf(look);
+  const middle = fire ?? spotAt(MIDDLE, DOWN);
+  const snowy = (color: Rgb) => blend(color, SNOW, look.white * 0.9);
+  const [earth, burnt, grass, dry] = [
+    isSand ? SAND : EARTH,
+    [118, 96, 78] as Rgb,
+    growth.grass,
+    growth.dry,
+  ].map(snowy);
+  const shadowAt = shadowsOf(trees, fire);
   const top = canvas.row(horizon + WALL.down * k);
+  // Three dots at a time, for this runs for all of the ground. No new arrays
+  // are made here, because that would take longer than all the rest.
   for (let y = Math.max(0, Math.floor(top)); y < canvas.rows; y++) {
     const down = (canvas.y(y) - horizon) / k;
-    for (let x = Math.floor(690 * scale); x < canvas.width; x += 3) {
+    const away = (HIGH * LENS) / down;
+    const cover = clamp(y + 1 - top, 0, 1);
+    for (let x = Math.floor(LEFT * scale); x < canvas.width; x += 3) {
       const at = x / scale;
-      const lamp = lampAt(at, down);
-      const away = (HIGH * LENS) / down;
-      const patch = noise2(at / 17, away / 2.4, 21) - 0.5;
-      const [r, g, b] = under(
-        color,
-        lamp,
-        (0.08 + 0.72 * lamp.up) * (1 + 0.22 * patch),
-        0.6 + 0.2 * patch,
-      );
-      // Its end on the left is lost between the trees.
-      const cover = ease(694, 730, at + 18 * patch) * clamp(y + 1 - top, 0, 1);
-      for (let i = 0; i < 3; i++) canvas.dot(x + i, y, r, g, b, cover, veil[y]);
+      const across = ((at - 500) * away) / LENS;
+      const patch = noise2(across / 4.2 + 40, away / 4.2, 21);
+      // Between the trees on the left nobody can see where it ends.
+      const seen = cover * ease(672, 716, at + 36 * (patch - 0.5));
+      if (seen === 0) continue;
+      const off = Math.hypot(across - middle.across, away - middle.away);
+      const fine = noise2(across * 1.7 + 90, away / 1.5, 22) - 0.5;
+      const green = isSand
+        ? 0.35 * ease(0.62, 0.8, patch) * ease(9, 16, off)
+        : ease(5, 11, off + 7 * (patch - 0.5)) * ease(0.2, 0.55, patch);
+      const pale = clamp(0.9 * (patch - 0.3), 0, 1);
+      // Ash and burnt grass right around the wood.
+      const ash = 0.6 * ease(4.6, 2.6, off);
+      const much = fire ? shareOf(fire, off) : 0;
+      const up = fire ? 5 / Math.hypot(off, 5) : lamp.up;
+      const shade = shadowAt(across, away);
+      const rough = 1 + (0.16 + 0.34 * green) * fine;
+      const lit = (0.06 + 0.78 * up) * rough * shade;
+      const open = 0.66 * rough * (0.75 + 0.25 * shade);
+      const tone = (i: number) => {
+        const bare = earth[i] + (burnt[i] - earth[i]) * ash;
+        const blade = grass[i] + (dry[i] - grass[i]) * pale;
+        const shine = fire ? 0.6 * direct[i] + fire.color[i] * much : direct[i];
+        return (bare + (blade - bare) * green) * (sky[i] * open + shine * lit);
+      };
+      const [red, blue] = [tone(0), tone(2)];
+      // Red comes to its end first, and pale sand by a fire would turn green.
+      const by = Math.min(1, 244 / Math.max(red, 1));
+      const [r, g, b] = [red * by, tone(1) * by, blue * by];
+      for (let i = 0; i < 3; i++) canvas.dot(x + i, y, r, g, b, seen, veil[y]);
     }
   }
 }
 
-interface Side {
-  /** Its two ends on the ground: across, and units below the horizon. */
-  a: [x: number, down: number];
-  b: [x: number, down: number];
-  /** In metres. */
-  tall: number;
+/** How much light trunks leave on the ground. Those by a fire throw shade away. */
+function shadowsOf(trees: Tree[], fire: Spot | null) {
+  const trunks = trees.map(({ across, away }) => {
+    const [dx, dz] = fire ? [across - fire.across, away - fire.away] : [0, 0];
+    const long = Math.hypot(dx, dz) || 1;
+    return { across, away, ux: dx / long, uz: dz / long };
+  });
+  return (across: number, away: number): number => {
+    let light = 1;
+    for (const trunk of trunks) {
+      const dx = across - trunk.across;
+      const dz = away - trunk.away;
+      if (Math.abs(dx) < 2.4 && Math.abs(dz) < 2.4)
+        light *= 0.62 + 0.38 * ease(0.4, 2.4, Math.hypot(dx, dz));
+      if (!fire) continue;
+      const along = dx * trunk.ux + dz * trunk.uz;
+      if (along < 0 || along > 16) continue;
+      const aside = Math.abs(dx * trunk.uz - dz * trunk.ux);
+      const wide = 0.7 + 0.05 * along;
+      if (aside < wide)
+        light *= 1 - 0.6 * ease(wide, wide - 0.35, aside) * ease(16, 4, along);
+    }
+    return light;
+  };
+}
+
+function paintTree({ view, veil, lampAt }: Site, tree: Tree, i: number) {
+  const { canvas, horizon, k, look } = view;
+  const { x, down, tall, kind } = tree;
+  const metre = (down / HIGH) * k;
+  const foot = horizon + down * k;
+  const lamp = lampAt(tree);
+  const own = { ...view, lamp };
+  const seed = look.seed + i * 7;
+  if (kind === "palm") {
+    const lean = (hash(i, 6, seed) - 0.5) * 34;
+    return drawPalm(own, veil, x, down, (tall * down) / HIGH, lean, seed);
+  }
+  const wood = under(BARK, lamp, 0.5, 0.6);
+  const stem = foot - 0.5 * tall * metre;
+  const wide = 0.055 * tall * metre;
+  stroke(canvas, [x, foot, x, stem], [wide, 0.6 * wide], wood, veil);
+  const tint = 0.85 + 0.3 * hash(i, 5, seed);
+  if (kind === "fir") {
+    const leaf = NEEDLE.map((v) => v * tint) as Rgb;
+    return fir(own, veil, x, foot - 0.8 * metre, tall * metre, leaf, seed);
+  }
+  const leaf = LEAF.map((v) => v * tint) as Rgb;
+  bush(
+    own,
+    veil,
+    x,
+    foot - 0.42 * tall * metre,
+    0.42 * tall * metre,
+    leaf,
+    seed,
+  );
+}
+
+/** From one point on the ground to another, and between two heights. */
+interface Face {
+  a: Spot;
+  b: Spot;
+  from?: number;
+  to: number;
   color: Rgb;
   /** Share of the light that falls on it. */
   facing: number;
 }
 
-/** A wall that stands on the ground, column by column. */
-function paintWall(
-  view: View,
-  veil: Veil,
-  lampAt: LampAt,
-  { a, b, tall, color, facing }: Side,
-) {
-  const { canvas, horizon, k } = view;
-  const { scale } = canvas;
-  const last = Math.min(canvas.width, b[0] * scale);
-  for (let x = Math.floor(a[0] * scale); x < last; x++) {
-    const at = x / scale;
-    const t = clamp((at - a[0]) / (b[0] - a[0]), 0, 1);
-    const down = a[1] + (b[1] - a[1]) * t;
-    const foot = horizon + down * k;
-    const metre = (down / HIGH) * k;
-    const top = foot - tall * metre;
-    const lamp = lampAt(at, down);
-    const side = [at, at + 1 / scale] as const;
-    // The light is low, so it gets weaker toward the top.
-    for (let i = 0; i < 6; i++) {
-      const [y0, y1] = [i, i + 1].map((j) => foot + ((top - foot) * j) / 6);
-      const lit = facing * (1 - 0.07 * i);
-      canvas.box(side[0], y1, side[1], y0, under(color, lamp, lit, 0.6), veil);
-    }
-    const rim = under(color, lamp, 0.95 * facing, 0.9);
-    canvas.box(side[0], top - 0.12 * metre, side[1], top, rim, veil);
+/** Where a point is in the picture that is `up` metres over the ground. */
+const seenAt = (
+  { horizon, k }: Pick<View, "horizon" | "k">,
+  { across, away }: Spot,
+  up: number,
+): [x: number, y: number] => [
+  500 + (across * LENS) / away,
+  horizon + (((HIGH - up) * LENS) / away) * k,
+];
+
+/** An upright wall, in strips, for the light on it changes along the way. */
+function paintFace({ view, veil, lampAt }: Site, face: Face) {
+  const { a, b, from = 0, to, color, facing } = face;
+  const parts = 14;
+  const at = (t: number): Spot => ({
+    across: a.across + (b.across - a.across) * t,
+    away: a.away + (b.away - a.away) * t,
+  });
+  for (let i = 0; i < parts; i++) {
+    const [p, q] = [at(i / parts), at((i + 1) / parts)];
+    if (seenAt(view, p, 0)[0] > 1004) break;
+    const lamp = lampAt(p);
+    // Strips overlap a little, or the ground would show between them.
+    const more = i < parts - 1 ? 0.6 : 0;
+    const [x0, y0] = seenAt(view, p, from);
+    const [x1, y1] = seenAt(view, q, from);
+    const [, y2] = seenAt(view, q, to);
+    const [, y3] = seenAt(view, p, to);
+    const tone = under(color, lamp, facing * (0.35 + 0.4 * lamp.up), 0.62);
+    fill(
+      view.canvas,
+      [
+        [x0, y0],
+        [x1 + more, y1],
+        [x1 + more, y2],
+        [x0, y3],
+      ],
+      tone,
+      veil,
+    );
   }
 }
 
-/** The house next to it: one wall faces the open ground, and one faces us. */
-function paintHouse(view: View, veil: Veil, lampAt: LampAt) {
-  const { canvas, horizon, k, darkness } = view;
-  const { from, down, back, tall } = HOUSE;
-  const corner = 500 + ((from - 500) * back) / down;
-  const color = PLASTER;
-  paintWall(view, veil, lampAt, {
-    a: [corner, back],
-    b: [from, down],
-    tall,
-    color,
-    facing: 1,
-  });
-  paintWall(view, veil, lampAt, {
-    a: [from, down],
-    b: [1010, down],
-    tall,
-    color,
-    facing: 0.7,
-  });
-  const metre = (down / HIGH) * k;
-  const foot = horizon + down * k;
-  const pane = (x: number, up: number, i: number) => {
-    const lamp = lampAt(x, down);
-    const frame = under(PLASTER, lamp, 0.8, 0.9);
-    const isLit = hash(i, 3, view.look.seed + 77) < 0.5;
-    const glass = blend(
-      under([70, 78, 88], lamp, 0.3, 0.7),
-      [255, 196, 112],
-      isLit ? 0.85 * darkness : 0,
-    );
-    const [w, h] = [1.1 * metre, 1.3 * metre];
-    const y = foot - up * metre;
-    const edge = 0.12 * metre;
-    canvas.box(x - edge, y - h - edge, x + w + edge, y + edge, frame, veil);
-    canvas.box(x, y - h, x + w, y, glass, veil);
+/** The wall at the back of the ground: brick, or stones in the hills. */
+function paintWall(site: Site) {
+  const { scene } = site.view.look;
+  const isHilly = scene === "hills" || scene === "mountains";
+  const face = {
+    a: spotAt(WALL.from, WALL.down),
+    b: spotAt(HOUSE.x - 34, WALL.down),
+    facing: 1.1,
   };
-  for (const [floor, up] of [0.9, 4.2].entries())
-    for (let i = 0; i < 3; i++)
-      pane(from + (1.6 + 3 * i) * metre, up, floor * 3 + i);
-  // One on the side, which is seen at a slant.
-  const x = corner + 0.45 * (from - corner);
-  const share = back + 0.45 * (down - back);
-  const m = (share / HIGH) * k;
-  const y = horizon + share * k;
-  const dark = under([70, 78, 88], lampAt(x, share), 0.2, 0.6);
-  for (const up of [0.9, 4.2])
-    fill(
-      canvas,
-      [
-        [x, y - (up + 1.3) * m],
-        [x + 0.8 * m, y - (up + 1.3) * m + 0.1 * m],
-        [x + 0.8 * m, y - up * m + 0.2 * m],
-        [x, y - up * m],
-      ],
-      dark,
-      veil,
+  const { tall } = WALL;
+  const color = isHilly ? STONE : scene === "plains" ? BRICK : PLASTER;
+  paintFace(site, { ...face, to: tall, color });
+  const rim = blend(color, SNOW, 0.35);
+  paintFace(site, { ...face, from: tall, to: tall + 0.16, color: rim });
+}
+
+/**
+ * The house next to it. One wall faces the open ground, and one faces us. It has
+ * a flat roof with a water tank in the plains, and a sloping one in the hills.
+ */
+function paintHouse(site: Site) {
+  const { view, veil, lampAt } = site;
+  const { scene, white } = view.look;
+  const isHilly = scene === "hills" || scene === "mountains";
+  const near = spotAt(HOUSE.x, HOUSE.down);
+  const far = { across: near.across, away: near.away + HOUSE.deep };
+  const right = { across: near.across + 14, away: near.away };
+  const tall = isHilly ? 5.4 : 6.8;
+  const color = isHilly ? blend(PLASTER, SNOW, 0.35) : PLASTER;
+  const shape = (corners: [x: number, y: number][], tone: Rgb) =>
+    fill(view.canvas, corners, tone, veil);
+  const see = (spot: Spot, up: number) => seenAt(view, spot, up);
+  if (!isHilly) {
+    const back = { across: right.across, away: far.away };
+    const top = blend(under([176, 160, 140], view.lamp, 0.5, 0.7), SNOW, white);
+    shape(
+      [see(near, tall), see(right, tall), see(back, tall), see(far, tall)],
+      top,
     );
+    const tank = { across: near.across + 4.4, away: near.away + 5 };
+    const end = { across: tank.across + 1.7, away: tank.away };
+    const dark: Rgb = [66, 70, 78];
+    paintFace(site, {
+      a: tank,
+      b: end,
+      from: tall,
+      to: tall + 1.6,
+      color: dark,
+      facing: 1,
+    });
+  }
+  paintFace(site, { a: far, b: near, to: tall, color, facing: 1.5 });
+  paintFace(site, { a: near, b: right, to: tall, color, facing: 0.95 });
+  if (isHilly) {
+    const mid = near.away + HOUSE.deep / 2;
+    const ridge = { across: near.across, away: mid };
+    const gable = under(color, lampAt(ridge), 0.85, 0.62);
+    shape([see(far, tall), see(ridge, tall + 2.5), see(near, tall)], gable);
+    const eave = { across: near.across - 0.5, away: near.away - 0.5 };
+    const out = { across: ridge.across - 0.5, away: mid };
+    const tiles = blend(ROOF, SNOW, 0.9 * white);
+    shape(
+      [
+        see(eave, tall - 0.2),
+        see({ ...right, away: eave.away }, tall - 0.2),
+        see({ ...right, away: mid }, tall + 2.6),
+        see(out, tall + 2.6),
+      ],
+      under(tiles, lampAt(near), 0.42, 0.75),
+    );
+  } else {
+    const rim = blend(color, SNOW, 0.4 + 0.5 * white);
+    const edge = { from: tall, to: tall + 0.5, color: rim };
+    paintFace(site, { ...edge, a: far, b: near, facing: 1.5 });
+    paintFace(site, { ...edge, a: near, b: right, facing: 0.95 });
+  }
+  paintOpenings(site, near, isHilly);
+}
+
+/** Windows on both walls, some with light inside, and a door to the ground. */
+function paintOpenings(
+  { view, veil, lampAt }: Site,
+  near: Spot,
+  isLow: boolean,
+) {
+  const { canvas, look, darkness } = view;
+  const pane = (a: Spot, b: Spot, [low, top]: number[], isLit: boolean) => {
+    const see = (spot: Spot, up: number) => seenAt(view, spot, up);
+    const lamp = lampAt(a);
+    const wood = under(blend(PLASTER, SNOW, 0.5), lamp, 0.8, 0.9);
+    const glass = blend(
+      under(GLASS, lamp, 0.25, 0.7),
+      [255, 196, 112],
+      isLit ? 0.88 * darkness : 0,
+    );
+    const slope = (s: number, more: number): [number, number][] => {
+      const [x0, y0] = see(a, low);
+      const [x1, y1] = see(b, low);
+      const [, y2] = see(b, top);
+      const [, y3] = see(a, top);
+      return [
+        [x0 - s, y0 + more],
+        [x1 + s, y1 + more],
+        [x1 + s, y2 - s],
+        [x0 - s, y3 - s],
+      ];
+    };
+    fill(canvas, slope(0.9, 0.9), wood, veil);
+    fill(canvas, slope(0, 0), glass, veil);
+  };
+  const isLit = (i: number) => hash(i, 3, look.seed + 77) < 0.55;
+  const floors = isLow
+    ? [[1, 2.4]]
+    : [
+        [0.95, 2.35],
+        [4.1, 5.5],
+      ];
+  floors.forEach((floor, row) => {
+    for (let i = 0; i < 3; i++) {
+      const a = { ...near, across: near.across + 1.5 + 2.9 * i };
+      const b = { ...a, across: a.across + 1.25 };
+      pane(a, b, floor, isLit(row * 3 + i));
+    }
+    for (const [i, deep] of [2, 6].entries()) {
+      const isDoor = row === 0 && i === 0;
+      const a = { ...near, away: near.away + deep + 1.5 };
+      const b = { ...near, away: near.away + deep };
+      pane(a, b, isDoor ? [0, 2.1] : floor, isDoor || isLit(9 + row * 2 + i));
+    }
+  });
+}
+
+/** Only this place, which goes over into the dark where nothing marks its end. */
+function cutOut(
+  { view }: Site,
+  end: number,
+  words: Words | null,
+  /** How far it goes into the shade that is around it. */
+  shade: number,
+): string {
+  const { canvas, horizon, k } = view;
+  const { data, width, rows, scale } = canvas;
+  const from = Math.round(LEFT * scale);
+  const wide = width - from;
+  const pixels = new Uint8ClampedArray(wide * rows * 4);
+  const start = Math.max(LEFT, (words?.right ?? 0) + 8);
+  const ground = horizon + WALL.down * k;
+  for (let y = 0; y < rows; y++) {
+    const at = canvas.y(y);
+    const low =
+      (1 - ease(end - 48 * k, end - 1, at)) *
+      (1 - shade * ease(horizon + TOP * k, end, at));
+    const under = ease(ground, ground + 14 * k, at);
+    for (let x = 0; x < wide; x++) {
+      const i = (y * width + x + from) * 4;
+      const o = (y * wide + x) * 4;
+      const cover = data[i + 3];
+      if (cover < 0.01) continue;
+      const across = (x + from) / scale;
+      const uneven = 30 * (noise2(across / 22, at / 9, 23) - 0.5);
+      const side = ease(start, start + 74, across + uneven);
+      const free = words ? 1 - shadeAt(words, across, at) : 1;
+      const seen = cover * low * free * (1 - under + under * side);
+      if (seen < 0.02) continue;
+      // Steps that nobody can see pack much smaller.
+      for (let c = 0; c < 3; c++)
+        pixels[o + c] = Math.round(data[i + c] / cover / 6) * 6;
+      pixels[o + 3] = Math.round(51 * seen) * 5;
+    }
+  }
+  const link = pngLink(wide, rows, pixels, true);
+  return `<image x="${n(from / scale)}" y="${n(canvas.top / scale)}" width="${n(wide / scale)}" height="${n(rows / scale)}" preserveAspectRatio="none" href="${link}"/>`;
 }

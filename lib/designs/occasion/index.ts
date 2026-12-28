@@ -5,6 +5,7 @@ import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { barbecue } from "./barbecue";
+import { children } from "./children";
 import { christmas } from "./christmas";
 import { chuseok } from "./chuseok";
 import { diwali } from "./diwali";
@@ -19,11 +20,13 @@ import { type Evening, mirrored } from "./lights";
 import { lunar } from "./lunar";
 import { midautumn } from "./midautumn";
 import { fire, flowers } from "./midsummer";
+import { nauryz } from "./nauryz";
 import { party } from "./party";
 import { rakhi } from "./rakhi";
 import type { Taken } from "./room";
 import type { Festive, Scene, When } from "./scene";
 import { songkran } from "./songkran";
+import { streamers } from "./streamers";
 
 /** One drawing for each custom. Those without one only show their name. */
 const FESTIVE: Partial<Record<Custom, Festive>> = {
@@ -41,16 +44,19 @@ const FESTIVE: Partial<Record<Custom, Festive>> = {
   water: songkran,
   thread: rakhi,
   pumpkin: halloween,
+  streamers,
+  children,
   pot: handi,
   boat: dragonboat,
   harvest: chuseok,
   moon: midautumn,
   grill: barbecue,
+  tents: nauryz,
 };
 
 /** Hours and weather, as far as they matter for what people put out. */
 function whenAt(
-  { isDay, isEve }: OccasionNow,
+  { isDay, isEve, isAfter }: OccasionNow,
   { altitude, minute, weather }: Moment,
 ): When {
   const falling = weather?.falling ?? null;
@@ -59,6 +65,7 @@ function whenAt(
     minute,
     isDay,
     isEve,
+    isAfter,
     isDark: strengthAt(altitude) >= 0.03,
     isDry: !weather?.isFoggy && !falling,
     isFalling: falling !== null,
@@ -126,6 +133,8 @@ export function drawOccasion({
   weather,
   sun,
   minute,
+  timezone,
+  latitude,
   uid,
 }: {
   occasion: OccasionNow;
@@ -140,6 +149,8 @@ export function drawOccasion({
   sun: { altitude: number; x: number };
   /** Minutes since midnight. */
   minute: number;
+  timezone: string;
+  latitude: number;
   uid: string;
 }): Drawn | null {
   const k = height / 2174;
@@ -180,6 +191,8 @@ export function drawOccasion({
     evening,
     taken,
     sky: { ...sky, sunX: sun.x, hour },
+    timezone,
+    latitude,
     ...when,
     isFlying: sun.altitude >= 3 && isDry && spots.isHome,
     onNear<T extends Near>(
