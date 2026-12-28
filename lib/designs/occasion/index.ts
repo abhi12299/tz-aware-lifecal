@@ -1,16 +1,27 @@
 import type { OccasionNow } from "@/lib/occasions/occasions";
 import type { Weather } from "@/lib/weather/forecast";
+import type { Stage } from "../land/places";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
+import { drawBulbs, drawFlags, poolOf } from "./festoon";
 import { drawLamps } from "./lamps";
 import { type Evening, glowOf } from "./lights";
 import { drawPowder } from "./powder";
 import type { Taken } from "./room";
 import { drawBalloons, drawFireworks, drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
+import { drawTownTree } from "./town-tree";
 import { drawTree, shadowOf } from "./tree";
+
+/** What has to be there for the things of a day to stand on or hang from. */
+const STAGES: Partial<Record<OccasionNow["custom"], Stage>> = {
+  party: "roofs",
+  tree: "square",
+};
+export const stageFor = ({ custom }: OccasionNow): Stage | null =>
+  STAGES[custom] ?? null;
 
 interface Drawn {
   defs: string;
@@ -111,8 +122,13 @@ export function drawOccasion({
       drawStrands(evening, "lanterns", { most: 1 }),
       glowOf(evening, "#ff7a4a") + paperOf(evening),
     );
-  if (custom === "tree" && (isDark || isDay))
-    put(drawTree(evening), glowOf(evening) + shadowOf(evening));
+  const square = spots.places.find(({ kind }) => kind === "square");
+  const roofs = spots.places.filter(({ kind }) => kind === "roof");
+  if (custom === "tree" && (isDark || isDay)) {
+    if (square)
+      put(drawTownTree(evening, square), glowOf(evening) + poolOf(evening));
+    else put(drawTree(evening), glowOf(evening) + shadowOf(evening));
+  }
   if (custom === "colors") {
     if (isEve && isDark)
       put(drawBonfire(evening), glowOf(evening, "#ff9a4a") + blazeOf(evening));
@@ -123,10 +139,13 @@ export function drawOccasion({
   }
   if (custom === "party") {
     if (isDark) {
-      put(drawStrands(evening, "bulbs"));
+      if (roofs.length > 0)
+        put(drawBulbs(evening, roofs), glowOf(evening) + poolOf(evening));
+      else put(drawStrands(evening, "bulbs"));
       fireworks(partyFireworks(minute, isEve));
     } else {
-      put(drawStrands(evening, "flags"), "");
+      if (roofs.length > 0) put(drawFlags(evening, roofs), "");
+      else put(drawStrands(evening, "flags"), "");
       if (sun.altitude >= 3 && isDry && isLivedIn) fly(drawBalloons(day));
     }
   }

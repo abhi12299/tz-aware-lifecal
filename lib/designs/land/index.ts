@@ -16,6 +16,15 @@ import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
+import {
+  drawRoofs,
+  drawSquare,
+  openFor,
+  PLACE_SHADE,
+  type Roof,
+  SHADE,
+  type Stage,
+} from "./places";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
 import type { Spots } from "./spots";
@@ -35,8 +44,6 @@ import { type View, veilFor } from "./view";
 /** The strip that is drawn, as shares of the height. Below it is flat shade. */
 const TOP = 0.59;
 const BOTTOM = 0.724;
-/** Where the land sinks into the shade that the words stand on. */
-const SHADE = [0.668, 0.722];
 
 /** For a place that could not be looked up. */
 const UNKNOWN: Terrain = {
@@ -118,6 +125,8 @@ export interface LandOptions {
   day: number;
   /** Whether to tell where the houses and trees came to stand. */
   hasOccasion: boolean;
+  /** What people need today to put things on. */
+  stage?: Stage | null;
   motion: boolean;
   uid: string;
 }
@@ -184,6 +193,9 @@ export function drawLand(options: LandOptions): {
         trees: [],
         lamps: [],
         square: null,
+        places: [],
+        front: () => "",
+        lamp: lampFor(light, sun, moon),
         landmark: null,
         clear: 0,
         seed,
@@ -223,6 +235,16 @@ export function drawLand(options: LandOptions): {
       isStreet: scene === "plains" && style !== null,
     };
     spots.clear = horizon + clear * view.k;
+  };
+
+  /** A square in town, and roofs next to ours that come before all the rest. */
+  let square: { x: number; down: number } | null = null;
+  let roofs: Roof[] = [];
+  /** All that stands nearer to us than the square. */
+  let nearer: Canvas | null = null;
+  const standBefore = (): View => {
+    nearer = canvas.front();
+    return { ...view, canvas: nearer };
   };
 
   const landmark = landmarkIn(terrain, day);
@@ -309,14 +331,21 @@ export function drawLand(options: LandOptions): {
       });
       drawLamps(view, 9, () => 32, seed + 90);
     }
-    drawWood(view, veilFor(view, 0.05, 130), {
-      foot: nearEdge(isMirrored),
+    if (hasRailway && options.stage === "square") square = { x: 622, down: 76 };
+    const edge = nearEdge(isMirrored);
+    drawWood(square ? standBefore() : view, veilFor(view, 0.05, 130), {
+      foot: square ? openFor(edge, square.x) : edge,
       size: 27,
       count: 44,
       seed: seed + 80,
       color: [66, 84, 44],
       isDense: true,
     });
+    if (options.stage === "roofs")
+      roofs = [
+        { from: 404, to: 560, down: 57, metre: 17 },
+        { from: 612, to: 770, down: 63, metre: 17.6 },
+      ];
   } else if (scene === "plains" && !isFrozen) {
     if (look.cover === "fields") meet(385, 38, 30, 0);
     const x = side(600);
@@ -468,18 +497,47 @@ export function drawLand(options: LandOptions): {
   }
 
   // The land nearest to us lies in the shade that the words stand on.
-  const { data, width, rows } = canvas;
+  const { width, rows } = canvas;
   const near = part(light.near);
-  for (let row = 0; row < rows; row++) {
-    const shade = ease(SHADE[0] * height, SHADE[1] * height, canvas.y(row));
-    if (shade === 0) continue;
-    const last = (row + 1) * width * 4;
-    for (let i = row * width * 4; i < last; i += 4) {
-      const cover = data[i + 3];
-      data[i] += (near[0] * cover - data[i]) * shade;
-      data[i + 1] += (near[1] * cover - data[i + 1]) * shade;
-      data[i + 2] += (near[2] * cover - data[i + 2]) * shade;
+  const sink = ({ data }: Canvas, [from, to] = SHADE) => {
+    for (let row = 0; row < rows; row++) {
+      const shade = ease(from * height, to * height, canvas.y(row));
+      if (shade === 0) continue;
+      const last = (row + 1) * width * 4;
+      for (let i = row * width * 4; i < last; i += 4) {
+        const cover = data[i + 3];
+        data[i] += (near[0] * cover - data[i]) * shade;
+        data[i + 1] += (near[1] * cover - data[i + 1]) * shade;
+        data[i + 2] += (near[2] * cover - data[i + 2]) * shade;
+      }
     }
+  };
+  sink(canvas);
+  if (spots && square) {
+    const layer = canvas.layer();
+    const own = { ...view, canvas: layer, spots: undefined };
+    spots.places.push(drawSquare(own, square));
+    sink(layer, PLACE_SHADE);
+    canvas.over(layer);
+  }
+  if (spots && nearer) {
+    const front: Canvas = nearer;
+    sink(front);
+    canvas.over(front);
+    spots.front = ([x0, y0, x1, y1]) => {
+      const left = clamp(Math.floor(x0 * scale), 0, width - 1);
+      const wide = clamp(Math.ceil(x1 * scale), left + 1, width) - left;
+      const from = clamp(Math.floor(canvas.row(y0)), 0, rows - 1);
+      const tall = clamp(Math.ceil(canvas.row(y1)), from + 1, rows) - from;
+      const link = pngLink(wide, tall, front.cut(left, from, wide, tall));
+      return `<image x="${left / scale}" y="${(top + from) / scale}" width="${wide / scale}" height="${tall / scale}" preserveAspectRatio="none" href="${link}"/>`;
+    };
+  }
+  if (spots && roofs.length > 0) {
+    const layer = canvas.layer();
+    spots.places.push(...drawRoofs({ ...view, canvas: layer }, roofs));
+    sink(layer, PLACE_SHADE);
+    canvas.over(layer);
   }
 
   const tops = canvas.skyline();
