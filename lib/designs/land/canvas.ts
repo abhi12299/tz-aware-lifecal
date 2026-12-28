@@ -39,7 +39,7 @@ export function noise2(x: number, y: number, seed: number): number {
  * each time costs more than filling them. Every use has a place of its own.
  */
 const rooms: Float32Array[] = [];
-export function room(use: 0 | 1 | 2 | 3, size: number): Float32Array {
+export function room(use: 0 | 1 | 2, size: number): Float32Array {
   if (!rooms[use] || rooms[use].length < size)
     rooms[use] = new Float32Array(size);
   return rooms[use].subarray(0, size).fill(0);
@@ -70,7 +70,7 @@ export class Canvas {
     top: number,
     rows: number,
     air: Float32Array = new Float32Array(Math.round(1000 * scale) * 3),
-    use: 0 | 1 | 3 = 0,
+    use: 0 | 1 = 0,
   ) {
     this.scale = scale;
     this.width = Math.round(1000 * scale);
@@ -85,9 +85,9 @@ export class Canvas {
     return new Canvas(this.scale, this.top, this.rows, this.air, 1);
   }
 
-  /** One more strip, for what stands before a place where things are put up. */
-  front(): Canvas {
-    return new Canvas(this.scale, this.top, this.rows, this.air, 3);
+  /** The same, but it goes on below this one down to a row. */
+  longLayer(rows: number): Canvas {
+    return new Canvas(this.scale, this.top, rows, this.air, 1);
   }
 
   /** From units of the drawing to rows of the strip, and back. */
@@ -151,7 +151,18 @@ export class Canvas {
     }
   }
 
-  /** Lays another strip of the same size over this one. */
+  /** Swaps left and right. */
+  flip() {
+    const { data, width, rows } = this;
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < width >> 1; x++) {
+        const [a, b] = [(y * width + x) * 4, (y * width + width - 1 - x) * 4];
+        for (let i = 0; i < 4; i++)
+          [data[a + i], data[b + i]] = [data[b + i], data[a + i]];
+      }
+  }
+
+  /** Lays another strip that begins at the same row over this one. */
   over(front: Canvas) {
     const { data } = this;
     for (let i = 0; i < data.length; i += 4) {
@@ -165,28 +176,16 @@ export class Canvas {
 
   /** Red, green, blue and opacity for each dot from one row on, 0 to 255. */
   pixels(first: number): Uint8ClampedArray {
-    return this.cut(0, first, this.width, this.rows - first);
-  }
-
-  /** The same for a box in it, given in dots. */
-  cut(
-    left: number,
-    top: number,
-    wide: number,
-    tall: number,
-  ): Uint8ClampedArray {
-    const { data, width } = this;
-    const out = new Uint8ClampedArray(wide * tall * 4);
+    const { data } = this;
+    const from = first * this.width * 4;
+    const out = new Uint8ClampedArray(data.length - from);
     for (let i = 0; i < out.length; i += 4) {
-      const dot = i / 4;
-      const row = Math.floor(dot / wide);
-      const from = ((top + row) * width + left + dot - row * wide) * 4;
-      const cover = data[from + 3];
+      const cover = data[from + i + 3];
       if (cover < 0.004) continue;
       const by = cover > 0.998 ? 1 : 1 / cover;
-      out[i] = data[from] * by;
-      out[i + 1] = data[from + 1] * by;
-      out[i + 2] = data[from + 2] * by;
+      out[i] = data[from + i] * by;
+      out[i + 1] = data[from + i + 1] * by;
+      out[i + 2] = data[from + i + 2] * by;
       out[i + 3] = cover * 255;
     }
     return out;

@@ -154,26 +154,39 @@ On a few days a year the people in the view put something out, and it is seen fr
 | --- | --- | --- |
 | Diwali, Deepavali, Tihar | Short rows of clay lamps on roof edges and a balcony, some on each of a few small roofs, on a sea wall, or on the ground by a big tree. Up to five fireworks | After dark. A third of the lamps and one firework the evening before. Two fireworks after midnight, none after 1 am |
 | Christmas | A fir set up in town with 20 to 34 coloured bulbs, a bright one on top, and strings of bulbs around it. Palms, a big tree or up to three firs of a wood have lights too | After dark on the eve and the day. By day on the 25th the fir has red and ivory baubles, and a green garland with more of them |
-| New Year | Strings of coloured bulbs all night, and three fireworks, but six from 23:50 to 1 am as the year begins, two until 2 am and none until the next evening. By day strings of paper flags and seven balloons | From 21:00 on 31 December to the end of 1 January |
+| New Year | On the roof next door coloured bulbs and paper flags on a string, small bulbs along every edge and in bows below the kerb. Rows of bulbs on up to seven other roofs, and more windows lit than usual. Four fireworks and a rocket, but ten from 23:50 to 1 am as the year begins, four until 2 am and none until the next evening. By day the flags, a paper chain, confetti and seven balloons | From 21:00 on 31 December to the end of 1 January |
 | Holi | One bonfire with sparks on open ground, or in a gap between the trees of a street. On the day six handfuls of coloured powder in the air | Fire from dusk to midnight on the evening before, embers until 3. Powder by day |
 | Chinese, Lunar and Vietnamese New Year | A string with five red paper lanterns | After dark, eve and two evenings |
 | Independence Day of India | Three paper kites, 17, 12.5 and 10 across, that lean with one wind | By day, elsewhere each hour |
 
 - In the moving preview the Sun and Moon first glide to their places. What people put out appears once they stand still, so that neither passes behind it.
 - One festival at a time. The day itself comes before the evening before another.
-- Everything stands between .53 and .695 of the height, on something real: a ledge, a pole, a tree. Fireworks and balloons need a town in sight or fields, and fields have two fireworks at most. Bare hills, desert, ice and open sea stay as they are, and only the name is there.
+- Everything stands on something real: the roof next door, a ledge, a pole, a tree. Only what flies needs nothing: balloons, kites and fireworks. Fireworks and balloons need a town in sight or fields, and fields have two fireworks at most. Bare hills, desert, ice and open sea stay as they are, and only the name is there.
 - Nothing stands in front of a landmark. The set-up tree and the fire move to its nearest side. Powder stays below its foot, and where there is no room for that it goes up on both sides. Strings hang below it over a street, or between roofs beside it. Only what is as wide as the view, like a bridge, has a tree before it. The string of a kite ends well clear of its top, or it would look tied to it. Fireworks go up well above it, or beside it if it is slimmer than they are. A mountain is land like the rest.
+- Fireworks go no higher than .53 of the height, and .475 while there are ten. They may cover small stars without a name, never a line, a name or a disc.
 - It comes last. Names, discs and lines have their places already. A light may stand anywhere before solid land, but between leaves and above roofs it is in the sky. There its heart keeps 12 from names and discs and 3 from stars, lines and the dotted trails, and its glow never reaches a name or a disc. If there is no room it moves, gets smaller, or is left out. The skyline that places planets and names does not count it.
 - Lamps glow wider in haze. In fog the heart of a light fades and its glow stays, but a far town that has gone in the haze has no strings. Rain leaves only the lamps under a balcony. No kites, balloons or fireworks in rain, snow, storm or fog, no bonfire in rain, and no powder when anything falls.
 - Lamps are #FFC36B like windows, so their rows go on dark edges, never over glass. Strings have six bulbs in turn: #FFEDD2, #EF6A55, #FFD27A, #86D694, #FFEDD2, #7FB4F0. Flags and garlands are matt paper, mixed toward the air.
 - Powder rises from one spot, opens as it goes up and has loose grains around it. A round soft cloud would read as smoke.
 - No symbols of a faith or a country and no greeting. The words are the plain name, in the row for events, on the day only. It gives way to an eclipse and to a shower at its peak.
 
+### The roof next door
+
+The main thing of a holiday is close to us, on the flat roof of the next house, because a thing of its real size is only seen on a phone if it is near. `lib/designs/land/roof.ts` draws the roof and `lib/designs/occasion/sizes.ts` has the sizes in metres.
+
+- One main thing, at least 110 pixels high or wide on 1206. Lights have a heart of 5 pixels or more. If a thing is too small to see, bring it nearer and never make it bigger.
+- The edge of the roof is 16 metres off and 1.63 below our eyes, and a metre there has 54 units. That is the measure for all that stands on it. The door is 2 metres high, so that everybody can compare.
+- Contrast comes from what is behind. The wall of the room for the stairs is plain and pale, so a dark thing stands before it by day. After dark the lights of the thing itself fall on that wall, the floor and the kerb. By day there is a shadow on the wall and a bright side toward the Sun, and never an outline or a glow.
+- The walls of the house below are as dark as the trees next to it and sink into the shade between .712 and .75, later than the land. A plant covers the corner. Without both the roof looks cut out.
+- It is in the lower right, or as in a mirror in the lower left if a landmark, a palm, or the Sun or Moon coming up or going down is on the right.
+- It is only there on the days it is used and where people live: in towns and between fields. Everywhere else the day has its name, and what the trees there can carry.
+- To test a picture, make it 402 pixels wide and show it to somebody who does not know the day. They should name the thing within three seconds.
+
 ### Dates and places
 
 - Dates, names and countries come from Google's public holiday calendars, one for each country, fetched once a week and kept. The code has no festival dates and no lists of who keeps what, only the addresses of the calendars. A calendar that comes in half is not used. If a calendar cannot be reached the last copy is used, and before there is one the day is an ordinary day.
 - The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city.
-- A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does.
+- A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does. In Brunei and Somalia public parties for it have been forbidden, so only the name is there.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
 
 ## Four calendars
@@ -203,6 +216,9 @@ These are settled. Do not reopen them in a review.
 - Weather may dim the Sun, Moon, planets and stars, but never hides them. Falling snow stays quiet.
 - Live sky never says “today”, “tonight” or how many days are left. Under cloud its planet line reads “Behind clouds: …”.
 - By day its words are about the day. Moon facts and planets appear from golden hour to sunrise.
+- The seven balloons of New Year’s Day float loose in the sky. They only have to stay clear of the Sun, the Moon, names and landmarks.
+- Holidays are fun. Fireworks are there at New Year and Diwali wherever those are kept, also in Delhi, and paper flags on New Year’s Day. Bans on fireworks and missing proof for a detail are no reason to leave out joy. Which festival belongs to which place still needs a source.
+- The things of a holiday are easy to see: near us, with light and contrast, at their real size.
 - The five designs stay. Dots is the original and must stay recognisable to people who already use it.
 
 ## Verification

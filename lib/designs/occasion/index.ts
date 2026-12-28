@@ -1,33 +1,30 @@
 import type { OccasionNow } from "@/lib/occasions/occasions";
 import type { Weather } from "@/lib/weather/forecast";
-import type { Stage } from "../land/places";
+import type { Roof } from "../land/roof";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
 import { blazeOf, drawBonfire } from "./bonfire";
-import { drawBulbs, drawFlags, poolOf } from "./festoon";
+import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
 import { drawLamps } from "./lamps";
-import { type Evening, glowOf } from "./lights";
+import { type Evening, glowOf, mirrored } from "./lights";
+import { drawBulbs, drawPaper, drawRoofLines, poolOf } from "./party";
 import { drawPowder } from "./powder";
 import type { Taken } from "./room";
-import { drawBalloons, drawFireworks, drawKites } from "./sky";
+import { drawBalloons, drawKites } from "./sky";
 import { drawStrands, paperOf } from "./strand";
-import { drawTownTree } from "./town-tree";
 import { drawTree, shadowOf } from "./tree";
 
-/** What has to be there for the things of a day to stand on or hang from. */
-const STAGES: Partial<Record<OccasionNow["custom"], Stage>> = {
-  party: "roofs",
-  tree: "square",
-};
-export const stageFor = ({ custom }: OccasionNow): Stage | null =>
-  STAGES[custom] ?? null;
+/** Whether its main thing stands on the roof next to ours. */
+export const needsRoof = ({ custom }: OccasionNow) => custom === "party";
 
 interface Drawn {
   defs: string;
   /** Goes behind the land, and on it. */
   sky: string;
   land: string;
+  /** The fireworks there are at this moment. */
+  fireworks: Firework[];
 }
 
 /**
@@ -67,7 +64,7 @@ export function drawOccasion({
   const hour = minute / 60;
   const { seed, landmark } = spots;
   // Nothing is ever put higher than this, so what is up there does not matter.
-  const top = 0.52 * height;
+  const top = 0.46 * height;
   const low = {
     ...taken,
     stars: taken.stars.filter(({ y }) => y > top),
@@ -83,11 +80,15 @@ export function drawOccasion({
   const fly = (drawing: ReturnType<typeof drawKites>) => {
     if (drawing) parts.push({ defs: drawing.defs, sky: drawing.body });
   };
+  let shown: Firework[] = [];
   const fireworks = (count: number) => {
     // A village beyond the fields has a few as well.
     const most = isTown ? count : Math.min(2, count);
     if (sun.altitude > -6 || !isDry || most === 0) return;
-    if (isLivedIn) fly(drawFireworks({ ...sky, minute, count: most }));
+    if (!isLivedIn) return;
+    const show = { ...sky, minute, count: most };
+    shown = placeFireworks(show);
+    fly(drawFireworks(show, shown));
   };
 
   const strength = ease(-0.5, -7, sun.altitude);
@@ -122,13 +123,8 @@ export function drawOccasion({
       drawStrands(evening, "lanterns", { most: 1 }),
       glowOf(evening, "#ff7a4a") + paperOf(evening),
     );
-  const square = spots.places.find(({ kind }) => kind === "square");
-  const roofs = spots.places.filter(({ kind }) => kind === "roof");
-  if (custom === "tree" && (isDark || isDay)) {
-    if (square)
-      put(drawTownTree(evening, square), glowOf(evening) + poolOf(evening));
-    else put(drawTree(evening), glowOf(evening) + shadowOf(evening));
-  }
+  if (custom === "tree" && (isDark || isDay))
+    put(drawTree(evening), glowOf(evening) + shadowOf(evening));
   if (custom === "colors") {
     if (isEve && isDark)
       put(drawBonfire(evening), glowOf(evening, "#ff9a4a") + blazeOf(evening));
@@ -137,14 +133,23 @@ export function drawOccasion({
       if (powder) parts.push({ defs: powder.defs, land: powder.body });
     }
   }
+  /** What stands on the left is drawn as in a mirror, like its roof. */
+  const onRoof = (roof: Roof, draw: (own: Evening, roof: Roof) => string) =>
+    roof.isFlipped
+      ? `<g transform="matrix(-1 0 0 1 1000 0)">${draw(mirrored(evening), roof)}</g>`
+      : draw(evening, roof);
   if (custom === "party") {
+    const { roof } = spots;
     if (isDark) {
-      if (roofs.length > 0)
-        put(drawBulbs(evening, roofs), glowOf(evening) + poolOf(evening));
+      if (roof)
+        put(
+          drawRoofLines(evening) + onRoof(roof, drawBulbs),
+          glowOf(evening) + poolOf(evening),
+        );
       else put(drawStrands(evening, "bulbs"));
       fireworks(partyFireworks(minute, isEve));
     } else {
-      if (roofs.length > 0) put(drawFlags(evening, roofs), "");
+      if (roof) put(onRoof(roof, drawPaper), "");
       else put(drawStrands(evening, "flags"), "");
       if (sun.altitude >= 3 && isDry && isLivedIn) fly(drawBalloons(day));
     }
@@ -152,13 +157,18 @@ export function drawOccasion({
   if (parts.length === 0) return null;
   const all = (of: "defs" | "sky" | "land") =>
     parts.map((part) => part[of] ?? "").join("");
-  return { defs: all("defs"), sky: all("sky"), land: all("land") };
+  return {
+    defs: all("defs"),
+    sky: all("sky"),
+    land: all("land"),
+    fireworks: shown,
+  };
 }
 
 /** Most of them go up as the year begins, and some all evening on both days. */
 function partyFireworks(minute: number, isEve: boolean): number {
-  if (isEve && minute >= 23 * 60 + 50) return 6;
-  if (minute < 60) return 6;
-  if (minute < 120) return 2;
-  return minute >= 12 * 60 ? 3 : 0;
+  if (isEve && minute >= 23 * 60 + 50) return 10;
+  if (!isEve && minute < 60) return 10;
+  if (!isEve && minute < 120) return 4;
+  return minute >= 12 * 60 ? 4 : 0;
 }

@@ -8,15 +8,15 @@ export const METRES = {
   flag: { wide: 0.3, tall: 0.36, gap: 0.5 },
   /** A bulb on a string, and from one to the next. */
   bulb: { wide: 0.08, gap: 0.62 },
-  /** A pole tied to the parapet of a roof. */
-  pole: { tall: 2.5, wide: 0.07 },
+  /** Small bulbs along the edges of a wall or a roof. */
+  fairy: { wide: 0.05, gap: 0.34 },
+  /** A pole on the kerb of the roof. */
+  pole: { tall: 1.95, wide: 0.07 },
   /** How far a string sinks between two poles, as a share of its length. */
   sag: 0.055,
-  /** The tree that a town sets up on its square. */
-  tree: { wide: 7.2, tall: 12 },
-  /** A ball on such a tree, and the star on its top. */
-  bauble: 0.42,
-  star: 0.95,
-  /** A lamp post on a square. */
-  post: { tall: 5, wide: 0.16 },
+  /** One bow of a chain along the kerb, and how deep it hangs. */
+  bow: { wide: 1.55, deep: 0.34 },
+  /** A link of a paper chain. */
+  link: { wide: 0.15, tall: 0.1 },
+  confetti: 0.045,
 } as const;

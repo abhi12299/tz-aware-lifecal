@@ -24,6 +24,28 @@ export interface Evening {
   uid: string;
 }
 
+/** The same evening as in a mirror, to draw what stands on the left side. */
+export function mirrored(evening: Evening): Evening {
+  const { spots, taken } = evening;
+  const { discs, boxes, stars, lines } = taken;
+  const turn = <T extends Point>(p: T): T => ({ ...p, x: 1000 - p.x });
+  return {
+    ...evening,
+    spots: {
+      ...spots,
+      isSolid: (x, y, reach) => spots.isSolid(1000 - x, y, reach),
+      lamp: { ...spots.lamp, right: -spots.lamp.right },
+    },
+    taken: {
+      ...taken,
+      discs: discs.map(turn),
+      boxes: boxes.map(([a, b, c, d]) => [1000 - c, b, 1000 - a, d]),
+      stars: stars.map(turn),
+      lines: lines.map(([a, b]) => [turn(a), turn(b)]),
+    },
+  };
+}
+
 /** Clay lamps, electric bulbs, and the few that are red. */
 export const FLAME = "#ffc36b";
 export const BULB = "#ffedd2";

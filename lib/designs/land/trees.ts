@@ -78,7 +78,7 @@ function crown(
 }
 
 /** A broad tree without its trunk, for trees that stand among others. */
-function bush(
+export function bush(
   view: Pick<View, "canvas" | "lamp" | "look">,
   veil: Veil | number,
   x: number,

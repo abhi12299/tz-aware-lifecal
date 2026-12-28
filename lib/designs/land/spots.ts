@@ -1,5 +1,5 @@
 import type { Lamp } from "./light";
-import type { Place } from "./places";
+import type { Roof } from "./roof";
 
 /** A building as it was drawn, in units of the drawing. */
 export interface House {
@@ -65,13 +65,8 @@ export interface Spots {
   lamps: { x: number; y: number }[];
   /** Null where nobody lives in sight. */
   square: Square | null;
-  /** What was built for this day, so that things have something to stand on. */
-  places: Place[];
-  /**
-   * What stands nearer to us than those places, within a box, as a picture to
-   * lay over what was put there.
-   */
-  front: (box: [x0: number, y0: number, x1: number, y1: number]) => string;
+  /** The roof next to ours, on the days that something is put up there. */
+  roof: Roof | null;
   /** The light that all of the land is seen in. */
   lamp: Lamp;
   /** What the place is known for, from side to side, and where it ends below. */

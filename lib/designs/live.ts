@@ -45,7 +45,7 @@ import { drawLand } from "./land";
 import { lightAt, mixLight } from "./landscape";
 import { moonPicture } from "./moon-disc";
 import { ease } from "./noise";
-import { drawOccasion, stageFor } from "./occasion";
+import { drawOccasion, needsRoof } from "./occasion";
 import { drawPlanet, planetReach } from "./planets";
 import { sunPicture } from "./sun-disc";
 import {
@@ -506,7 +506,8 @@ export const live: Design = {
       hour: minute / 60,
       day: dayOfYear,
       hasOccasion: occasion !== null,
-      stage: occasion && stageFor(occasion),
+      hasRoof: occasion !== null && needsRoof(occasion),
+      isParty: occasion?.custom === "party",
       motion,
       uid,
     });

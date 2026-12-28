@@ -37,6 +37,8 @@ const DRAWINGS: {
   day?: string;
   /** Also where it is not a day off. */
   isForAll?: boolean;
+  /** Countries that list it, but where nobody may put anything out for it. */
+  except?: string[];
 }[] = [
   { custom: "lamps", names: /^(Diwali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/ },
   { custom: "colors", names: /^(Holi)\b|\((Holi)\)$/ },
@@ -57,6 +59,7 @@ const DRAWINGS: {
       /^(?:Western |International )?(New Year)(?:'s)?(?: Day)?(?: Holiday)?(?: \(regional holiday\))?$/,
     day: "01-01",
     isForAll: true,
+    except: ["BN", "SO"],
   },
 ];
 
@@ -67,8 +70,10 @@ export function festivalsFrom(
 ): Festival[] {
   return holidays.flatMap(({ date, name, isPublic }) => {
     const plain = name.replace(/[’´]/g, "'");
-    for (const { custom, names, country: only, day, isForAll } of DRAWINGS) {
+    for (const row of DRAWINGS) {
+      const { custom, names, country: only, day, isForAll, except } = row;
       if ((only && only !== country) || !(isPublic || isForAll)) continue;
+      if (except?.includes(country)) continue;
       if (day && !date.endsWith(day)) continue;
       const found = plain.match(names)?.slice(1).find(Boolean);
       if (found) return [{ date, name: found, custom }];

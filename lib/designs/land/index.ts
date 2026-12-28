@@ -16,17 +16,9 @@ import { drawCoast } from "./coast";
 import { desert, hills, ice, type Look, mountains } from "./country";
 import { isWooded } from "./growth";
 import { fillAir, lampFor, part, type Source } from "./light";
-import {
-  drawRoofs,
-  drawSquare,
-  openFor,
-  PLACE_SHADE,
-  type Roof,
-  SHADE,
-  type Stage,
-} from "./places";
 import { drawPlains } from "./plains";
 import { drawRelief, lowered } from "./relief";
+import { drawRoof, isRoofLeft, ROOF_SHADE } from "./roof";
 import type { Spots } from "./spots";
 import {
   drawBlocks,
@@ -44,6 +36,8 @@ import { type View, veilFor } from "./view";
 /** The strip that is drawn, as shares of the height. Below it is flat shade. */
 const TOP = 0.59;
 const BOTTOM = 0.724;
+/** Where the land sinks into the shade that the words stand on. */
+const SHADE = [0.668, 0.722] as const;
 
 /** For a place that could not be looked up. */
 const UNKNOWN: Terrain = {
@@ -125,8 +119,10 @@ export interface LandOptions {
   day: number;
   /** Whether to tell where the houses and trees came to stand. */
   hasOccasion: boolean;
-  /** What people need today to put things on. */
-  stage?: Stage | null;
+  /** Whether people put things on the roof next to ours. */
+  hasRoof: boolean;
+  /** Whether more of them than usual are still up. */
+  isParty: boolean;
   motion: boolean;
   uid: string;
 }
@@ -193,8 +189,7 @@ export function drawLand(options: LandOptions): {
         trees: [],
         lamps: [],
         square: null,
-        places: [],
-        front: () => "",
+        roof: null,
         lamp: lampFor(light, sun, moon),
         landmark: null,
         clear: 0,
@@ -209,7 +204,7 @@ export function drawLand(options: LandOptions): {
     horizon,
     k: height / 2174,
     darkness: Math.max(darkness, 0.5 * options.gloom),
-    awake: awakeAt(hour),
+    awake: awakeAt(hour) + (options.isParty ? 0.24 : 0),
     spots: spots ?? undefined,
   };
   /** Read before the next picture is drawn, for they share one canvas. */
@@ -235,16 +230,6 @@ export function drawLand(options: LandOptions): {
       isStreet: scene === "plains" && style !== null,
     };
     spots.clear = horizon + clear * view.k;
-  };
-
-  /** A square in town, and roofs next to ours that come before all the rest. */
-  let square: { x: number; down: number } | null = null;
-  let roofs: Roof[] = [];
-  /** All that stands nearer to us than the square. */
-  let nearer: Canvas | null = null;
-  const standBefore = (): View => {
-    nearer = canvas.front();
-    return { ...view, canvas: nearer };
   };
 
   const landmark = landmarkIn(terrain, day);
@@ -331,21 +316,14 @@ export function drawLand(options: LandOptions): {
       });
       drawLamps(view, 9, () => 32, seed + 90);
     }
-    if (hasRailway && options.stage === "square") square = { x: 622, down: 76 };
-    const edge = nearEdge(isMirrored);
-    drawWood(square ? standBefore() : view, veilFor(view, 0.05, 130), {
-      foot: square ? openFor(edge, square.x) : edge,
+    drawWood(view, veilFor(view, 0.05, 130), {
+      foot: nearEdge(isMirrored),
       size: 27,
       count: 44,
       seed: seed + 80,
       color: [66, 84, 44],
       isDense: true,
     });
-    if (options.stage === "roofs")
-      roofs = [
-        { from: 404, to: 560, down: 57, metre: 17 },
-        { from: 612, to: 770, down: 63, metre: 17.6 },
-      ];
   } else if (scene === "plains" && !isFrozen) {
     if (look.cover === "fields") meet(385, 38, 30, 0);
     const x = side(600);
@@ -497,9 +475,11 @@ export function drawLand(options: LandOptions): {
   }
 
   // The land nearest to us lies in the shade that the words stand on.
-  const { width, rows } = canvas;
   const near = part(light.near);
-  const sink = ({ data }: Canvas, [from, to] = SHADE) => {
+  const sink = (
+    { data, width, rows }: Canvas,
+    [from, to]: readonly [number, number] = SHADE,
+  ) => {
     for (let row = 0; row < rows; row++) {
       const shade = ease(from * height, to * height, canvas.y(row));
       if (shade === 0) continue;
@@ -513,31 +493,28 @@ export function drawLand(options: LandOptions): {
     }
   };
   sink(canvas);
-  if (spots && square) {
-    const layer = canvas.layer();
-    const own = { ...view, canvas: layer, spots: undefined };
-    spots.places.push(drawSquare(own, square));
-    sink(layer, PLACE_SHADE);
-    canvas.over(layer);
-  }
-  if (spots && nearer) {
-    const front: Canvas = nearer;
-    sink(front);
-    canvas.over(front);
-    spots.front = ([x0, y0, x1, y1]) => {
-      const left = clamp(Math.floor(x0 * scale), 0, width - 1);
-      const wide = clamp(Math.ceil(x1 * scale), left + 1, width) - left;
-      const from = clamp(Math.floor(canvas.row(y0)), 0, rows - 1);
-      const tall = clamp(Math.ceil(canvas.row(y1)), from + 1, rows) - from;
-      const link = pngLink(wide, tall, front.cut(left, from, wide, tall));
-      return `<image x="${left / scale}" y="${(top + from) / scale}" width="${wide / scale}" height="${tall / scale}" preserveAspectRatio="none" href="${link}"/>`;
+
+  const { width, rows } = canvas;
+  let wall = "";
+  // Somebody has to live there, or there is no roof next to ours.
+  const isLivedIn = style !== null || (spots?.square ?? null) !== null;
+  if (spots && options.hasRoof && isLivedIn && !terrain.isAtSea) {
+    const isFlipped = isRoofLeft(spots, sun, moon);
+    const long = Math.round(ROOF_SHADE[1] * height * scale) - top;
+    const layer = canvas.longLayer(long);
+    // On the left it is the same as in a mirror, but for the light.
+    const lamp = { ...view.lamp };
+    if (isFlipped) lamp.right *= -1;
+    spots.roof = {
+      ...drawRoof({ ...view, canvas: layer, lamp, spots: undefined }),
+      isFlipped,
     };
-  }
-  if (spots && roofs.length > 0) {
-    const layer = canvas.layer();
-    spots.places.push(...drawRoofs({ ...view, canvas: layer }, roofs));
-    sink(layer, PLACE_SHADE);
+    if (isFlipped) layer.flip();
+    sink(layer, ROOF_SHADE);
     canvas.over(layer);
+    // Its wall goes on below the land, from one row above the end of that.
+    const link = pngLink(width, long - rows + 1, layer.pixels(rows - 1));
+    wall = `<image y="${(top + rows - 1) / scale}" width="${width / scale}" height="${(long - rows + 1) / scale}" preserveAspectRatio="none" href="${link}"/>`;
   }
 
   const tops = canvas.skyline();
@@ -549,7 +526,7 @@ export function drawLand(options: LandOptions): {
   const picture = `<image y="${y}" width="${width / scale}" height="${(rows - first) / scale}" preserveAspectRatio="none" href="${link}"/>`;
   return {
     defs: `<linearGradient id="${uid}sky" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="${light.high}"/><stop offset=".42" stop-color="${light.middle}"/><stop offset=".66" stop-color="${light.low}"/></linearGradient>`,
-    land: `<g${motion ? ` class="${uid}land"` : ""}><rect y="${n(end - 1)}" width="${WIDTH}" height="${n(height * 1.1 - end)}" fill="${light.near}"/>${picture}</g>`,
+    land: `<g${motion ? ` class="${uid}land"` : ""}><rect y="${n(end - 1)}" width="${WIDTH}" height="${n(height * 1.1 - end)}" fill="${light.near}"/>${wall}${picture}</g>`,
     style: `.${uid}land{animation:${uid}rise 1.4s cubic-bezier(.23,1,.32,1) both}
 @keyframes ${uid}rise{from{transform:translateY(${n(height * 0.05)}px);opacity:0}}`,
     skyline: (from, to = from) => {

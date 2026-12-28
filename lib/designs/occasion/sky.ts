@@ -4,7 +4,7 @@ import { mix, n, WIDTH } from "../svg";
 import { isFree, type Point, type Taken } from "./room";
 
 /** The part of the sky these may use, just above the roofs. */
-interface Air {
+export interface Air {
   taken: Taken;
   landmark: Spots["landmark"];
   height: number;
@@ -109,7 +109,7 @@ interface Day {
   sunX: number;
   hour: number;
 }
-type Drawing = { defs: string; body: string } | null;
+export type Drawing = { defs: string; body: string } | null;
 
 /**
  * Three kites far off over the roofs, all leaning with one wind. If there is no
@@ -196,141 +196,4 @@ export function drawBalloons(options: Air & Day): Drawing {
     };
   }
   return null;
-}
-
-/** One burst as thin trails that open and begin to fall. */
-function burst(
-  { x, y }: Point,
-  radius: number,
-  count: number,
-  strength: number,
-  seed: number,
-  colors: [string, string],
-): string {
-  const lines: string[] = [];
-  const tips: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const angle = ((i + 0.55 * hash(i, 1, seed)) / count) * 2 * Math.PI;
-    const out = radius * (0.66 + 0.34 * hash(i, 2, seed));
-    const at = (t: number): Point => ({
-      x: x + Math.cos(angle) * out * t,
-      y: y + Math.sin(angle) * out * t * 0.9 + radius * 0.36 * t * t,
-    });
-    const [a, b, c] = [at(0.3), at(0.72), at(1)];
-    lines.push(`M${n(a.x)} ${n(a.y)}Q${n(b.x)} ${n(b.y)} ${n(c.x)} ${n(c.y)}`);
-    tips.push(
-      `<circle cx="${n(c.x)}" cy="${n(c.y)}" r="${n(0.8 + 0.4 * hash(i, 3, seed))}"/>`,
-    );
-  }
-  return `<path d="${lines.join("")}" fill="none" stroke="${colors[0]}" stroke-width="1.05" stroke-linecap="round" stroke-opacity="${n(0.62 * strength)}"/><g fill="${colors[1]}" fill-opacity="${n(0.9 * strength)}">${tips.join("")}</g>`;
-}
-
-/** How far the light in the air behind a burst reaches, next to its radius. */
-const FLARE = 1.4;
-/** Fireworks may go a little higher than what people hang up. */
-const HIGHEST = 0.53;
-
-/** Trails and tips of each kind of firework. */
-const SPARKS: [string, string][] = [
-  ["#ffd394", "#fff0d2"],
-  ["#f08a7c", "#ffd3c4"],
-  ["#8fd6a4", "#dcf7e0"],
-  ["#a9b8ff", "#e6eaff"],
-  ["#e79ad0", "#fbdcf0"],
-];
-/** The size of each, and where it would best be, from one side to the other. */
-const SHOW: [radius: number, across: number][] = [
-  [36, 0.6],
-  [27, 0.28],
-  [23, 0.84],
-  [18, 0.46],
-  [15, 0.14],
-  [14, 0.7],
-];
-
-/**
- * Fireworks far beyond the land, the biggest first, each where there is a gap
- * between the stars. One that finds none is smaller, or left out.
- */
-export function drawFireworks(
-  options: Air & { minute: number; count: number },
-): Drawing {
-  const { taken, landmark, height, k, seed, uid, minute, count } = options;
-  // Others every ten minutes, like a show that goes on.
-  const turn = Math.floor(minute / 10);
-  const isMirrored = hash(turn, 5, seed + 750) < 0.5;
-  const placed: (Point & { radius: number; kind: number })[] = [];
-  const find = (radius: number, across: number, salt: number) => {
-    const glow = radius * FLARE;
-    const top = HIGHEST * height + glow;
-    let best: Point | null = null;
-    let least = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < 260; i++) {
-      const p = {
-        x: 80 + 840 * hash(i, salt, seed + 751),
-        y: top + (0.67 * height - top) * hash(i, salt, seed + 752),
-      };
-      // It stands beyond the land, so its lowest trails may sink behind that.
-      const land = taken.skyline(p.x - radius, p.x + radius);
-      if (p.y + radius * 0.6 > land) continue;
-      if (landmark) {
-        // But not behind a landmark, nor like a flower on top of a slim one.
-        const wide = landmark.to - landmark.from;
-        const gap =
-          Math.max(landmark.from - p.x, p.x - landmark.to) - 1.06 * radius;
-        const isAbove = p.y + 1.3 * radius + 6 * k < land;
-        if (wide < 260 && gap < 6 && !(isAbove && wide > 2.4 * radius))
-          continue;
-      }
-      const isApart = placed.every(
-        (other) =>
-          Math.hypot(p.x - other.x, p.y - other.y) >
-          1.15 * (radius + other.radius),
-      );
-      if (!isApart) continue;
-      const middle = { x: p.x, y: p.y + 0.16 * radius };
-      const reach = 1.12 * radius + 1.2;
-      if (!isFree(taken, middle, reach, Math.max(reach, glow + 0.16 * radius)))
-        continue;
-      const cost =
-        Math.max(0, land - p.y - 60 * k) / (45 * k) +
-        // Over high roofs it would look like a flower on a stem.
-        Math.max(0, 0.66 * height - land) / (40 * k) +
-        Math.abs(p.x - 1000 * across) / 150;
-      if (cost < least) [best, least] = [p, cost];
-    }
-    return best;
-  };
-  const scale = Math.min(1, k + 0.08);
-  SHOW.slice(0, count).forEach(([size, across], i) => {
-    for (const share of [1, 0.78, 0.6]) {
-      const radius = size * share * scale;
-      if (radius < 8) return;
-      const at = find(radius, isMirrored ? 1 - across : across, 7 * turn + i);
-      if (!at) continue;
-      placed.push({ ...at, radius, kind: (i + turn) % SPARKS.length });
-      return;
-    }
-  });
-  if (placed.length === 0) return null;
-  const kinds = [...new Set(placed.map(({ kind }) => kind))];
-  return {
-    defs: kinds
-      .map((kind) => {
-        const [color] = SPARKS[kind];
-        return `<radialGradient id="${uid}flare${kind}"><stop offset="0" stop-color="${color}" stop-opacity=".34"/><stop offset=".5" stop-color="${color}" stop-opacity=".1"/><stop offset=".8" stop-color="${color}" stop-opacity=".022"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
-      })
-      .join(""),
-    body: placed
-      .map(({ x, y, radius, kind }, i) => {
-        const strength = Math.max(0.6, 1 - 0.09 * i);
-        const trails = Math.round(9 + radius / 3.2);
-        const flare = `<circle cx="${n(x)}" cy="${n(y)}" r="${n(radius * FLARE)}" fill="url(#${uid}flare${kind})"/>`;
-        return (
-          flare +
-          burst({ x, y }, radius, trails, strength, seed + i, SPARKS[kind])
-        );
-      })
-      .join(""),
-  };
 }
