@@ -160,6 +160,16 @@ On a few days a year people put something out, and it is seen from the same roof
 | Independence Day of India | Up to four large paper kites, the nearest on a pink thread from a reel on the roof next door, and spare kites at the wall. At night small warm lights on the roof and the kites asleep | All day. Kites fly from soon after sunrise until just after sunset |
 | Makar Sankranti | Up to 13 kites from many roofs. After dark up to seven paper lanterns on the nearest line, and up to two smaller rows farther off | Kites by day, lanterns until 23:00 |
 | Halloween | On a terrace wall three carved pumpkins with candles, a string of bulbs with a paper ghost and three paper bats, and a bowl of sweets. Up to 14 bats over the roofs from sunset. In rain no candles, paper or sweets | 31 October by day and after dark, and the night after it |
+| Raksha Bandhan | A brass plate with three rakhis, sweets, rice and red powder on our terrace wall, with a marigold and one clay lamp. In rain or snow it is under a glass cover | All day. The lamp burns from dusk to midnight |
+| Janmashtami | High over a narrow lane a painted clay pot with a coconut hangs on a rope between two houses, with marigolds, mango leaves and three strips of paper. After dark bulbs light both walls. No paper in rain | All day and until noon of the day after. Bulbs from just before sunset until 1 am |
+| Chuseok | In a corner of a Korean yard a table with half-moon rice cakes, two blue-and-red silk lanterns and a persimmon tree | From noon of the day before to the end of the day. The lanterns glow from shortly before sunset. The table is taken in when anything falls |
+| Mid-Autumn Festival | A paper rabbit on wheels, moon cakes, tea and a pomelo on our balcony table, with two lanterns on a rod, one of them a carp in Vietnam. A parasol in the rain. In Taiwan a clay stove with food on its grate, only in dry weather | All day, and in the night until noon |
+| Children's Day in Japan | On a pole at the house next door a wheel of arrows, a streamer in five colours and a black, a red and a blue carp. After dark a lamp on the kerb and the open door light them | All day and night. In rain, snow and storm only the pole with its wheel |
+| Children's Day elsewhere | On our own terrace wall three pinwheels in painted pots, three balloons tied to the post, chalk drawings, and a paper plane by day | All day and night. When anything falls only the pinwheels, in fog no balloons and no plane |
+| Songkran, Thingyan | On a tiled counter on our terrace a silver bowl with petals, a water gun that leans on a full bucket, and two arcs of water from a pipe. Coloured bulbs after dark | On the days in the calendar. Water is thrown from 8:00 to 23:00 in dry weather |
+| Dragon Boat Festival | A toy dragon boat on the terrace wall, dumplings in a steamer, herbs and pouches on the post, and a race where there is sea | All day. The toy boat is lit after dark. The race is by day, not in thunder, fog or snow |
+| Midsummer in Sweden | On a green hill next to us, by a red wooden house, a pole of up to 12.8 metres with leaves and flowers. People dance around it, and a table is laid. Lamps are lit while the Sun is low | On the eve and the day, dancers from noon to 1 am in dry weather |
+| Midsummer in Finland and the Baltic countries | A great fire on a rock in the water, with a pier, a cabin and people on our shore. Where there is no water, a smaller one on a meadow | The wood stands ready by day on the eve. The fire burns in dry weather from about 9 pm until 3 am, with embers until 6. Ashes on the day after |
 
 - In the moving preview the Sun and Moon first glide to their places. What people put out appears once they stand still, so that neither passes behind it.
 - One festival at a time. If two meet, the country's own one comes before one that is kept worldwide (marked in the table of drawings: New Year, Christmas, Halloween), also on the evening before it. Among its own a day off comes before a day that is only listed, then the day itself before the evening before another, then the one that is at home in that part of the country. If the first one has nothing to show at that hour or in that weather, the next one may. The name in the words belongs to the one that is drawn.
@@ -187,10 +197,23 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 
 ### Other near places
 
-- `lib/designs/land/ledge.ts` is the top of a terrace wall, four metres from us and .42 below our eyes, with a post at its end. A metre there has 200 units, so a clay lamp or a bowl can be seen. What is as tall as a person belongs on the roof or on the ground.
-- A near place has a file of its own in `lib/designs/land/`, as a `NearPlace` that says how it is drawn, how large a metre is there and which part of the view it fills. A holiday names the one it needs. Not every holiday is on the roof: the thing, its light, the place and the mood should make each one look like itself.
-- Each holiday has a file in `lib/designs/occasion/` and one line in the list in `index.ts` there.
+Not every holiday is on the roof: the thing, its light, the place and the mood should make each one look like itself. A thing always has its real size, so a place is chosen by how far off the thing has to be. To make something larger or smaller in the picture, move it nearer or farther, and never change its size.
 
+| Place, in `lib/designs/land/` | How far off | Who uses it |
+| --- | --- | --- |
+| `balcony.ts`, a round table on our balcony | 2.7 metres | Mid-Autumn |
+| `parapet.ts`, our own terrace wall that runs away from us | 1.5 to 4.5 metres | Diwali, Raksha Bandhan, Children's Day outside Japan |
+| `ledge.ts`, the top of a terrace wall with a post at its end | 4 metres, 200 units a metre | Holi, Halloween, Dragon Boat |
+| `counter.ts`, a tiled counter on our terrace | 4 metres | Songkran |
+| `lane.ts`, a rope between two houses | 4.7 metres, 185 units a metre | Janmashtami |
+| `court.ts`, the corner of a yard with a tree behind its wall | 4.6 to 6 metres | Chuseok |
+| `porch.ts`, the porch of the house next door | 8 metres, 108 units a metre | Lunar New Year |
+| `roof.ts`, the flat roof next door | 16 metres, 54 units a metre | New Year, Christmas, kites, Children's Day in Japan |
+| `meadow.ts` and `knoll.ts`, green rises | about 70 metres | Nauryz, Midsummer |
+| `yard.ts`, open ground in the town | about 100 metres | the fire of Holi |
+| `lakeside.ts`, a rock in the open water and our shore | as the water has it | the fire of Midsummer |
+
+- Each is a `NearPlace` that says how it is drawn, how large a metre is there and which part of the view it fills. A holiday names the one it needs, and has a file in `lib/designs/occasion/` and one line in the list in `index.ts` there.
 - Walls close to us go into the shade beside long weather words (`shadeAt` in `near.ts`), and what hangs or stands there keeps clear of them.
 - What rises far above the horizon is put up only after planets and names have their places. A near place asks for that with `heights`: it takes the free side, or stands lower if both have something.
 - If a holiday has nothing to show at an hour or in a weather, it says so with `isShown`. Then its place is not there either, and another festival of the same day may have the picture.
@@ -200,10 +223,18 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 
 - **Christmas.** The fir, the garland and the wreath are drawn dot by dot in `fir.ts`, and each shape is kept for its size. Change sizes in metres in `SIZE`, never the picture. The tree gets smaller where a name, a planet, the Sun or the Moon is above the wall. Lights in town are warm white only, and never right behind the tree.
 - **Halloween.** Its wall is drawn again in `over`, because the shade behind the words makes it dull. Its light must fade out above the words. Pumpkins end about at the horizon; `fitted` keeps them clear of what is low in the sky. Bats in flight stay nearly black, because paler ones are lost in the night sky.
-- **Diwali.** Our own terrace wall (`parapet.ts`) runs away from us, 1.5 to 4.5 metres off and .17 below our eyes. Nothing on it is taller than that, or it would stand before the sky. The gaps between the lamps grow with distance, or the far ones hide each other. Sky lanterns are 1 metre high and 11 to 120 metres off, and get their places before the fireworks do.
+- **Diwali.** Our own terrace wall is .17 below our eyes. Nothing on it is taller than that, or it would stand before the sky. The gaps between the lamps grow with distance, or the far ones hide each other. Sky lanterns are 1 metre high and 11 to 120 metres off, and get their places before the fireworks do.
 - **Holi.** Powder is one coarse picture in which colours add up, with sharp grains on top. Every burst starts from a street, a field, a roof or our own wall, never from water. The plot of the fire (`yard.ts`) lies over the shade behind the words, so it ends above the next line of words. That line is higher on short screens and without weather. No masks or see-through groups there: one mask cost 25 ms.
-- **Lunar New Year.** The porch (`porch.ts`) is eight metres off, with 108 units a metre. If neither side is free the house stands lower; never make the lanterns smaller. `lantern.ts` draws any lantern from its size, shape and colours.
+- **Lunar New Year.** If neither side is free the house stands lower; never make the lanterns smaller. `lantern.ts` draws any lantern from its size, shape and colours.
 - **Kites.** The wind blows away from the roof next door, so all kites lean one way and all lines run back toward it. A line ends on a roof that no other line uses, or fades out before the land. Kites keep off the dotted way of the Sun, but a thin line may cross it. No kite on Independence Day has green, or orange with white, because that would be the flag. Lanterns always hang in a row on a line that can be seen, so that nobody takes them for stars or for the sky lanterns of Diwali.
+- **Raksha Bandhan.** It is small on purpose, so never move the plate nearer to show more of it. It ends about 19 units below the horizon, clear of a low Sun behind the trees. Nothing on it is drawn smaller than two dots. One lamp only, because a row would be Diwali.
+- **Janmashtami.** The pot is 42 centimetres wide and the windows are 1.2 metres high, so make it larger only by bringing the lane closer. It hangs before plain wall, never before a window. The rope always ends at a pier on each roof wall. Each wall is lit in its own colour, and no window light goes below .732 of the height.
+- **Chuseok.** `STANDS` in `court.ts` lists how the yard can stand, the best way first. The tree in `land/persimmon.ts` is the same in every picture, because the yard works out from its leaves how much sky it needs. Change its shape only there, and never leave out single leaves.
+- **Mid-Autumn.** The rabbit is a lantern and not a toy: the same folds, wire and trims as the round ones, and a dot of paint for an eye. The full Moon is the real one, so never draw another. The rod with the lanterns and the parasol give way to it: `balconyFor` takes its setups from best to last. What is on the table goes into `over`, because the shade behind the words makes lit paper grey.
+- **Children’s Day.** The carps are 2.6, 2.1 and 1.6 metres long; never make them larger. The wind changes with the hour and is never quite calm, or nobody would see a carp. Without room for all of them the ribbons or single carps stay in. Pinwheels are 24 to 26 centimetres across and stay, like the balloons, below about 90 units above the horizon. Their colours are muted, without pure white or yellow. Chalk is darker than the wall by day and paler after dark.
+- **Songkran.** The water goes over the wall, and into the bucket where a landmark or something in the sky is in the way. The light of the bulbs is a gradient in picture coordinates, so a thing that is drawn through a transform needs its own direction for it, as `gun()` has.
+- **Dragon Boat.** The size of a racing boat follows from how far below the horizon it is (`LANES` in `race.ts`), and it stays beside or above the words. Things on the post are drawn in `over` with a shade of their own and fade beside long words.
+- **Midsummer.** The pole has sky or a pale slope behind it, never dark woods, and may move a little or be shorter to keep clear of the Sun, the Moon and names (`minds` in `NearPlace`). The great fire stands in the water of the view itself, and never in a lake of its own. No fire on the day after the eve.
 
 ### Dates and places
 
