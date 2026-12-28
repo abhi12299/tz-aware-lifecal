@@ -22,7 +22,15 @@ export const party: Festive = {
   place: () => roof,
   isLate: true,
   draw(scene) {
-    const { evening, isDark, isEve, isFlying, minute, sky } = scene;
+    const { evening, isDark, isEve, isFalling, isFlying, minute, sky } = scene;
+    // Paper is taken in when anything falls, and then the bulbs are on all day.
+    if (isFalling && !isDark)
+      return [
+        { defs: glowOf(evening) + poolOf(evening) },
+        scene.onNear(roof, (own, near) =>
+          drawBulbs({ ...own, strength: Math.max(own.strength, 0.6) }, near),
+        ),
+      ];
     if (!isDark)
       return [
         scene.onNear(roof, drawPaper),
@@ -132,7 +140,7 @@ function drawBulbs(evening: Evening, roof: Roof): string {
     doorway(evening, roof) +
     edgesOf(roof).map(fairy).join("") +
     string +
-    flags(evening, roof, rest) +
+    (evening.isFalling ? "" : flags(evening, roof, rest)) +
     pole +
     bulbs.join("") +
     bows(roof, 0.19).map(fairy).join("")

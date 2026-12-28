@@ -18,7 +18,7 @@ import { AGAIN, lightOver } from "./shade";
  * than the one before it, or the far ones would hide each other.
  */
 const ROW = [2, 2.31, 2.67, 3.08, 3.56, 4.1];
-/** In the rain two of them get a cover of clay with holes, and go on burning. */
+/** In rain or snow two of them get a cover of clay with holes, and go on burning. */
 const COVERED = [1, 3];
 
 /** At daybreak after the last evening the wall is as empty as always. */
@@ -100,17 +100,17 @@ function flying({
 
 /** The lamps on the wall, from us to the far end. */
 function lampsOn(
-  { isEve, isRaining, hour, seed }: Evening,
+  { isEve, isFalling, hour, seed }: Evening,
   wall: Parapet,
   { isDark }: Scene,
 ): Diya[] {
   // Clay lamps burn down in the night, and some are only lit on the day itself.
   const left = hour < 12 ? 0.25 + 0.75 * ease(3, 0, hour) : 1;
   const row = ROW.map((away, i): Diya => {
-    const isCovered = isRaining && COVERED.includes(i);
+    const isCovered = isFalling && COVERED.includes(i);
     const isBurning =
       isCovered ||
-      (!isRaining && hash(i, 1, seed + 700) <= left && !(isEve && i % 2 === 1));
+      (!isFalling && hash(i, 1, seed + 700) <= left && !(isEve && i % 2 === 1));
     return {
       spot: onTop(wall, away),
       isLit: isDark && isBurning,
@@ -118,7 +118,7 @@ function lampsOn(
     };
   });
   // One more stands on the post, like a mark at the end of the row.
-  const last = { spot: onPost(wall), isLit: isDark && !isRaining };
+  const last = { spot: onPost(wall), isLit: isDark && !isFalling };
   return [...row, { ...last, isCovered: false }];
 }
 

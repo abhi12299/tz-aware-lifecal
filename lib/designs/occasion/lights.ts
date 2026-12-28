@@ -17,6 +17,8 @@ export interface Evening {
   /** Colour of the ground at our feet. */
   near: string;
   isRaining: boolean;
+  /** Rain, snow or anything else. No paper and no flame is out in it. */
+  isFalling: boolean;
   /** Whether there is thunder too. */
   isStormy: boolean;
   isEve: boolean;

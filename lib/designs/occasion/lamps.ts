@@ -13,7 +13,7 @@ const burning = (hour: number) =>
  * have some each. By a lone tree or on a beach there is one row on the ground.
  */
 export function drawLamps(evening: Evening): string {
-  const { hour, isEve, isRaining, seed, k, horizon, spots } = evening;
+  const { hour, isEve, isFalling, seed, k, horizon, spots } = evening;
   const { near, landmark } = spots;
   const left = burning(hour);
   /** Whether it would stand before the landmark, which has light of its own. */
@@ -24,9 +24,9 @@ export function drawLamps(evening: Evening): string {
     near !== null &&
     (near.isFlipped ? 1000 - x : x) > near.near.from - 10 &&
     y > horizon + 8 * k;
-  // In rain only those under a roof stay lit, and there are few on the eve.
+  // In rain or snow only those under a roof stay lit, and there are few on the eve.
   const rows = placeRows(evening).filter(
-    ({ isSheltered }) => isSheltered || !isRaining,
+    ({ isSheltered }) => isSheltered || !isFalling,
   );
   return (isEve ? rows.slice(0, Math.ceil(rows.length / 3)) : rows)
     .flatMap(({ points, size, air, isWet }, row) =>
