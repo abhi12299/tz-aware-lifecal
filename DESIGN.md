@@ -196,7 +196,7 @@ The main thing of a holiday is close to us, on the flat roof of the next house, 
 - The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city.
 - A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does. In Brunei and Somalia public parties for it have been forbidden, so only the name is there. A row in the list of drawings can say so for a country.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
-- `lib/occasions/where.ts` says in which countries and in which parts of them a day is kept in the way that is drawn. Elsewhere there is only its name, or nothing. It can take a drawing away, but never adds a day. The part of a country comes from the position, looked up on the server in `lib/terrain/region.ts`, and only counts if it lies in the country of the timezone.
+- `lib/occasions/where.ts` says in which countries and in which parts of them a day is kept in the way that is drawn. Elsewhere there is only its name, or nothing. It can take a drawing away, but never adds a day. The reasons and the sources are in [HOLIDAYS.md](HOLIDAYS.md), place by place. The part of a country comes from the position, looked up on the server in `lib/terrain/region.ts`, and only counts if it lies in the country of the timezone.
 - Halloween in India is the one day that a country has without its own calendar. Its date comes from the British calendar.
 
 ## Four calendars
@@ -230,6 +230,8 @@ These are settled. Do not reopen them in a review.
 - Holidays are fun. Fireworks are there at New Year and Diwali wherever those are kept, also in Delhi, and paper flags on New Year’s Day. Bans on fireworks and missing proof for a detail are no reason to leave out joy. Which festival belongs to which place still needs a source.
 - Halloween is shown in all of India too, playful and not scary.
 - If two festivals fall on one day, the country’s own one has priority.
+- On Diwali sky lanterns rise over the roofs after dark. They fly, so they need no support.
+- Chuseok and Children’s Day have a cheerful picture that people there would recognise, although no source says what has to be in it.
 - The things of a holiday are easy to see: near us, with light and contrast, at their real size.
 - The five designs stay. Dots is the original and must stay recognisable to people who already use it.
 

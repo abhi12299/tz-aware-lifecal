@@ -25,6 +25,8 @@ interface Rule {
   drawn?: Code[];
   named?: Code[];
   none?: Code[];
+  /** Where nothing is put out on the evening before. */
+  noEve?: Code[];
 }
 
 /** Parts of India where few people keep the days of the Hindu calendar. */
@@ -33,6 +35,7 @@ const FAR: Code[] = ["IN-ML", "IN-MZ", "IN-NL", "IN-LD"];
 const RULES: Partial<Record<Custom, Rule>> = {
   party: { other: "drawn", named: ["BN", "SO"] },
   tree: { other: "drawn", named: ["BD", "BN", "SD"], none: ["PK"] },
+  tree7: { other: "drawn", named: ["SD"] },
   lanterns: {
     other: "named",
     drawn: ["CN", "HK", "MO", "MY", "SG", "TW", "VN", "PH", "ID"],
@@ -61,6 +64,8 @@ const RULES: Partial<Record<Custom, Rule>> = {
     other: "drawn",
     named: ["BD", "MU", "IN-AR", "IN-LA", "IN-PY", "IN-SK", "IN-AN", ...FAR],
     none: ["IN-KL", "IN-TN", "IN-LD"],
+    // The fire there is of another kind, or on another evening.
+    noEve: ["NP", "IN-MN"],
   },
   kites: { other: "named", drawn: ["IN-DL", "IN-UP"] },
   kitefest: {
@@ -134,6 +139,13 @@ const RULES: Partial<Record<Custom, Rule>> = {
   tents: { other: "named", drawn: ["KZ", "KG"] },
   water: { other: "drawn", named: ["TH-94", "TH-95", "TH-96"] },
 };
+
+/** Whether the evening before has a drawing too, if the day has one. */
+export const hasEve = (
+  custom: Custom,
+  country: string,
+  region: string | null,
+) => !RULES[custom]?.noEve?.some((one) => one === region || one === country);
 
 /** Whether a day belongs to that part of a country more than to others. */
 export const isAtHome = (custom: Custom, region: string | null) =>
