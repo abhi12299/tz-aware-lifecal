@@ -133,9 +133,11 @@ export function isNearLeft(
     let sum = landmark ? 4 * meets(landmark.from, landmark.to) : 0;
     for (const { kind, x } of trees)
       if (kind === "palm") sum += 2 * meets(x - 40, x + 40);
-    for (const disc of [sun, moon])
+    // When a full Moon comes up the Sun goes down on the other side of the sky.
+    // It is the brighter one, so it stays free then.
+    for (const [disc, weight] of [[sun, 3.5] as const, [moon, 3] as const])
       if (disc && disc.up > -0.1 && disc.up < 0.3)
-        sum += 3 * meets(disc.x - 75, disc.x + 75);
+        sum += weight * meets(disc.x - 75, disc.x + 75);
     return sum;
   };
   const own = (at: Side["at"]) => minds?.({ spots, sun, view, at }) ?? 0;
