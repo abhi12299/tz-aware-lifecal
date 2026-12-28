@@ -11,8 +11,8 @@ import { oval } from "./tabletop";
  * It is drawn 100 units long and looks toward the middle of the picture.
  */
 
-/** Its length in metres. */
-export const RABBIT = 0.42;
+/** Its length in metres, and that of a small one. */
+export const RABBIT = { large: 0.42, small: 0.215 };
 
 /** The middle of an oval of paper, and half its size. */
 type Oval = readonly [x: number, y: number, rx: number, ry: number];
@@ -68,9 +68,10 @@ export function drawRabbit(
   evening: Evening,
   { metre }: Balcony,
   [x, y]: readonly [x: number, y: number],
+  long = RABBIT.large,
 ): string {
   const { uid, strength } = evening;
-  const size = (RABBIT * metre) / 100;
+  const size = (long * metre) / 100;
   const tone = (color: string, share = 0.12) =>
     mix(
       paint(evening, color, evening.horizon, { open: 1.05 }),
