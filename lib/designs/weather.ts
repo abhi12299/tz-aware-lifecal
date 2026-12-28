@@ -217,7 +217,9 @@ export function drawWeather({
     // It never comes down on what people have put out. If that is on its side,
     // it strikes in the open part of the picture, as far from the Sun as it can.
     const strikes = () =>
-      near ? all.filter((at) => at > near.from && at < near.to).length : 0;
+      near
+        ? all.filter((at) => at > near.from - 45 && at < near.to + 45).length
+        : 0;
     if (near) {
       const [low, high] =
         near.from > 1000 - near.to
