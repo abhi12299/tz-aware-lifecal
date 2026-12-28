@@ -112,7 +112,6 @@ export const LANDMARKS = [
   { id: "Q3448354", name: "Ahu Tongariki", drawing: "moai" },
   // Oceania
   { id: "Q45178", name: "Sydney Opera House", drawing: "sydneyHarbour" },
-  { id: "Q33910", name: "Uluru", drawing: "uluru", isLand: true },
   { id: "Q722125", name: "Sky Tower", drawing: "skyTower" },
 ] as const satisfies Row[];
 

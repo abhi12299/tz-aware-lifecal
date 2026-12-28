@@ -393,52 +393,6 @@ export const tableMountain: Drawing = {
     }),
 };
 
-/** A long red loaf of stone, furrowed from top to bottom. */
-export const uluru: Drawing = {
-  tall: 348,
-  wide: 3700,
-  room: 640,
-  ground(at) {
-    const top = along([
-      [-1800, 0],
-      [-1770, 170],
-      [-1660, 262],
-      [-1380, 312],
-      [-720, 326],
-      [-180, 312],
-      [360, 346],
-      [1000, 322],
-      [1440, 284],
-      [1690, 196],
-      [1800, 0],
-      [9999, 0],
-    ]);
-    return massif(at, 348, {
-      front: 1300,
-      back: 1100,
-      steps: 120,
-      height(x, z, fine) {
-        const deep = 900 * Math.sqrt(Math.max(0, 1 - (x / 1840) ** 2)) + 40;
-        const flute =
-          110 * (noise2(x / 210, 1.5, 51) - 0.5) +
-          22 * (noise2(x / 60, 4.5, 52) - 0.5);
-        const share = Math.abs(z + flute * 1.6) / deep;
-        if (share >= 1 || x < -1800) return 0;
-        const round = (1 - share ** 5) ** 0.56;
-        return top(x) * round + rough(x, z, 300, 53, fine, 3) * 26 * round;
-      },
-      color(x, _z, h, slope, into) {
-        paint(into, [206, 104, 64]);
-        paint(into, [150, 70, 52], 0.5 * noise2(x / 60, h / 260, 54));
-        // Dark lines where the rain runs off.
-        const run = ease(0.62, 0.86, noise2(x / 74, h / 900, 55));
-        paint(into, [96, 58, 54], run * 0.42 * ease(0.4, 1.2, slope));
-        if (h < 6) paint(into, [170, 122, 74]);
-      },
-    });
-  },
-};
-
 /** The footprint of a butte, and its height. */
 interface Butte {
   x: number;
