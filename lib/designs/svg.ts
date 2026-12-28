@@ -9,6 +9,20 @@ const GLYPHS: typeof LETTERS = {
   ],
 };
 
+/** What is printed instead of a character that has no outline of its own. */
+const STAND_INS: Record<string, string> = {
+  "'": "’",
+  "´": "’",
+  "`": "’",
+  đ: "d",
+};
+
+/** The empty box that the font has for a character it does not know. */
+const UNKNOWN: [number, string] = [
+  600,
+  "M94 0L94 714L505 714L505 0ZM145 51L454 51L454 663L145 663Z",
+];
+
 /** Every design draws on a canvas this wide, whatever the phone. */
 export const WIDTH = 1000;
 
@@ -80,8 +94,22 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
+/**
+ * The outlines for a line of words. Names come from outside, so any character
+ * can be in them. A letter without an outline goes without its accent, and what
+ * is still unknown shows as a box, so that nothing is left out unseen.
+ */
+function outlines(value: string): [number, string][] {
+  return [...value].flatMap((char) => {
+    if (GLYPHS[char]) return [GLYPHS[char]];
+    const plain =
+      STAND_INS[char] ?? char.normalize("NFKD").replace(/\p{M}/gu, "");
+    return [...plain].map((c) => GLYPHS[c] ?? UNKNOWN);
+  });
+}
+
 export function textWidth(value: string, size: number): number {
-  const units = [...value].reduce((sum, c) => sum + (GLYPHS[c]?.[0] ?? 0), 0);
+  const units = outlines(value).reduce((sum, [advance]) => sum + advance, 0);
   return (units * size) / UNITS_PER_EM;
 }
 
@@ -105,8 +133,7 @@ export function text(
   let cursor = x - total * { start: 0, middle: 0.5, end: 1 }[align];
   return runs
     .map(({ value, fill }) => {
-      const paths = [...value].map((char) => {
-        const [advance, d] = GLYPHS[char] ?? [0, ""];
+      const paths = outlines(value).map(([advance, d]) => {
         const at = cursor;
         cursor += advance * scale;
         return d

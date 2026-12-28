@@ -261,7 +261,7 @@ export function almanac({
 }): Almanac {
   const events: SkyEvent[] = [];
   const add = (rank: number, text: string, isForDay = false) =>
-    // The letters drawn on the wallpaper have this dash, but no hyphen.
+    // Names of two, such as Puppid–Velid, are joined by this longer dash.
     events.push({ rank, text: text.replaceAll("-", "–"), isForDay });
   const today = dateInTimezone(timezone, now);
   const daysAway = (at: Date) => {

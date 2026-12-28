@@ -1,26 +1,30 @@
 /**
  * Writes lib/designs/glyphs.ts: outlines for the few characters the wallpapers
- * print, taken from the Noto Sans file that ships inside Next.js.
+ * print, taken from Noto Sans.
  *
  * Drawing text as paths means the PNG for the phone and the SVG on the page
  * come out identical, with no font to load in either place.
  *
  * Run with: node scripts/generate-glyphs.mjs
+ * Then tidy it: npx biome check --write lib/designs/glyphs.ts
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const openFont = require("next/dist/compiled/@next/font/dist/fontkit").default;
-const fontPath = require.resolve(
-  "next/dist/compiled/@vercel/og/noto-sans-v27-latin-regular.ttf",
-);
+// This version of Next.js still had the file. Later ones come with another font.
+const FONT =
+  "https://unpkg.com/next@16.1.6/dist/compiled/@vercel/og/noto-sans-v27-latin-regular.ttf";
 
+/** What else a name can hold is dealt with in lib/designs/svg.ts. */
 const CHARS =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 %.,·:’–";
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 %.,·:’–-";
 
-const font = openFont(readFileSync(fontPath));
+const response = await fetch(FONT);
+if (!response.ok) throw new Error(`status ${response.status}`);
+const font = openFont(Buffer.from(await response.arrayBuffer()));
 
 const lines = [...CHARS].map((char) => {
   const glyph = font.glyphForCodePoint(char.codePointAt(0));
