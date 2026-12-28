@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import type { SkyData } from "@/lib/astronomy/feeds";
 import { getSkyData } from "@/lib/astronomy/sky-data";
 import {
   dateInTimezone,
@@ -17,9 +18,17 @@ import {
 } from "@/lib/designs";
 import { isScene, withScene } from "@/lib/terrain/terrain";
 import { getTerrain } from "@/lib/terrain/terrain-data";
-import { getForecast } from "@/lib/weather/forecast-data";
+import { getForecast, isInForecast } from "@/lib/weather/forecast-data";
 
 const MAX_SIZE = 3000;
+
+/** For the designs that do not look at the sky. */
+const NO_SKY: SkyData = {
+  starList: { stars: [], figures: [] },
+  showers: [],
+  comets: [],
+  flybys: [],
+};
 
 /**
  * The image depends on the date, timezone and location of whoever asks, none of
@@ -94,10 +103,12 @@ export async function GET(request: Request) {
   );
 
   const place = resolvePlace(request, searchParams, timezone);
+  const now = momentInTimezone(date, minutes, timezone);
+  // Only Live sky needs these, and the forecast only reaches so far.
   const isLive = design === "live";
   const [sky, forecast, found] = await Promise.all([
-    getSkyData(),
-    isLive ? getForecast(place) : null,
+    isLive ? getSkyData() : NO_SKY,
+    isLive && isInForecast(now) ? getForecast(place) : null,
     isLive ? getTerrain(place) : null,
   ]);
   const land = searchParams.get("land") ?? "";
@@ -106,7 +117,7 @@ export async function GET(request: Request) {
     width,
     height,
     date,
-    now: momentInTimezone(date, minutes, timezone),
+    now,
     timezone,
     ...place,
     sky,

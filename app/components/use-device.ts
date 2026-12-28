@@ -56,9 +56,15 @@ export function useViewer(): Viewer | null {
   }, [arrival]);
 }
 
-/** Something looked up for the visitor's place, or null until it is known. */
-function useLookup<T>(path: string, viewer: Viewer | null): T | null {
-  const [found, setFound] = useState<T | null>(null);
+/**
+ * Something looked up for the visitor's place. Undefined until it is known, and
+ * null if it cannot be found out.
+ */
+function useLookup<T>(
+  path: string,
+  viewer: Viewer | null,
+): T | null | undefined {
+  const [found, setFound] = useState<T | null>();
   useEffect(() => {
     if (!viewer) return;
     const { latitude, longitude } = viewer.place;
@@ -69,7 +75,9 @@ function useLookup<T>(path: string, viewer: Viewer | null): T | null {
       .then((response) => (response.ok ? response.json() : null))
       .then(setFound)
       // The sky is drawn without it if this fails.
-      .catch(() => {});
+      .catch(() => {
+        if (!request.signal.aborted) setFound(null);
+      });
     return () => request.abort();
   }, [path, viewer]);
   return found;

@@ -12,6 +12,9 @@ const GLYPHS: typeof LETTERS = {
 /** Every design draws on a canvas this wide, whatever the phone. */
 export const WIDTH = 1000;
 
+/** The one line of words under a calendar, between the phone's two buttons. */
+export const CAPTION = { y: 0.922, size: 36 };
+
 /** Trims coordinates so the markup stays small. */
 export function n(value: number): string {
   return String(Math.round(value * 100) / 100);

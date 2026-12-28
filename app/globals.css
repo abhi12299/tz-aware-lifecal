@@ -1,46 +1,178 @@
 @import "tailwindcss";
 
-:root {
-  --background: #08080a;
-  --foreground: #ededed;
-}
-
+/* The colours, sizes and spacing come from DESIGN.md. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-canvas: #08080a;
+  --color-sheet: #121318;
+  --color-field: #1b1d24;
+  --color-ink: #f7f7fa;
+  --color-soft: #bbc0cb;
+  --color-quiet: #9ca3b2;
+  --color-edge: #777f90;
+  --color-line: #2a2c35;
+  --color-ember: #ff6b35;
+  --color-caution: #ffd071;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: #08080a;
+  color: #f7f7fa;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
 
-/* Custom select styling */
-select {
+@layer base {
+  :focus-visible {
+    outline: 2px solid #ff6b35;
+    outline-offset: 3px;
+  }
+}
+
+/* The preview sits beside the choices, so that each tap can be seen. */
+.stage {
+  display: grid;
+  grid-template: "intro" "phone" "picker" "controls" / minmax(0, 1fr);
+  gap: 24px 16px;
+}
+.stage > .intro {
+  grid-area: intro;
+}
+.stage > .phone {
+  grid-area: phone;
+  justify-self: center;
+  width: 164px;
+}
+.stage > .picker {
+  grid-area: picker;
+}
+.stage > .controls {
+  grid-area: controls;
+}
+@media (min-width: 360px) {
+  .stage {
+    grid-template: "intro intro" "phone picker" "controls controls" / 156px minmax(
+        0,
+        1fr
+      );
+    column-gap: 12px;
+    align-items: center;
+  }
+  .stage > .phone {
+    width: 156px;
+  }
+}
+@media (min-width: 390px) {
+  .stage {
+    grid-template-columns: 176px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  .stage > .phone {
+    width: 176px;
+  }
+}
+@media (min-width: 760px) {
+  .stage {
+    grid-template: "intro phone" "picker phone" "controls phone" 1fr / minmax(
+        0,
+        1fr
+      ) 250px;
+    gap: 28px 32px;
+    align-items: start;
+  }
+  .stage > .phone {
+    width: 250px;
+  }
+}
+@media (min-width: 900px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) 312px;
+    column-gap: 72px;
+  }
+  .stage > .phone {
+    width: 312px;
+  }
+}
+
+.range {
   appearance: none;
-  -webkit-appearance: none;
-}
-
-/* Scrollbar styling for modal */
-.modal-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-.modal-scroll::-webkit-scrollbar-track {
+  display: block;
+  width: 100%;
+  height: 44px;
   background: transparent;
+  cursor: pointer;
 }
-.modal-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(#f7f7fa, #f7f7fa) 0 / var(--at) 100% no-repeat #777f90;
 }
-.modal-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(#f7f7fa, #f7f7fa) 0 / var(--at) 100% no-repeat #777f90;
+}
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: #ff6b35;
+}
+.range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #ff6b35;
 }
 
-/* Backdrop blur for modal */
-.modal-backdrop {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+/* A window over the page: a sheet from below on phones, centred elsewhere. */
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  overflow: hidden;
+  border: 1px solid #2a2c35;
+  border-radius: 16px 16px 0 0;
+  background: #121318;
+  color: #f7f7fa;
+}
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+@media (min-width: 640px) {
+  .sheet {
+    margin: auto;
+    border-radius: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: sheet-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }

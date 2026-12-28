@@ -101,6 +101,8 @@ export function sunPicture({
     color,
   ].map(channels);
 
+  // Calmer once it is high, where it is small and bright against blue.
+  const rough = 0.24 + 0.1 * lowness;
   const day = now.getTime() / DAY;
   const groups = groupsOn(day);
   const [sinNorth, cosNorth] = [Math.sin(north * RAD), Math.cos(north * RAD)];
@@ -141,7 +143,7 @@ export function sunPicture({
         churn =
           0.5 +
           0.42 * (broad - 0.5) +
-          (0.36 * (middling - 0.5) + 0.34 * (grain - 0.5)) * clear;
+          (0.36 * (middling - 0.5) + rough * (grain - 0.5)) * clear;
         const vein = noise(u * 4 + bend * 4, v * 6 + bend * 3, w * 4 + 30);
         const thread =
           ease(0.8, 1, 1 - Math.abs(2 * vein - 1)) *

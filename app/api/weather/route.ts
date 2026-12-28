@@ -13,7 +13,9 @@ export async function GET(request: Request) {
   const forecast = await getForecast(place);
   return Response.json(forecast, {
     headers: {
-      "Cache-Control": forecast ? "public, s-maxage=600" : "no-store",
+      "Cache-Control": forecast
+        ? "public, max-age=300, s-maxage=600, stale-while-revalidate=600"
+        : "no-store",
     },
   });
 }

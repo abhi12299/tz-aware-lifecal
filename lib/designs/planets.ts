@@ -100,7 +100,7 @@ export function drawPlanet({
   const { glow, radius: r } = LOOKS[name];
   // 1 is Venus at its best, 0 is the faintest that is drawn.
   const shine = clamp((2 - magnitude) / 6.4, 0, 1);
-  const halo = r * (2.1 + 2.6 * shine);
+  const halo = r * (2 + 1.6 * shine);
   // A crescent glows from its lit side, not from the middle of the disc.
   const unlit = (1 - Math.cos(phase * RAD)) / 2;
   const glowAt = {
@@ -109,7 +109,7 @@ export function drawPlanet({
   };
   const edge = r / halo;
   const defs = [
-    `<radialGradient id="${id}-glow"><stop offset="0" stop-color="${glow}" stop-opacity="${n(0.24 + 0.56 * shine)}"/><stop offset="${n(edge * 0.95)}" stop-color="${glow}" stop-opacity="${n(0.24 + 0.56 * shine)}"/><stop offset="${n(edge + (1 - edge) * 0.35)}" stop-color="${glow}" stop-opacity="${n(0.07 + 0.17 * shine)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`,
+    `<radialGradient id="${id}-glow"><stop offset="0" stop-color="${glow}" stop-opacity="${n(0.24 + 0.28 * shine)}"/><stop offset="${n(edge * 0.95)}" stop-color="${glow}" stop-opacity="${n(0.24 + 0.28 * shine)}"/><stop offset="${n(edge + (1 - edge) * 0.35)}" stop-color="${glow}" stop-opacity="${n(0.07 + 0.17 * shine)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`,
     `<radialGradient id="${id}-edge"><stop offset=".55" stop-color="#1a0f08" stop-opacity="0"/><stop offset=".85" stop-color="#1a0f08" stop-opacity=".16"/><stop offset="1" stop-color="#1a0f08" stop-opacity=".5"/></radialGradient>`,
   ];
   const place = `translate(${n(x)} ${n(y)})`;

@@ -1,20 +1,24 @@
-import { n, text, WIDTH } from "./svg";
+import { CAPTION, n, text, WIDTH } from "./svg";
 import type { Design } from "./types";
 
-/** Background, empty numeral, liquid. A new set each month. */
+/**
+ * Background, empty numeral, liquid. A new set each month. The empty numeral
+ * stands half way between the other two, so that the number can be read on
+ * 1 January and the level still shows in June.
+ */
 const PALETTES: [string, string, string][] = [
-  ["#1f3f66", "#2f5683", "#cde8f7"],
-  ["#612a52", "#7d3d6c", "#ffb0bd"],
-  ["#1d5240", "#2d6b55", "#d3ea6e"],
-  ["#402d80", "#5742a0", "#ffcf4d"],
-  ["#0c5358", "#1b6c72", "#ffb58f"],
-  ["#a83420", "#c24b35", "#ffe291"],
-  ["#0b4a9c", "#2262bb", "#ffd644"],
-  ["#00614f", "#147b67", "#ffe6b0"],
-  ["#574316", "#715a26", "#f5dd85"],
-  ["#7c2b16", "#994029", "#ffab5c"],
-  ["#3a4350", "#515c6b", "#f0cda8"],
-  ["#771532", "#952b49", "#f8e7d5"],
+  ["#1f3f66", "#6587b1", "#cde8f7"],
+  ["#612a52", "#ad6098", "#ffb0bd"],
+  ["#1d5240", "#44997c", "#d3ea6e"],
+  ["#402d80", "#8573c1", "#ffcf4d"],
+  ["#0c5358", "#358e94", "#ffb58f"],
+  ["#a83420", "#d98471", "#ffe291"],
+  ["#0b4a9c", "#5a8cce", "#ffd644"],
+  ["#00614f", "#27a68f", "#ffe6b0"],
+  ["#574316", "#9e8449", "#f5dd85"],
+  ["#7c2b16", "#b9644e", "#ffab5c"],
+  ["#3a4350", "#768295", "#f0cda8"],
+  ["#771532", "#c56b86", "#f8e7d5"],
 ];
 
 /**
@@ -77,7 +81,7 @@ function surface(level: number, floor: number, swell: number): string {
 export const countdown: Design = {
   name: "Countdown",
   description:
-    "The days you have left, as large as the screen allows. The number fills up as the year does, in new colours each month.",
+    "Days left in the year, as large as the screen allows. The number fills up as the year does, in new colours each month.",
   draw({ height, year, month, dayOfYear, daysInYear, daysLeft, motion, uid }) {
     const [background, empty, liquid] = PALETTES[month - 1];
     const digits = [...String(daysLeft)];
@@ -100,6 +104,8 @@ export const countdown: Design = {
 
     const level = bottom - (dayOfYear / daysInYear) * (bottom - top);
     const rise = bottom - level + 60;
+    // Shallow water makes small waves, and a full number has none left to show.
+    const calm = Math.min(1, (bottom - level) / 90, (level - top) / 90 + 0.12);
 
     const style = motion
       ? `<style>
@@ -119,7 +125,7 @@ export const countdown: Design = {
     return `${style}<defs><mask id="${uid}numerals" maskUnits="userSpaceOnUse" x="0" y="0" width="${WIDTH}" height="${n(height)}">${outline("#fff")}</mask></defs>
 <rect width="${WIDTH}" height="${n(height)}" fill="${background}"/>
 ${outline(empty)}
-<g mask="url(#${uid}numerals)"><g class="${uid}level"><path class="${uid}far" d="${surface(level - 14, height, 52)}" fill="${liquid}" opacity=".45"/><path class="${uid}near" d="${surface(level, height, 44)}" fill="${liquid}"/></g></g>
-${text([{ value: label, fill: liquid }], { x: 500, y: height * 0.925, size: 34 })}`;
+<g mask="url(#${uid}numerals)"><g class="${uid}level"><path class="${uid}far" d="${surface(level - 14 * calm, height, 52 * calm)}" fill="${liquid}" opacity=".45"/><path class="${uid}near" d="${surface(level, height, 44 * calm)}" fill="${liquid}"/></g></g>
+${text([{ value: label, fill: liquid }], { x: 500, y: height * CAPTION.y, size: CAPTION.size })}`;
   },
 };

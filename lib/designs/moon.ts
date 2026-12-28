@@ -1,17 +1,22 @@
 import { moonlight, moonPhase } from "@/lib/calendar/sky";
-import { litShape, maria } from "./moon-face";
-import { daysLeftLabel, n, text, WIDTH } from "./svg";
+import { moonPicture } from "./moon-disc";
+import { CAPTION, clamp, daysLeftLabel, n, text, WIDTH } from "./svg";
 import type { Design } from "./types";
 
 const SKY = "#15304a";
 const LIT = "#f6efdc";
+/** The side in the dark, a little lighter than the sky so it can be found. */
+const SHADOW = "#1b3850";
+/** Dots from the middle of the Moon to its edge. */
+const MAPPED = 128;
 
 export const moon: Design = {
   name: "Moonlight",
   description:
-    "Tonight’s real moon. Around it, one ray for each night of the year, as long as the moon was bright.",
+    "The Moon as it looks now. Around it, one ray for each night of the year, as long as the Moon was bright.",
   draw({
     height,
+    scale,
     year,
     dayOfYear,
     daysInYear,
@@ -52,20 +57,28 @@ export const moon: Design = {
 </style>`
       : "";
 
+    // The map of the Moon is about this fine, so more dots would show no more.
+    const dots = clamp(Math.round(r * scale), 32, MAPPED);
+    const { size, link } = moonPicture({
+      radius: dots,
+      north: 0,
+      sunward: phase < 0.5 ? 90 : 270,
+      elongation: 180 - Math.abs(180 - phase * 360),
+      color: LIT,
+      sky: SHADOW,
+      night: 1,
+    });
+    const wide = (size / 2 / dots) * r;
+
     const glow = 0.1 + moonlight(phase) * 0.4;
 
     return `${style}<defs>
 <radialGradient id="${uid}glow"><stop offset=".4" stop-color="${LIT}" stop-opacity="${n(glow)}"/><stop offset="1" stop-color="${LIT}" stop-opacity="0"/></radialGradient>
-<radialGradient id="${uid}disc" cx=".45" cy=".42" r=".62"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="${LIT}"/><stop offset="1" stop-color="#d5cbb2"/></radialGradient>
-<filter id="${uid}soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter>
-<filter id="${uid}edge" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
-<clipPath id="${uid}face"><circle r="${r}"/></clipPath>
-<mask id="${uid}lit" maskUnits="userSpaceOnUse" x="${-r - 20}" y="${-r - 20}" width="${2 * r + 40}" height="${2 * r + 40}"><path d="${litShape(phase, r)}" fill="#fff" filter="url(#${uid}edge)"/></mask>
 </defs>
 <rect width="${WIDTH}" height="${n(height)}" fill="${SKY}"/>
 <circle class="${uid}glow" cx="500" cy="${n(cy)}" r="470" fill="url(#${uid}glow)"/>
 ${rays}
-<g transform="translate(500 ${n(cy)})${latitude < 0 ? " rotate(180)" : ""}"><circle r="${r}" fill="#24435f"/><g class="${uid}face"><g mask="url(#${uid}lit)"><g clip-path="url(#${uid}face)"><circle r="${r}" fill="url(#${uid}disc)"/><g fill="#a99f8c" opacity=".55" filter="url(#${uid}soft)">${maria(r)}</g></g></g></g></g>
-${text([{ value: daysLeftLabel(daysLeft), fill: "#bfd3e6" }], { x: 500, y: height * 0.925, size: 34 })}`;
+<g transform="translate(500 ${n(cy)})${latitude < 0 ? " rotate(180)" : ""}"><circle r="${r}" fill="${SHADOW}"/><image class="${uid}face" x="${n(-wide)}" y="${n(-wide)}" width="${n(2 * wide)}" height="${n(2 * wide)}" href="${link}"/><circle r="${r}" fill="none" stroke="#a9cbe6" stroke-opacity=".28" stroke-width="1.5"/></g>
+${text([{ value: daysLeftLabel(daysLeft), fill: "#bfd3e6" }], { x: 500, y: height * CAPTION.y, size: CAPTION.size })}`;
   },
 };

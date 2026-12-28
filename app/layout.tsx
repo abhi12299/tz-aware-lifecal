@@ -10,12 +10,14 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Only the steps for setting it up by hand use it.
+  preload: false,
 });
 
 export const metadata: Metadata = {
-  title: "The Life Calendar — Year Progress Wallpaper",
+  title: "lifecal · iPhone Lock Screen wallpapers",
   description:
-    "Track your year's progress as a beautiful iPhone wallpaper. Every day, a dot fills in. See time pass at a glance.",
+    "Put the live sky above you, or how much of the year is left, on your iPhone Lock Screen. A Shortcut keeps it up to date.",
 };
 
 export default function RootLayout({

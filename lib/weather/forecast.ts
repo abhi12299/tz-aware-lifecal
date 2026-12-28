@@ -12,12 +12,13 @@ export interface Reading {
   /** How much of the sky is covered, from 0 to 1. */
   cover: number;
   celsius: number;
-  /** How likely rain or snow is, from 0 to 1. */
+  /** The share of forecasts that have rain or snow, from 0 to 1. */
   chance: number;
 }
 
 export interface Forecast {
-  current: Reading;
+  /** What an airport close by sees now, if there is one. */
+  current: Reading | null;
   /** One an hour, from yesterday until tomorrow. */
   hours: Reading[];
 }
@@ -26,6 +27,11 @@ type Falling = "rain" | "snow" | "storm";
 type Kind = [name: string, falling?: Falling, strength?: number];
 
 const KINDS: Record<number, Kind> = {
+  4: ["Smoky"],
+  5: ["Hazy"],
+  6: ["Dusty"],
+  10: ["Misty"],
+  11: ["Patchy fog"],
   45: ["Foggy"],
   48: ["Freezing fog"],
   51: ["Light drizzle", "rain", 0.2],
@@ -38,6 +44,8 @@ const KINDS: Record<number, Kind> = {
   65: ["Heavy rain", "rain", 1],
   66: ["Freezing rain", "rain", 0.45],
   67: ["Freezing rain", "rain", 0.9],
+  68: ["Sleet", "rain", 0.45],
+  69: ["Heavy sleet", "rain", 0.9],
   71: ["Light snow", "snow", 0.4],
   73: ["Snow", "snow", 0.7],
   75: ["Heavy snow", "snow", 1],
@@ -75,6 +83,8 @@ export interface Weather {
   celsius: number;
   cover: number;
   isFoggy: boolean;
+  /** Thin mist, smoke or dust in the air. */
+  isHazy: boolean;
   falling: Falling | null;
   /** How hard it is coming down, from 0 to 1. */
   strength: number;
@@ -95,7 +105,7 @@ export function weatherAt(
   const share = (time - from.at) / (to.at - from.at);
   const between = (a: number, b: number) => a + (b - a) * share;
   const seen =
-    Math.abs(current.at - time) < 30 * MINUTE
+    current && Math.abs(current.at - time) < 30 * MINUTE
       ? current
       : {
           code: to.code,
@@ -106,6 +116,7 @@ export function weatherAt(
     cloudiness(seen.cover),
   ];
   const isFoggy = seen.code === 45 || seen.code === 48;
+  const isHazy = seen.code >= 4 && seen.code <= 11;
 
   // Each hour's rain fell in the hour before it, so that is when it began.
   const ahead = hours
@@ -123,7 +134,8 @@ export function weatherAt(
   const likely = ahead.filter(({ kind, chance }) => kind && chance >= LIKELY);
   const storm = likely.find(({ kind }) => kind === "storm");
   const coming = falling === "storm" ? undefined : (storm ?? likely[0]);
-  const dry = ahead.find(({ kind }) => !kind);
+  // Only worth saying if the forecasts knew about this rain.
+  const dry = ahead[0]?.kind ? ahead.find(({ kind }) => !kind) : undefined;
 
   let news: string | null = null;
   if (coming?.kind && (!falling || coming.kind === "storm")) {
@@ -138,6 +150,7 @@ export function weatherAt(
     // is no seeing through fog.
     cover: Math.max(seen.cover, falling ? 0.75 : 0, isFoggy ? 1 : 0),
     isFoggy,
+    isHazy,
     falling,
     strength,
     news,
