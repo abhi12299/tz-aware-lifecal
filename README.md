@@ -89,7 +89,7 @@ Each place is looked up once and kept for 90 days. The first picture at a new pl
 
 On a few days a year Live sky shows what people put out: lamps and fireworks at Diwali, a lit tree at Christmas, fireworks, flags and balloons at New Year, a bonfire and coloured powder at Holi, lanterns at the Chinese New Year and kites on India's Independence Day.
 
-The dates are not in the code. They come from [Google's public holiday calendars](https://support.google.com/calendar/answer/13748345), one for each country, which reach a few years ahead. Your timezone says which country that is, and only its name is passed on. A festival shows where it is a public holiday, and New Year wherever it is listed.
+The dates are not in the code. They come from [Google's public holiday calendars](https://support.google.com/calendar/answer/13748345), one for each country, which reach a few years ahead. Your timezone says which country that is, and only its name is passed on. A festival shows where it is a public holiday, and New Year wherever the calendar has it on 1 January, day off or not.
 
 Each calendar is fetched once a week and the last copy is kept. The first picture in a country waits up to 2.5 seconds for it. If there is no copy yet and it is late or fails, that day looks like any other. Which drawing goes with which holiday is a short table in `lib/occasions/occasions.ts`.
 

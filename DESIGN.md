@@ -160,7 +160,7 @@ On a few days a year the people in the view put something out, and it is seen fr
 
 - Dates, names and countries come from Google's public holiday calendars, one for each country, fetched once a week and kept. The code has no festival dates and no lists of who keeps what, only the addresses of the calendars. A calendar that comes in half is not used. If a calendar cannot be reached the last copy is used, and before there is one the day is an ordinary day.
 - The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city.
-- A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Days off in place of a festival do not count.
+- A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
 
 ## Four calendars
