@@ -11,6 +11,7 @@ import { flower, flowerShapes, garland } from "./marigold";
 import { paint } from "./paint";
 import { rangoli } from "./rangoli";
 import type { Festive, Layer, Scene, When } from "./scene";
+import { AGAIN, lightOver } from "./shade";
 
 /**
  * How far off the lamps on the wall are, in metres. Each has a little more room
@@ -32,20 +33,14 @@ export const diwali: Festive = {
   place: (now, minute) => (isOut(now, minute) ? parapet : null),
   draw(scene) {
     const { evening, isDark, onNear } = scene;
-    const { uid } = evening;
+    const pale = onNear(parapet, (own, near) => plaster(own, near, 1));
     const wall = onNear(parapet, (own, near) => drawWall(own, near, scene));
-    // The shade that the words stand on lies over it, and would turn yellow
-    // flowers green, so most of it is there once more above that.
-    const again = onNear(
-      parapet,
-      () =>
-        `<use href="#${uid}wall" opacity=".6"/><use href="#${uid}garland" opacity=".6"/>`,
-    );
     return [
       ...(isDark ? flying(scene) : []),
       { defs: glowOf(evening), land: isDark ? drawLamps(evening) : "" },
-      wall,
-      { over: again.land },
+      pale,
+      // The shade that the words stand on would make it dull, so it goes above.
+      { over: wall.land },
     ];
   },
 };
@@ -82,6 +77,7 @@ function flying({
       taken: { ...sky.taken, discs },
       minute,
       count: minute < 60 ? 1 : 3,
+      isJoined: true,
     };
     const fireworks = placeFireworks(show).map((one) => ({
       ...one,
@@ -102,16 +98,15 @@ function flying({
   return layers;
 }
 
-/** All that is on the wall, from the far end to us. */
-function drawWall(
-  evening: Evening,
+/** The lamps on the wall, from us to the far end. */
+function lampsOn(
+  { isEve, isRaining, hour, seed }: Evening,
   wall: Parapet,
-  { isDark, isFalling }: Scene,
-): string {
-  const { isEve, isRaining, hour, seed, uid } = evening;
+  { isDark }: Scene,
+): Diya[] {
   // Clay lamps burn down in the night, and some are only lit on the day itself.
   const left = hour < 12 ? 0.25 + 0.75 * ease(3, 0, hour) : 1;
-  const lamps = ROW.map((away, i): Diya => {
+  const row = ROW.map((away, i): Diya => {
     const isCovered = isRaining && COVERED.includes(i);
     const isBurning =
       isCovered ||
@@ -123,12 +118,13 @@ function drawWall(
     };
   });
   // One more stands on the post, like a mark at the end of the row.
-  lamps.push({
-    spot: onPost(wall),
-    isLit: isDark && !isRaining,
-    isCovered: false,
-  });
-  const lit = lamps.filter(({ isLit }) => isLit);
+  const last = { spot: onPost(wall), isLit: isDark && !isRaining };
+  return [...row, { ...last, isCovered: false }];
+}
+
+/** All that is on the wall, from the far end to us. */
+function drawWall(evening: Evening, wall: Parapet, scene: Scene): string {
+  const lamps = lampsOn(evening, wall, scene);
   const between = (i: number, across: number) => {
     const { x, y, metre } = onTop(
       wall,
@@ -136,90 +132,115 @@ function drawWall(
       across,
     );
     const at = { x, y: y - 0.018 * metre, metre };
-    return flower(evening, at, i % 2 === 1, 0.72);
+    return flower(evening, at, i % 2 === 1, "loose");
   };
   const loose = [between(0, 0.2), between(1, 0.3), "", between(3, 0.4)];
   return (
-    `<defs>${diyaShapes(evening)}${flowerShapes(evening)}</defs><g id="${uid}wall">` +
-    besideWords(
+    `<defs>${diyaShapes(evening, true)}${flowerShapes(evening, true)}</defs>` +
+    plaster(evening, wall, AGAIN) +
+    pools(
       evening,
       wall,
-      plaster(evening, wall) + pools(evening, wall, lit),
+      lamps.filter(({ isLit }) => isLit),
     ) +
-    (!isFalling
-      ? rangoli(evening, wall, ROW[0], 0.25) +
-        rangoli(evening, wall, ROW[2], 0.2)
-      : "") +
-    `<g id="${uid}garland">${garland(evening, wall)}</g>` +
+    besideWords(evening, wall) +
+    (scene.isFalling
+      ? ""
+      : rangoli(evening, wall, ROW[0], 0.25) +
+        rangoli(evening, wall, ROW[2], 0.2)) +
+    garland(evening, wall) +
     lamps
-      .map((one, i) => (loose[i] ?? "") + drawDiya(evening, one))
+      .map((one, i) => (loose[i] ?? "") + drawDiya(evening, one, true))
       .reverse()
-      .join("") +
-    "</g>"
+      .join("")
   );
 }
 
 type Corner = [x: number, y: number];
 
-/** Lets the light on the wall fade beside long words, as the wall itself does. */
+/**
+ * The shade beside long words goes over the light on the wall as well, as
+ * `shadeAt` lays it over the wall itself. By day the wall there is pale and has
+ * its shade already, so it needs less.
+ */
 function besideWords(
-  { uid }: Evening,
+  { uid, near, strength }: Evening,
   { words, from }: Parapet,
-  light: string,
 ): string {
-  if (!words || words.right + 74 < from) return light;
-  const [end, top] = [words.right + 18, words.top - 44];
-  // Each strip takes away a part of what the ones above it have left.
-  const strips = Array.from(
-    { length: 8 },
-    (_, i) => `<path d="M0 ${n(top + 5 * i)}H${n(end + 56)}V9999H0Z"/>`,
-  ).join("");
-  return `<linearGradient id="${uid}beside" gradientUnits="userSpaceOnUse" x1="${n(end)}" x2="${n(end + 56)}" y1="0" y2="0"><stop offset="0"/><stop offset="1" stop-opacity="0"/></linearGradient><mask id="${uid}words" maskUnits="userSpaceOnUse" x="600" y="${n(top - 200)}" width="410" height="500"><path d="M0 0H1010V9999H0Z" fill="#fff"/><g fill="url(#${uid}beside)" fill-opacity=".34">${strips}</g></mask><g mask="url(#${uid}words)">${light}</g>`;
+  if (!words || words.right + 56 < from) return "";
+  const [x, y] = [words.right + 18, words.top - 44];
+  const [end, low, foot] = [x + 56, y + 38, y + 150];
+  const more = 2.2 - 1.1 * strength;
+  const stops = Array.from({ length: 9 }, (_, i) => {
+    const open = Math.min(1, more * ease(0, 1, i / 8));
+    return `<stop offset="${n(i / 8)}" stop-color="${near}" stop-opacity="${n(1 - open)}"/>`;
+  }).join("");
+  // Four parts with sharp sides, so that no line shows where they meet.
+  const part = (id: string, d: string) =>
+    `<path d="${d}" fill="${id ? `url(#${uid}${id})` : near}"/>`;
+  return (
+    `<linearGradient id="${uid}beside" gradientUnits="userSpaceOnUse" x1="${n(x)}" x2="${n(end)}" y1="0" y2="0">${stops}</linearGradient>` +
+    `<linearGradient id="${uid}over" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n(low)}" y2="${n(y)}">${stops}</linearGradient>` +
+    `<radialGradient id="${uid}corner" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${n(x)} ${n(low)}) scale(56 38)">${stops}</radialGradient>` +
+    `<g shape-rendering="crispEdges">${part("over", `M${n(from)} ${n(y)}H${n(x)}V${n(low)}H${n(from)}Z`)}${part("corner", `M${n(x)} ${n(y)}H${n(end)}V${n(low)}H${n(x)}Z`)}${part("beside", `M${n(x)} ${n(low)}H${n(end)}V${n(foot)}H${n(x)}Z`)}${part("", `M${n(from)} ${n(low)}H${n(x)}V${n(foot)}H${n(from)}Z`)}</g>`
+  );
 }
 
 /**
  * The side of the wall by day. It goes into the shade below a little later than
  * all else there, so that the garland hangs before something pale and warm.
  */
-function plaster(evening: Evening, wall: Parapet): string {
+function plaster(evening: Evening, wall: Parapet, share: number): string {
   const { uid, horizon, k, strength } = evening;
   if (strength >= 1) return "";
   const color = paint(evening, "#ffd99c", horizon, { lit: 0.45, open: 1.1 });
   const { side, slab } = facesOf(wall);
-  const { low } = wall;
-  const high = horizon + 45 * k;
   const [far, near] = side;
+  const { low } = wall;
   const down: Corner[] = [far, near, [near[0], low], [far[0], low]];
-  return `<linearGradient id="${uid}plaster" gradientUnits="userSpaceOnUse" x1="0" y1="${n(high)}" x2="0" y2="${n(low)}"><stop offset="0" stop-color="${color}" stop-opacity=".6"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient><g fill="url(#${uid}plaster)" fill-opacity="${n(1 - strength)}"><path d="${outline(down)}"/><path d="${outline(slab)}"/></g>`;
+  // It is there below the shade and above it, and both use one gradient.
+  const gradient =
+    share === 1
+      ? `<linearGradient id="${uid}plaster" gradientUnits="userSpaceOnUse" x1="0" y1="${n(horizon + 45 * k)}" x2="0" y2="${n(low)}"><stop offset="0" stop-color="${color}" stop-opacity=".6"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient>`
+      : "";
+  return `${gradient}<g fill="url(#${uid}plaster)" fill-opacity="${n((1 - strength) * share)}"><path d="${outline(down)}"/><path d="${outline(slab)}"/></g>`;
 }
 
 const outline = (corners: Corner[]) =>
   `M${corners.map(([x, y]) => `${n(x)} ${n(y)}`).join("L")}Z`;
 
 /** Warm light on the top of the wall and on its side, inside their edges. */
-function pools({ uid, strength }: Evening, wall: Parapet, lit: Diya[]): string {
-  if (lit.length === 0) return "";
-  const { top, slab, side, post, cap } = facesOf(wall);
-  const clip = (id: string, corners: Corner[]) =>
-    `<clipPath id="${uid}${id}"><path d="${outline(corners)}"/></clipPath>`;
+function pools(evening: Evening, wall: Parapet, lit: Diya[]): string {
+  const { uid, strength } = evening;
+  const faces = facesOf(wall);
   const oval = (
-    id: string,
+    id: keyof typeof faces,
     down: number,
     [rx, ry]: [across: number, up: number],
-    share: number,
-  ) =>
-    `<g clip-path="url(#${uid}${id})" fill="url(#${uid}warm)" fill-opacity="${n(share * strength)}">${lit.map(({ spot: { x, y, metre } }) => `<ellipse cx="${n(x)}" cy="${n(y + down * metre)}" rx="${n(rx * metre)}" ry="${n(Math.min(ry * metre, wall.low - y - down * metre))}"/>`).join("")}</g>`;
+    bright: number,
+  ) => {
+    const corners = faces[id];
+    const across = corners.map(([x]) => x);
+    const [from, to] = [Math.min(...across), Math.max(...across)];
+    // Only the lamps whose light falls on this face at all.
+    const spots = lit
+      .map(({ spot }) => ({ ...spot, y: spot.y + down * spot.metre }))
+      .filter(({ x, metre }) => x + rx * metre > from && x - rx * metre < to);
+    if (spots.length === 0) return "";
+    const ovals = spots.map(
+      ({ x, y, metre }) =>
+        `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx * metre)}" ry="${n(Math.min(ry * metre, wall.low - y))}"/>`,
+    );
+    const { y } = spots[spots.length >> 1];
+    const stop = (at: number, color: string, share: number) =>
+      `<stop offset="${at}" stop-color="${color}" stop-opacity="${n(lightOver(evening, share * bright, y))}"/>`;
+    return `<radialGradient id="${uid}on${id}">${stop(0, "#ffc070", 0.9)}${stop(0.45, "#ff9d48", 0.42)}<stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></radialGradient><clipPath id="${uid}${id}"><path d="${outline(corners)}"/></clipPath><g clip-path="url(#${uid}${id})" fill="url(#${uid}on${id})" fill-opacity="${n(strength)}">${ovals.join("")}</g>`;
+  };
   return (
-    `<radialGradient id="${uid}warm"><stop offset="0" stop-color="#ffc070" stop-opacity=".9"/><stop offset=".45" stop-color="#ff9d48" stop-opacity=".42"/><stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></radialGradient>` +
-    clip("top", top) +
-    clip("edge", slab) +
-    clip("side", side) +
-    clip("post", post) +
-    clip("cap", cap) +
-    oval("post", 0.1, [0.4, 0.4], 0.55) +
-    oval("cap", 0, [0.4, 0.2], 0.9) +
-    oval("side", 0.1, [0.34, 0.24], 0.36) +
-    oval("edge", 0.02, [0.3, 0.14], 0.62) +
-    oval("top", 0, [0.24, 0.08], 1)
+    oval("post", 0.1, [0.4, 0.4], 0.5) +
+    oval("cap", 0, [0.4, 0.2], 0.76) +
+    oval("side", 0.1, [0.34, 0.24], 0.31) +
+    oval("slab", 0.02, [0.3, 0.14], 0.46) +
+    oval("top", 0, [0.24, 0.08], 0.88)
   );
 }

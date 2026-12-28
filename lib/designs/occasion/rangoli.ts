@@ -2,6 +2,7 @@ import { onTop, type Parapet } from "../land/parapet";
 import { mix, n } from "../svg";
 import type { Evening } from "./lights";
 import { paint } from "./paint";
+import { shaded } from "./shade";
 
 /** Coloured powder, from the outer ring to the middle, as shares of its size. */
 const RINGS: [size: number, petals: number, deep: number, color: string][] = [
@@ -42,7 +43,8 @@ export function rangoli(
       mix(color, "#a5481a", 0.34),
       0.9 * strength,
     );
-    return `<path d="M${points.join("L")}Z" fill="${powder}"/>`;
+    const { y } = onTop(wall, away);
+    return `<path d="M${points.join("L")}Z" fill="${shaded(evening, powder, y)}"/>`;
   };
   return RINGS.map(ring).join("");
 }
