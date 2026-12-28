@@ -1,7 +1,7 @@
 import type { Place } from "@/lib/astronomy/ephemeris";
 import { type CalendarDate, minutesInTimezone } from "@/lib/calendar/date";
 import { fitsClock } from "@/lib/calendar/location";
-import { isAtHome, truthAt } from "./where";
+import { hasEve, isAtHome, truthAt } from "./where";
 
 /** What people put out, and so what can be seen of it from a roof. */
 export type Custom =
@@ -53,6 +53,8 @@ export interface Festival {
   isMinor?: boolean;
   /** At home in this part of the country. */
   isLocal?: boolean;
+  /** Nothing is put out on the evening before. */
+  hasNoEve?: boolean;
 }
 
 const DAY = 86_400_000;
@@ -83,7 +85,10 @@ const DRAWINGS: {
   /** Kept in many countries, so a festival of the country comes first. */
   isWorldwide?: boolean;
 }[] = [
-  { custom: "lamps", names: /^(Diwali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/ },
+  {
+    custom: "lamps",
+    names: /^(Diwali|Divali|Deepavali)\b|^Laxmi Puja \((Tihar)\)/,
+  },
   { custom: "colors", names: /^(Holi)\b|\((Holi)\)$/ },
   { custom: "kites", names: /^(Independence Day)$/, countries: ["IN"] },
   {
@@ -135,7 +140,7 @@ const DRAWINGS: {
     countries: ["CV", "KR", "MD", "MN", "RO", "ST", "TW", "VU"],
   },
   { custom: "harvest", names: /^(Chuseok)$/ },
-  // On that evening families in Taiwan have a barbecue on the roof.
+  // On that evening families in Taiwan have a barbecue outdoors.
   { custom: "grill", names: /^(Mid-Autumn Festival)$/, countries: ["TW"] },
   { custom: "moon", names: /^(Mid-Autumn Festival)$/, isForAll: true },
   {
@@ -189,6 +194,7 @@ export function festivalsFrom(
           ...(row.isWorldwide && { isWorldwide: true }),
           ...(!isPublic && { isMinor: true }),
           ...(isAtHome(custom, region) && { isLocal: true }),
+          ...(!hasEve(custom, country, region) && { hasNoEve: true }),
         },
       ];
     }
@@ -263,7 +269,9 @@ export function occasionsAt({
     const on = Date.parse(date) / DAY;
     if (Math.abs(on - today) > 2) return [];
     const isDay = on === today;
-    const isKept = (EVENINGS[custom] ?? []).includes(evening - on);
+    const isKept =
+      (EVENINGS[custom] ?? []).includes(evening - on) &&
+      !(festival.hasNoEve && evening < on);
     const isEve =
       custom === "party" || custom === "mochi"
         ? on === today + 1 && minutes >= PARTY_FROM
