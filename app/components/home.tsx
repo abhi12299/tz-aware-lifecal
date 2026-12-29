@@ -402,7 +402,7 @@ export function Home({ sky }: { sky: SkyData }) {
       </footer>
 
       <Sheet open={isLarge} title={name} onClose={() => setIsLarge(false)}>
-        <div className="mx-auto max-w-[max(260px,min(360px,calc((92dvh-130px)/2.12)))]">
+        <div className="mx-auto max-w-[max(260px,min(360px,calc((92svh-130px)/2.12)))]">
           {phone(1080)}
         </div>
       </Sheet>

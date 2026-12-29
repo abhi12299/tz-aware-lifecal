@@ -135,21 +135,24 @@ body {
   background: #ff6b35;
 }
 
-/* A window over the page: a sheet from below on phones, centred elsewhere. */
+/*
+ * A window over the page: a sheet from below on phones, centred elsewhere. It
+ * scrolls as one piece under its header: Safari 26 and older shrink a scrolling
+ * flex child in here to nothing. The height is measured with the bars of the
+ * browser showing (svh), so they never cover the end of it.
+ */
 .sheet {
   width: 100%;
   max-width: 560px;
-  max-height: 92dvh;
+  max-height: 92svh;
   margin: auto auto 0;
-  overflow: hidden;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 72px;
   border: 1px solid #2a2c35;
   border-radius: 16px 16px 0 0;
   background: #121318;
   color: #f7f7fa;
-}
-.sheet[open] {
-  display: flex;
-  flex-direction: column;
 }
 .sheet::backdrop {
   background: rgb(0 0 0 / 0.72);

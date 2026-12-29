@@ -27,6 +27,8 @@ export function Sheet({
     const element = dialog.current;
     element?.showModal();
     heading.current?.focus();
+    // The browser remembers how far down it was when it closed.
+    element?.scrollTo(0, 0);
     document.body.style.overflow = "hidden";
     return () => {
       element?.close();
@@ -45,12 +47,17 @@ export function Sheet({
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        // Its own scrollbar is part of it, so only a click past its edges counts.
+        const { left, right, top, bottom } =
+          event.currentTarget.getBoundingClientRect();
+        const { clientX: x, clientY: y } = event;
+        if (x < left || x > right || y < top || y > bottom) onClose();
       }}
     >
       {open && (
         <>
-          <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line py-2 pr-2 pl-4 sm:pl-6">
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-line bg-sheet py-2 pr-2 pl-4 sm:pl-6">
             <h2
               ref={heading}
               id={id}
@@ -68,7 +75,7 @@ export function Sheet({
               <X className="size-5" />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-6">
+          <div className="px-4 pt-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-6">
             {children}
           </div>
         </>
