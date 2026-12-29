@@ -197,12 +197,13 @@ export function readCalendar(file: string): Holiday[] {
     .flatMap((event): Holiday[] => {
       const read = (key: string) =>
         event.match(new RegExp(`^${key}[^:\n]*:(.*)$`, "m"))?.[1] ?? "";
-      const [, year, month, day] =
-        read("DTSTART").match(/^(\d{4})(\d\d)(\d\d)$/) ?? [];
+      const start = read("DTSTART");
+      const [, year, month, day] = start.match(/^(\d{4})(\d\d)(\d\d)$/) ?? [];
       const name = read("SUMMARY").replace(/\\(.)/g, "$1").trim();
-      // Something at an hour of the day is no holiday. A day that cannot be read
-      // would be lost without a word, so the last good file stays instead.
-      if (/^DTSTART:\d{8}T/m.test(event)) return [];
+      // Something at an hour of the day is no holiday, with or without a
+      // timezone before it. A day that cannot be read would be lost without a
+      // word, so the last good file stays instead.
+      if (/^\d{8}T/.test(start)) return [];
       if (!year || !name) throw new Error("a day without a date or a name");
       return [
         {

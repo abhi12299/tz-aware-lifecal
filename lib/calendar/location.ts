@@ -71,16 +71,21 @@ const CITIES: Record<string, [latitude: number, longitude: number]> = {
 
 const DEFAULT_LATITUDE = 40;
 
-export function placeForTimezone(timezone: string): Place {
+/** The main city of a timezone. Null for one that has none, such as UTC. */
+function cityOf(timezone: string): Place | null {
   const city = CITIES[timezone];
   if (city) return { latitude: city[0], longitude: city[1] };
   // The name of a timezone is followed by its latitude and longitude.
   const at = ZONE_PLACES.indexOf(`\n${timezone} `);
-  if (at >= 0) {
-    const line = ZONE_PLACES.slice(at + 1, ZONE_PLACES.indexOf("\n", at + 1));
-    const [, latitude, longitude] = line.split(" ").map(Number);
-    return { latitude, longitude };
-  }
+  if (at < 0) return null;
+  const line = ZONE_PLACES.slice(at + 1, ZONE_PLACES.indexOf("\n", at + 1));
+  const [, latitude, longitude] = line.split(" ").map(Number);
+  return { latitude, longitude };
+}
+
+export function placeForTimezone(timezone: string): Place {
+  const city = cityOf(timezone);
+  if (city) return city;
   // Clocks follow the Sun, so winter time gives a rough longitude: 15° an hour.
   const january = { year: 2026, month: 1, day: 1 };
   const offset =
@@ -95,8 +100,11 @@ export function placeForTimezone(timezone: string): Place {
 
 /** Degrees that a clock can be off the Sun, as in the far west of China. */
 const STRAY = 52;
-/** Degrees that a country can reach north or south of its main city. */
-const REACH = 27;
+/**
+ * Degrees that a timezone can reach north or south of its main city, as that
+ * of Vladivostok does up to the Arctic coast.
+ */
+const REACH = 30;
 
 /**
  * Whether a place can have the clock that came with it. The two are sent apart,
@@ -110,8 +118,8 @@ export function fitsClock(
 ): boolean {
   const off = ((((ahead / 4 - longitude) % 360) + 540) % 360) - 180;
   if (Math.abs(off) > STRAY) return false;
-  const city = CITIES[timezone];
-  return !city || Math.abs(latitude - city[0]) < REACH;
+  const city = cityOf(timezone);
+  return !city || Math.abs(latitude - city.latitude) < REACH;
 }
 
 function readDegrees(value: string | null, limit: number): number | null {

@@ -246,7 +246,7 @@ Not every holiday is on the roof: the thing, its light, the place and the mood s
 ### Dates and places
 
 - Dates, names and countries come from Google's public holiday calendars, one for each country, fetched once a week and kept. The code has no festival dates, only the addresses of the calendars. A calendar that comes in half is not used. If a calendar cannot be reached the last copy is used, and before there is one the day is an ordinary day.
-- The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 27 of the latitude of its main city.
+- The country comes from the timezone, by the timezone database in the runtime. The coordinates must fit it: within 52 degrees of its clock and 30 of the latitude of the main city of its timezone, if the timezone has one.
 - A festival shows where its calendar lists it as a public holiday. New Year shows wherever it is listed, since India and others do not have the day off. Only dates listed in the calendar can bring out a drawing. Days off in place of a festival do not count, and for New Year only the entry for 1 January does.
 - `lib/occasions/occasions.ts` only says which drawing goes with which name in the calendars. To add a festival, add a row there and a drawing.
 - `lib/occasions/where.ts` says in which countries and in which parts of them a day is kept in the way that is drawn. Elsewhere there is only its name, or nothing. It can take a drawing away, but never adds a day. The reasons and the sources are in [HOLIDAYS.md](HOLIDAYS.md), place by place. The part of a country comes from the position, looked up on the server in `lib/terrain/region.ts`, and only counts if it lies in the country of the timezone.
