@@ -1,9 +1,16 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useSyncExternalStore } from "react";
 import type { SkyData } from "@/lib/astronomy/feeds";
 import { momentInTimezone } from "@/lib/calendar/date";
-import { type DesignId, renderDesign } from "@/lib/designs";
+import {
+  type DesignId,
+  hasStored,
+  isInNeedOf,
+  renderDesign,
+} from "@/lib/designs";
+import { countCoats, missedCoats, onCoat } from "@/lib/designs/cat/coats";
+import { fetchMissedCoats } from "@/lib/designs/cat/coats-page";
 import type { Drawings } from "@/lib/designs/occasion/scene";
 import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
@@ -38,12 +45,16 @@ export function Wallpaper({
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   // The others have no weather or land, so they need not be drawn again for it.
-  const weather = design === "live" ? forecast : null;
-  const land = design === "live" ? terrain : null;
-  const kept = design === "live" ? festivals : null;
-  const put = design === "live" ? drawings : undefined;
+  const weather = isInNeedOf(design, "weather") ? forecast : null;
+  const land = isInNeedOf(design, "land") ? terrain : null;
+  const kept = isInNeedOf(design, "land") ? festivals : null;
+  const put = isInNeedOf(design, "land") ? drawings : undefined;
   // Dots is laid out in whole pixels, so it needs all of them.
   const across = design === "classic" ? SCREEN.width : width;
+  // Drawn without its cat first, and again when that has come in.
+  const arrivals = useSyncExternalStore(onCoat, countCoats, () => 0);
+  const cats = hasStored(design) ? arrivals : 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see cats
   const svg = useMemo(
     () =>
       renderDesign(design, {
@@ -61,8 +72,13 @@ export function Wallpaper({
         motion,
         uid,
       }),
-    [design, viewer, sky, weather, land, kept, put, across, motion, uid],
+    [design, viewer, sky, weather, land, kept, put, across, motion, uid, cats],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: looks after each drawing
+  useEffect(() => {
+    // Without its cat the picture is still a picture.
+    if (missedCoats().length > 0) fetchMissedCoats().catch(() => {});
+  }, [svg]);
 
   return (
     <div

@@ -13,7 +13,8 @@
     "refresh-regions": "node scripts/refresh-regions.mts",
     "refresh-zones": "node scripts/refresh-zones.mts",
     "build-shortcuts": "node scripts/build-shortcuts.mts",
-    "build-sky-maps": "node scripts/build-sky-maps.mts"
+    "build-sky-maps": "node scripts/build-sky-maps.mts",
+    "build-cats": "node scripts/build-cats.mts"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",

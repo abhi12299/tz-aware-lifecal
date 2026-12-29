@@ -11,7 +11,7 @@ import type { Viewer } from "./use-device";
 import { Wallpaper } from "./wallpaper";
 
 /**
- * Five in a row where there is room, and a list beside the preview on a phone.
+ * Six in a row where there is room, and a list beside the preview on a phone.
  * On the narrowest phones only the chosen one is named, above the row.
  */
 export function DesignPicker({
@@ -41,7 +41,7 @@ export function DesignPicker({
           : {DESIGNS[selected].name}
         </span>
       </legend>
-      <div className="grid grid-cols-5 gap-2 min-[360px]:grid-cols-1 min-[360px]:gap-1 min-[760px]:max-w-md min-[760px]:grid-cols-5 min-[760px]:gap-4">
+      <div className="grid grid-cols-6 gap-2 min-[360px]:grid-cols-1 min-[360px]:gap-1 min-[760px]:max-w-[540px] min-[760px]:grid-cols-6 min-[760px]:gap-3">
         {DESIGN_IDS.map((id) => (
           <label
             key={id}

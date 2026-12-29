@@ -12,11 +12,14 @@ import {
 import { resolvePlace } from "@/lib/calendar/location";
 import { resolveTimezone } from "@/lib/calendar/timezone";
 import {
+  coatsOf,
   DEFAULT_DESIGN,
   DESIGN_IDS,
   isDesignId,
+  isInNeedOf,
   renderDesign,
 } from "@/lib/designs";
+import { readCoats } from "@/lib/designs/cat/coats-file";
 import { FESTIVE } from "@/lib/designs/occasion/festive";
 import { packPicturesWith } from "@/lib/designs/png";
 import { getFestivals } from "@/lib/occasions/festivals-data";
@@ -115,18 +118,20 @@ export async function GET(request: Request) {
 
   const place = resolvePlace(request, searchParams, timezone);
   const now = momentInTimezone(date, minutes, timezone);
-  // Only Live sky needs these, and the forecast only reaches so far.
-  const isLive = design === "live";
+  // Only what the design shows, and the forecast only reaches so far.
+  const hasLand = isInNeedOf(design, "land");
   const [sky, forecast, found, kept] = await Promise.all([
-    isLive ? getSkyData(PATIENCE) : NO_SKY,
-    isLive && isInForecast(now) ? getForecast(place) : null,
-    isLive ? getTerrain(place) : null,
-    isLive ? getFestivals(timezone, place) : null,
+    isInNeedOf(design, "stars") ? getSkyData(PATIENCE) : NO_SKY,
+    isInNeedOf(design, "weather") && isInForecast(now)
+      ? getForecast(place)
+      : null,
+    hasLand ? getTerrain(place) : null,
+    hasLand ? getFestivals(timezone, place) : null,
   ]);
   const waited = Date.now() - startedAt;
   const land = searchParams.get("land") ?? "";
   const terrain = isScene(land) ? withScene(found, land) : found;
-  const svg = renderDesign(design, {
+  const options = {
     width,
     height,
     date,
@@ -139,7 +144,9 @@ export async function GET(request: Request) {
     festivals: kept?.festivals,
     drawings: FESTIVE,
     motion: animated,
-  });
+  };
+  await readCoats(coatsOf(design, options));
+  const svg = renderDesign(design, options);
 
   if (animated) {
     return new Response(svg, {

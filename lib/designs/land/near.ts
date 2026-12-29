@@ -96,7 +96,10 @@ export interface NearSpot {
 }
 
 /** From side to side, the part of the picture that such a place has. */
-export const spanOf = ({ place: { busy }, isFlipped }: NearSpot) =>
+export const spanOf = ({
+  place: { busy },
+  isFlipped,
+}: Pick<NearSpot, "place" | "isFlipped">) =>
   isFlipped ? { from: 0, to: 1000 - busy[0] } : { from: busy[0], to: 1000 };
 
 /** Units that a metre has when it is one metre off. */

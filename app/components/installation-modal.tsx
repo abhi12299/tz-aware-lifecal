@@ -3,7 +3,7 @@
 import { Check, ChevronDown, Copy, Download } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { PHONE_MODELS } from "@/lib/calendar/constants";
-import { DESIGN_IDS, DESIGNS, type DesignId } from "@/lib/designs";
+import { DESIGN_IDS, DESIGNS, type DesignId, isHourly } from "@/lib/designs";
 import { Sheet } from "./sheet";
 
 const BASE_URL =
@@ -130,7 +130,7 @@ export function InstallationModal({
 
   const model =
     PHONE_MODELS.find((m) => m.value === selectedModel) ?? PHONE_MODELS[0];
-  const isLive = design === "live";
+  const isLive = isHourly(design);
   const wallpaperUrl = `${BASE_URL}/api/days?design=${design}&height=${model.height}&width=${model.width}`;
 
   const handleCopy = useCallback(async () => {
@@ -343,8 +343,8 @@ export function InstallationModal({
                 </ol>
                 {isLive && (
                   <p className="mt-3">
-                    Live sky is worth updating through the day. To do that, add
-                    an App automation that runs this shortcut each time you
+                    This design is worth updating through the day. To do that,
+                    add an App automation that runs this shortcut each time you
                     close an app you use a lot.
                   </p>
                 )}

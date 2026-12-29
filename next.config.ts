@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The stored cats are read from disk, which the bundler cannot see.
+  outputFileTracingIncludes: { "/api/days": ["./public/cats/**"] },
 };
 
 export default nextConfig;

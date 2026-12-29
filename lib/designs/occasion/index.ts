@@ -1,9 +1,10 @@
-import type { OccasionNow } from "@/lib/occasions/occasions";
+import { type OccasionNow, occasionsAt } from "@/lib/occasions/occasions";
 import type { Weather } from "@/lib/weather/forecast";
 import type { Near, NearPlace } from "../land/near";
 import type { Spots } from "../land/spots";
 import type { Light } from "../landscape";
 import { ease } from "../noise";
+import type { DesignContext } from "../types";
 import { drawFireworks, type Firework, placeFireworks } from "./fireworks";
 import type { Lantern } from "./lanterns";
 import { type Evening, mirrored } from "./lights";
@@ -42,11 +43,27 @@ const strengthAt = (altitude: number) => ease(-0.5, -7, altitude);
  * The one that has the picture, and the words: the first of them with anything
  * to show at that moment, or else the first.
  */
-export const pickOccasion = (
+const pickOccasion = (
   drawings: Drawings,
   kept: OccasionNow[],
   moment: Moment,
 ) => kept.find((now) => isShown(drawings, now, moment)) ?? kept[0] ?? null;
+
+/** The one at this place and moment, for all that a picture shows of it. */
+export function occasionOf(
+  { festivals, drawings = {}, year, month, day, ...at }: DesignContext,
+  moment: Moment,
+): OccasionNow | null {
+  const { now, timezone, latitude, longitude } = at;
+  const kept = occasionsAt({
+    festivals: festivals ?? [],
+    date: { year, month, day },
+    now,
+    timezone,
+    place: { latitude, longitude },
+  });
+  return pickOccasion(drawings, kept, moment);
+}
 
 /** Whether there is anything to see of it at that moment. */
 function isShown(

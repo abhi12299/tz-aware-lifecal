@@ -100,6 +100,19 @@ export function throughHaze(
   );
 }
 
+/** From side to side, the most open part of the picture for a bolt. */
+function widestGap(near: { from: number; to: number }[]): [number, number] {
+  const inOrder = [...near].sort((a, b) => a.from - b.from);
+  let start = 100;
+  let best: [number, number] = [100, 100];
+  for (const { from, to } of [...inOrder, { from: 990, to: 990 }]) {
+    // The last one is chosen if two are as wide.
+    if (from - 90 - start >= best[1] - best[0]) best = [start, from - 90];
+    start = Math.max(start, to + 90);
+  }
+  return best;
+}
+
 /**
  * Everything the weather puts in the picture, in three layers. `behind` goes
  * behind the Sun, Moon, planets and stars, so that weather never hides them.
@@ -115,7 +128,7 @@ export function drawWeather({
   floor,
   source,
   keepClear,
-  near = null,
+  near = [],
   now,
   motion,
   uid,
@@ -133,8 +146,8 @@ export function drawWeather({
   source: { x: number; y: number; color: string };
   /** Names, the Moon and the planets, which rain and snow go round. */
   keepClear: Box[];
-  /** From side to side, what people have put out close to us. */
-  near?: { from: number; to: number } | null;
+  /** From side to side, what stands or lies close to us. */
+  near?: { from: number; to: number }[];
   now: Date;
   motion: boolean;
   uid: string;
@@ -219,7 +232,7 @@ export function drawWeather({
     // it strikes in the open part of the picture, as far from the Sun as it can,
     // and rather not behind a name or a planet.
     const isNear = ([x]: [number, number]) =>
-      near !== null && x > near.from - 45 && x < near.to + 45;
+      near.some(({ from, to }) => x > from - 45 && x < to + 45);
     const isBehind = ([x, y]: [number, number]) =>
       keepClear.some(
         ([left, up, right, down]) =>
@@ -227,13 +240,10 @@ export function drawWeather({
       );
     const strikes = () =>
       100 * all.filter(isNear).length + all.filter(isBehind).length;
-    if (near && all.some(isNear)) {
+    if (all.some(isNear)) {
       // The rain and all else stay where they are without a holiday.
       chance = seededRandom(Math.floor(now.getTime() / HOUR) + 1);
-      const [low, high] =
-        near.from > 1000 - near.to
-          ? [100, near.from - 90]
-          : [near.to + 90, 900];
+      const [low, high] = widestGap(near);
       let best = { x, path, forks, hits: strikes() };
       for (let i = 0; i < 24 && best.hits > 0; i++) {
         [forks, all] = [[], []];

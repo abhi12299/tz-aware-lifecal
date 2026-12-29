@@ -10,7 +10,7 @@ import {
   momentInTimezone,
   yearProgress,
 } from "@/lib/calendar/date";
-import { DESIGNS, type DesignId } from "@/lib/designs";
+import { DESIGNS, type DesignId, isHourly } from "@/lib/designs";
 import { weatherAt } from "@/lib/weather/forecast";
 import { DesignPicker } from "./design-picker";
 import { InstallationModal } from "./installation-modal";
@@ -41,7 +41,7 @@ const STEPS = [
   },
   {
     title: "Choose when it updates",
-    text: "Your wallpaper is a still picture. The Shortcut draws it again every morning, or at each hour you choose with Live sky.",
+    text: "Your wallpaper is a still picture. The Shortcut draws it again every morning, or at each hour you choose with a design that follows the day.",
   },
 ];
 
@@ -154,7 +154,7 @@ export function Home({ sky }: { sky: SkyData }) {
     [viewer, chosenDay, chosenMinutes],
   );
   const drawings = useDrawings(festivals, shown?.date);
-  const isLive = design === "live";
+  const isLive = isHourly(design);
   const isMoved =
     chosenDay !== null || (isLive && chosenMinutes !== null && !isPlaying);
 
@@ -229,7 +229,7 @@ export function Home({ sky }: { sky: SkyData }) {
             </h1>
             <p className="mt-3 max-w-md text-base leading-6 text-soft min-[900px]:text-lg min-[900px]:leading-[27px]">
               Choose an iPhone wallpaper. A Shortcut updates it daily, or at the
-              hours you choose for Live sky.
+              hours you choose for a design that follows the day.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1">
               <button

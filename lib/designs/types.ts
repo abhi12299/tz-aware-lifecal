@@ -3,6 +3,7 @@ import type { CalendarDate, YearProgress } from "@/lib/calendar/date";
 import type { Festival } from "@/lib/occasions/occasions";
 import type { Terrain } from "@/lib/terrain/terrain";
 import type { Forecast } from "@/lib/weather/forecast";
+import type { CoatName } from "./cat/coat-list";
 import type { Drawings } from "./occasion/scene";
 
 export interface DesignContext extends CalendarDate, YearProgress {
@@ -35,9 +36,19 @@ export interface DesignContext extends CalendarDate, YearProgress {
   uid: string;
 }
 
+/** What a design can show of the world outside. */
+export type Need = "stars" | "weather" | "land";
+
 export interface Design {
   name: string;
   description: string;
+  /**
+   * What it has to be told about the place and the moment. A design with this
+   * changes through the day, the others only with the date.
+   */
+  needs?: Need[];
+  /** The stored pictures that it draws then, which have to be loaded first. */
+  coats?: (ctx: DesignContext) => CoatName[];
   /** Returns the inside of an <svg> with viewBox "0 0 1000 {height}". */
   draw: (ctx: DesignContext) => string;
 }

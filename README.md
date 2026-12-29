@@ -11,6 +11,7 @@ A timezone-aware year progress calendar that generates dynamic iPhone wallpapers
 | `horizon` | Long day | The year as one day: sunrise on 1 January, sunset on 31 December |
 | `moon` | Moonlight | The Moon as it looks now, ringed by a ray for each night of the year |
 | `classic` | Dots | The original grid, one dot per day |
+| `window` | Window seat | A cat on the sill, and outside it the same sky as Live sky. It dresses up for festivals |
 
 Each design is one function in `lib/designs` that returns an SVG. The website plays it with its animation. The API turns the same drawing into a picture, because a wallpaper set by a Shortcuts automation is a still picture: iOS does not take SVG or GIF wallpapers, and Live Photos have to be set by hand.
 
@@ -117,6 +118,10 @@ The Sun and Moon share one scale, so they match each other as they do in the sky
 | Jupiter | NASA/JPL/Space Science Institute, from Cassini (PIA07782) |
 
 The cut-down copies in `lib/designs/moon-map.ts` and `lib/designs/jupiter-map.ts` are made by `pnpm build-sky-maps <folder>`. The links to the originals are at the top of `scripts/build-sky-maps.mts`.
+
+## Where the cat comes from
+
+The cat of Window seat is built in code, hair by hair, by `pnpm build-cats`. It writes one picture for each pose and thing into `public/cats`, with the light from each side kept apart, and the list of them in `lib/designs/cat/coat-list.ts`. Run it again after changing anything in `scripts/cats`; it takes some minutes, or name the ones that changed: `pnpm build-cats greet greet-party`.
 
 ## Getting started
 

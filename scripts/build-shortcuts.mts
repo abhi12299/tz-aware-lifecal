@@ -17,10 +17,11 @@ const OUTPUT = join(import.meta.dirname, "../public/shortcuts");
 
 /**
  * iOS names a shortcut after its file, so the files carry the design's name.
- * Live sky follows the hour. The others only change with the date.
+ * Some designs follow the hour. The others only change with the date.
  */
 const DESIGNS = [
   { id: "live", name: "Live sky", hourly: true },
+  { id: "window", name: "Window seat", hourly: true },
   { id: "countdown", name: "Countdown", hourly: false },
   { id: "horizon", name: "Long day", hourly: false },
   { id: "moon", name: "Moonlight", hourly: false },

@@ -253,6 +253,58 @@ Not every holiday is on the roof: the thing, its light, the place and the mood s
 - Days “off for” a festival, “observed” ones and dates that do not exist are left out. Add a name to `DRAWINGS` with its end, not only with its beginning.
 - Some days are shown in a country whose own calendar leaves them out: Halloween in India, with its date from the British calendar, and the Mid-Autumn Festival in Vietnam and Singapore, with its date from the Chinese one, which lists the day itself and not the day after. Nepal gets Tihar from India's Diwali in the years that its own calendar does not have yet. `BORROWED` in `festivals-data.ts` has them. If the other calendar cannot be reached, its last copy counts, and without one the day is an ordinary day. `MOVED` puts a festival back on its own day where the calendar only has the day off beside it.
 
+## Window seat
+
+The view of Live sky from indoors, with one cat on the sill. The sky, the land, the weather and the festivals outside are drawn by the same code, so whatever holds for Live sky holds here.
+
+### The cat
+
+- It is a ginger tabby with green eyes and white paws, built like a real one: ears that grow out of the skull, cheeks, a neck and shoulders, and fur that lies along the body. About 60,000 broad strokes of fur are combed over a solid body, its face, bib and stripes are drawn on that by hand, and the light on all of it is worked out ahead of time. What is kept for each pose is how much light reaches every dot from the left, from above, from the right, from all around, from the lamp in the room and from small flames on the sill. The drawing then only adds up the light of the hour.
+- It sits with its face to us, reaches out with a paw, lies with its head up, lies like a loaf, sleeps in two ways, or looks out with its back to us, straight ahead or to one side. The height of the Sun, the day and the hour decide which. One pose holds for a whole hour, and in no city that was counted does it turn its back for four hours in a row. That is for sunset and for a low Moon: most evening hours show its face.
+- The light of the sky shows along the edge of its fur.
+- It hides nothing that is up. The Sun, the Moon and the planets have their places first, and then the cat moves along the sill or turns round. After those it makes room for a landmark, and so does what stands on the sill. Names, lines and the dotted trails keep off its fur.
+- If a stored cat cannot be read, the plain one in the same pose takes its place, and there is always a picture.
+- It looks content: mouth closed, eyes open or asleep, never frightened, never in danger.
+
+### What it wears
+
+On a festival it wears one thing, with one or two things on the sill at the most. Other days have nothing.
+
+| Custom | Festival | On the cat | On the sill |
+| --- | --- | --- | --- |
+| `lamps` | Diwali, Deepavali, Tihar | A marigold garland | Four clay lamps, lit once the Sun is down |
+| `tree`, `tree7` | Christmas, also in January | A knitted hat, also asleep from ten | A glass bauble |
+| `party` | New Year | A paper hat | Paper streamers and confetti |
+| `mochi` | New Year in Japan | Nothing | A wooden top, with its paw on it, and mandarins |
+| `colors` | Holi | Powder in its fur | Three brass bowls of powder. On the evening before, two of them, and the cat is still clean |
+| `kites` | Independence Day of India | Nothing | A spool of string and a paper kite |
+| `kitefest` | Makar Sankranti | Nothing | The same in the colours of the Sun |
+| `lanterns` | Chinese, Lunar and Vietnamese New Year | A red cord with a bell | A red lantern and mandarins |
+| `thread` | Raksha Bandhan | A thread round its foreleg | Nothing |
+| `pot` | Janmashtami | Butter on its paw and nose | A clay pot of butter |
+| `pumpkin` | Halloween | A witch's hat | A pumpkin, lit after dark |
+| `moon` | Mid-Autumn | Nothing | A rabbit lantern and mooncakes |
+| `grill` | Mid-Autumn in Taiwan | A knitted pomelo cap | Mooncakes |
+| `streamers` | Children's Day of Japan | Nothing | Carp streamers on a stand that it reaches for |
+| `children` | Children's Day elsewhere | Nothing | A pinwheel in a jar of sweets, with its paw on it |
+| `harvest` | Chuseok | Nothing | A plate of rice cakes |
+| `boat` | Dragon Boat Festival | A scented pouch on a cord | Rice parcels |
+| `flowers`, `fire` | Midsummer | A crown of flowers | Nothing |
+| `tents` | Nauryz | Nothing | A bowl of fried dough and tulips in a jar |
+| `water` | Songkran, Thingyan | A jasmine garland | A toy water pistol, with its paw on it |
+| `none` | A day that is only named | Nothing | Nothing. It is an ordinary day for the cat |
+
+- What goes with each custom is in `OUTFITS` in `lib/designs/cat/festive.ts`. Every custom needs a line there, or the code does not compile.
+- The cat goes with the view: one function, `occasionOf`, picks the festival for both, so they are the same if two meet on a day.
+- What people have put out close to us is seen through the window as in Live sky. The cat, and what is tall on the sill, keep off it if there is room. The Sun, the Moon, planets and the landmark come first.
+- Lightning strikes beside the cat, never behind it.
+- It keeps its place for the hour, but for when the place outside goes to the other side.
+- When the cat sleeps, what it had its paw on lies beside it, clear of its fur.
+- Things rest on the fur with weight, press on it where they lie, and take the same light and shadow as the cat.
+- Nothing to wear that means much to a nation or a faith. A dog in the white felt hat of Kyrgyzstan caused anger there, so the cat has none.
+- Flames stay well away from fur, tail and whiskers.
+- When it shows and where comes from the calendars, by the same rules as in Live sky. `lib/designs/cat/festive.ts` only says what goes with which custom.
+
 ## Four calendars
 
 - Countdown keeps the very tall custom digits, two wave surfaces and 12 hues. Put the empty number half way in contrast between the background and the liquid. That gives 2.3–3:1 on each side. Asking for 3:1 against the background in every month would leave June with only 1.6:1 between full and empty, and the level would vanish. Test 3, 2 and 1 digits and the final zero.
@@ -267,8 +319,8 @@ Show an iPhone wallpaper before asking someone to install it. Make the purpose a
 - Use Geist Sans. Set heading at 52/56 px desktop, 34/38 phone, 30/34 at 320. Use weight 600 and −.03em. Set body at 18/27 and 16/24 respectively, controls 16/22 medium, setup title 22/28, step headings 17/24, captions 14/20 and compact picker labels 13/18. Use tabular figures for preview dates and times. Reserve Geist Mono for the manual URL.
 - Use canvas #08080A, sheet #121318, fields #1B1D24, text #F7F7FA, supporting copy #BBC0CB, quiet copy #9CA3B2, control borders #777F90, decorative lines #2A2C35. Keep #FF6B35 for the lifecal dot, selected position and keyboard focus. Keep a white primary button with #101116 text. Target ≥ 4.5:1 on normal text and ≥ 3:1 on large text, functional outlines and icons.
 - Work in 4 px steps. At 900 px and up use a centred 1000 px maximum with 32 px gutters, 72 px column gap, phone 312 px across on the right. At 760–899 use 24 px gutters, 32 px gap, phone 250 px. Align the phone with the title. Use a 56 px header, 24 px before the title, 12 px before the summary, 24 between tasks and 8 within a control.
-- Below 760 px use one column and 16 px gutters. Keep a short heading, one description, a visible “Set up wallpaper” action, the phone and the five choices close together. Use a phone 176 px wide, or 156 below 390 px, beside five 60 px picker rows with a separate full-width preview option for reading the details. At 320 px, put a 164 px phone above a single row of five thumbnails. Show the selected name and description. Keep the five native radios. At narrow widths use five thumbnails with a single visible selected name and accessible names for all. Give the selected thumbnail a 2 px white outline, 3 px offset and a check mark. Focus gets a distinct 2 px orange ring.
-- Keep the date, time with am or pm, and reset next to the preview controls. Label the section “Preview”. Put the check mark on the thumbnail, never beside a name. Offer the date for all five, time for Live sky. Let users see the picture while adjusting. On small screens use a compact preview and controls together, with the full-size view one tap away. State that changes here only affect the preview. Explain approximate location and missing weather when relevant.
+- Below 760 px use one column and 16 px gutters. Keep a short heading, one description, a visible “Set up wallpaper” action, the phone and the six choices close together. Use a phone 176 px wide, or 156 below 390 px, beside six 60 px picker rows with a separate full-width preview option for reading the details. At 320 px, put a 164 px phone above a single row of six thumbnails. Show the selected name and description. Keep the six native radios. At narrow widths use six thumbnails with a single visible selected name and accessible names for all. Give the selected thumbnail a 2 px white outline, 3 px offset and a check mark. Focus gets a distinct 2 px orange ring.
+- Keep the date, time with am or pm, and reset next to the preview controls. Label the section “Preview”. Put the check mark on the thumbnail, never beside a name. Offer the date for all six, time for Live sky and Window seat. Let users see the picture while adjusting. On small screens use a compact preview and controls together, with the full-size view one tap away. State that changes here only affect the preview. Explain approximate location and missing weather when relevant.
 - Use buttons ≥ 48 px high, targets ≥ 44 × 44 including close, copy, summaries and range hit areas. Use 10 px control radii and 16 px on the setup sheet. Set the sheet to at most 560 px wide and 92dvh tall with safe-area padding, a persistent header and one scroll region. Make prerequisites visible before the download. Retain every tested setup step, check, troubleshooting answer, data disclosure and manual path. Highlight literal iOS actions in medium weight. Keep the alternative for older versions easy to find.
 - Use a labelled modal dialog. Move focus into it, contain Tab, allow Escape and return focus. Name the preview for screen readers, keep simulated chrome decorative and announce copy success or failure. At 200% text and 320 CSS px let labels and instructions wrap. Keep the footer stacked with 12 px gap on phones.
 
